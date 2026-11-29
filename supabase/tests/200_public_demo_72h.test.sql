@@ -85,7 +85,8 @@ select is((select expires_at from public.ar_items where id=current_setting('test
 insert into public.subscription_plans(id,code,name,ar_item_limit,duration_days,price_kopecks)
 values('d4000000-0000-4000-8000-000000000001','demo_test_paid','Paid test',10,30,10000);
 -- This update is the same trusted boundary used by admin_apply_package; browsers have no UPDATE grant.
-update public.subscriptions set plan_id='d4000000-0000-4000-8000-000000000001',status='active',expires_at=now()+interval '30 days'
+update public.subscriptions set plan_id='d4000000-0000-4000-8000-000000000001',status='active',expires_at=now()+interval '30 days',
+ grace_period_ends_at=null
 where account_id=current_setting('test.demo_account')::uuid;
 select is((select public_slug from public.ar_items where id=current_setting('test.demo_item')::uuid),current_setting('test.demo_slug'),'upgrade preserves the printed QR slug');
 select is((select expires_at from public.ar_items where id=current_setting('test.demo_item')::uuid),null,'upgrade removes the enforced trial deadline');
