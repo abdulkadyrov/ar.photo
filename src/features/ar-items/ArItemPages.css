@@ -87,7 +87,7 @@
   place-items: center;
   overflow: hidden;
   border-radius: 8px;
-  background: #f0edf8;
+  background: #edf1e9;
   color: var(--primary);
 }
 .ar-item-card-preview img,
@@ -121,7 +121,7 @@
   width: fit-content;
   max-width: 100%;
   border-radius: 5px;
-  background: #f0ebff;
+  background: #e8efe5;
   padding: 0.25rem 0.5rem;
   color: var(--primary-text);
   font-size: 0.75rem;
@@ -192,7 +192,7 @@
   height: auto;
   aspect-ratio: 16/10;
   border-radius: 8px;
-  background: #f0edf8;
+  background: #edf1e9;
   object-fit: cover;
 }
 .ar-item-empty-preview {
@@ -231,7 +231,7 @@
 .ar-media-open-photo:focus-visible,
 .ar-media-open-video:focus-visible,
 .ar-media-viewer button:focus-visible {
-  outline: 3px solid #a99aff;
+  outline: 3px solid #78957d;
   outline-offset: 3px;
 }
 .ar-item-publication {
@@ -252,7 +252,7 @@
   aspect-ratio: 1;
   place-items: center;
   overflow: hidden;
-  background: #fff;
+  background: #fffdf7;
   color: var(--primary);
 }
 .ar-item-qr-code > svg {
@@ -322,7 +322,7 @@
   min-height: 44px;
   border: 1px solid var(--line);
   border-radius: 7px;
-  background: #fff;
+  background: #fffdf7;
   color: var(--primary-text);
   font-size: 0.65rem;
   font-weight: 600;
@@ -345,7 +345,7 @@
   align-items: center;
   gap: 0.35rem;
   border-radius: 999px;
-  background: #f0ebff;
+  background: #e8efe5;
   padding: 0.35rem 0.55rem;
   color: var(--primary-text);
   font-size: 0.7rem;
@@ -426,7 +426,7 @@
   gap: 0.7rem;
   padding: 0.8rem 1rem;
   border-radius: 11px;
-  background: #f0ebff;
+  background: #e8efe5;
   color: var(--primary-text);
   font-size: 0.8rem;
   line-height: 1.4;

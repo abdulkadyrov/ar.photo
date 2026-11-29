@@ -1,6 +1,6 @@
 .auth-page {
   min-height: 100dvh;
-  background: #f7f6f3;
+  background: #f7f2e8;
   color: var(--ink);
 }
 .auth-page-header {
@@ -10,11 +10,11 @@
   min-height: 72px;
   padding: 16px 32px;
   border-bottom: 1px solid var(--line);
-  background: #fff;
+  background: #fffdf7;
   font-size: 15px;
 }
 .auth-wordmark {
-  color: #3b189c;
+  color: #073f30;
   font-size: 24px;
   letter-spacing: -0.7px;
   font-weight: 800;
@@ -38,7 +38,7 @@
   padding: 28px;
   border-radius: 10px;
   box-shadow: none;
-  background: #fff;
+  background: #fffdf7;
 }
 .auth-panel h1 {
   margin: 0;
@@ -51,7 +51,7 @@
   margin: 12px 0 0;
   font-size: 16px;
   line-height: 1.5;
-  color: #34343e;
+  color: #31483b;
 }
 .auth-form-content {
   margin-top: 32px;
@@ -59,7 +59,7 @@
 .auth-form-content .field-control {
   min-height: 44px;
   border-radius: 7px;
-  background: #fff;
+  background: #fffdf7;
 }
 .auth-form-content .btn {
   border-radius: 7px;
@@ -77,9 +77,9 @@
 .auth-register-link {
   width: 100%;
   margin-top: 12px;
-  color: #4e25ce;
-  border-color: #7357ff;
-  background: #fff;
+  color: #0d503d;
+  border-color: #073f30;
+  background: #fffdf7;
 }
 .auth-form-content .auth-password-field {
   padding-right: 46px;
@@ -94,7 +94,7 @@
   place-items: center;
   border: 0;
   background: transparent;
-  color: #4b4755;
+  color: #46594b;
   border-radius: 6px;
   cursor: pointer;
 }
@@ -107,7 +107,7 @@
 }
 @media (max-width: 639px) {
   .auth-page {
-    background: #fff;
+    background: #fffdf7;
   }
   .auth-page-header {
     gap: 14px;
@@ -164,18 +164,18 @@
 
 /* Geometry follows the two interface panes of the approved access sheets. */
 .auth-page {
-  --primary: #663bff;
-  --primary-strong: #5926ee;
-  --primary-text: #5325d1;
-  --ink: #211d30;
-  --line: #dedbe1;
+  --primary: #073f30;
+  --primary-strong: #0d503d;
+  --primary-text: #073f30;
+  --ink: #18352b;
+  --line: #ded6c7;
 }
 .auth-page-header {
   min-height: 66px;
   padding: 15px 32px;
 }
 .auth-wordmark {
-  color: #4213bd;
+  color: #073f30;
   font-size: 28px;
 }
 .auth-page-header > span {
@@ -253,7 +253,7 @@
   flex: none;
   width: 48px;
   height: 48px;
-  background: #eee6ff;
+  background: #e8efe5;
   border-radius: 9px;
   color: var(--primary);
 }
@@ -295,7 +295,7 @@
   font-size: 16px;
 }
 .auth-password-requirements {
-  background: #f7f6f3;
+  background: #f7f2e8;
   border: 1px solid var(--line);
   border-radius: 7px;
   padding: 12px 14px;
@@ -329,7 +329,7 @@
   gap: 10px;
   padding: 12px;
   border: 1px solid var(--line);
-  background: #f7f6f3;
+  background: #f7f2e8;
   border-radius: 7px;
   margin-top: 20px;
   font-size: 12px;
@@ -354,10 +354,10 @@
 .auth-mfa-needed {
   display: flex;
   gap: 12px;
-  border: 1px solid #ded0ff;
+  border: 1px solid #becfbd;
   border-radius: 8px;
   padding: 14px;
-  background: #f6f1ff;
+  background: #f1f4ed;
   font-size: 13px;
 }
 .auth-mfa-needed > svg {

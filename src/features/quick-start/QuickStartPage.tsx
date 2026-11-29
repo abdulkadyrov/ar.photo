@@ -1,3 +1,4 @@
+import { BrandLogo } from "../../shared/ui/BrandLogo";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRightLeft,
@@ -1109,12 +1110,8 @@ function QuickShell({
 function QuickHeader() {
   return (
     <header className="quick-header">
-      <a className="quick-brand" aria-label="AR Photo — на главную" href={`${import.meta.env.BASE_URL}dashboard`}>
-        <span className="quick-brand-symbol">
-          <ScanLine size={24} />
-          <Sparkles size={13} />
-        </span>
-        <strong>AR Photo</strong>
+      <a className="quick-brand" aria-label="KHANZAMA — на главную" href={`${import.meta.env.BASE_URL}dashboard`}>
+        <BrandLogo />
       </a>
       <div className="quick-header-badges">
         <span>

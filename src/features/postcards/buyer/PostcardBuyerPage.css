@@ -1,7 +1,7 @@
 .postcard-buyer-page {
   min-height: 100dvh;
-  background: #f7f6f3;
-  color: #17191f;
+  background: #f7f2e8;
+  color: #18352b;
 }
 .postcard-buyer-header {
   min-height: 72px;
@@ -9,18 +9,18 @@
   display: flex;
   align-items: center;
   gap: 22px;
-  border-bottom: 1px solid #e4e0d8;
+  border-bottom: 1px solid #ded6c7;
   background: white;
 }
 .postcard-buyer-brand {
-  color: #3b189c;
+  color: #073f30;
   font-weight: 800;
   font-size: 23px;
   letter-spacing: -0.7px;
   text-decoration: none;
 }
 .postcard-buyer-header > span {
-  color: #59616c;
+  color: #57665b;
   font-size: 14px;
 }
 .postcard-buyer-main {
@@ -40,7 +40,7 @@
   text-wrap: balance;
 }
 .postcard-buyer-heading > p {
-  color: #59616c;
+  color: #57665b;
   margin-top: 12px;
   font-size: 16px;
 }
@@ -71,7 +71,7 @@
   position: absolute;
   object-fit: cover;
   display: block;
-  background: #17191f;
+  background: #18352b;
 }
 .postcard-buyer-preview-unavailable {
   display: grid;
@@ -87,8 +87,8 @@
   min-width: 0;
 }
 .postcard-buyer-panel {
-  background: #fff;
-  border: 1px solid #e4e0d8;
+  background: #fffdf7;
+  border: 1px solid #ded6c7;
   border-radius: 14px;
   padding: 24px;
   min-width: 0;
@@ -102,7 +102,7 @@
 }
 .postcard-buyer-panel > p,
 .postcard-buyer-access > p {
-  color: #464a54;
+  color: #46594b;
   line-height: 1.65;
   font-size: 15px;
   max-width: 65ch;
@@ -128,7 +128,7 @@
   margin-top: 6px;
 }
 .postcard-buyer-hint {
-  color: #59616c !important;
+  color: #57665b !important;
   font-size: 13px !important;
   line-height: 1.65;
   margin-top: 12px;
@@ -165,28 +165,28 @@
   align-items: center;
   gap: 10px;
   padding: 12px;
-  border: 1px solid #e4e0d8;
+  border: 1px solid #ded6c7;
   border-radius: 10px;
   min-height: 60px;
   cursor: pointer;
 }
 .postcard-buyer-mode-selected {
-  background: #f5f2ff;
-  border-color: #8067ef;
+  background: #edf1e9;
+  border-color: #0d503d;
 }
 .postcard-buyer-mode input {
   width: 20px;
   height: 20px;
   margin: 0;
   flex-shrink: 0;
-  accent-color: #6142f4;
+  accent-color: #0d503d;
 }
 .postcard-buyer-mode strong {
   font-size: 14px;
   display: block;
 }
 .postcard-buyer-mode small {
-  color: #59616c;
+  color: #57665b;
   font-size: 12px;
   line-height: 1.6;
   display: block;
@@ -198,7 +198,7 @@
   cursor: pointer;
 }
 .postcard-buyer-picker:focus-within {
-  outline: 2px solid #7357ff;
+  outline: 2px solid #073f30;
   outline-offset: 3px;
 }
 .postcard-buyer-picker-disabled {
@@ -214,7 +214,7 @@
 .postcard-buyer-file > small {
   display: block;
   font-weight: 400;
-  color: #59616c;
+  color: #57665b;
   margin-top: 5px;
 }
 .postcard-buyer-progress {
@@ -222,7 +222,7 @@
   font-size: 14px;
 }
 .postcard-buyer-progress progress {
-  accent-color: #6142f4;
+  accent-color: #0d503d;
   width: 100%;
   height: 8px;
   margin-top: 12px;
@@ -243,7 +243,7 @@
   font-variant-numeric: tabular-nums;
 }
 .postcard-buyer-access {
-  border-top: 1px solid #e4e0d8;
+  border-top: 1px solid #ded6c7;
   padding-top: 20px;
 }
 .postcard-buyer-access h2 {
@@ -264,17 +264,17 @@
   font-size: 13px;
 }
 .postcard-buyer-footer {
-  border-top: 1px solid #e4e0d8;
+  border-top: 1px solid #ded6c7;
   margin-top: 40px;
   padding-top: 20px;
   display: flex;
   justify-content: space-between;
   gap: 16px;
   font-size: 13px;
-  color: #59616c;
+  color: #57665b;
 }
 .postcard-buyer-footer a {
-  color: #5942cf;
+  color: #073f30;
   text-underline-offset: 4px;
 }
 @media (max-width: 720px) {
@@ -341,22 +341,22 @@
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  color: #59616c;
+  color: #57665b;
 }
 .postcard-buyer-steps li > span {
   display: grid;
   place-items: center;
   width: 24px;
   height: 24px;
-  border: 1px solid #d6d0e5;
+  border: 1px solid #c9d2c3;
   border-radius: 50%;
 }
 .postcard-buyer-steps .is-active {
-  color: #5942cf;
+  color: #073f30;
 }
 .postcard-buyer-steps .is-active > span {
-  background: #eee9ff;
-  border-color: #8067ef;
+  background: #e8efe5;
+  border-color: #0d503d;
 }
 .postcard-buyer-form #postcard-shop-code {
   font-size: 24px;
@@ -370,7 +370,7 @@
   padding: 12px 0;
   font-size: 14px;
   font-weight: 650;
-  color: #5942cf;
+  color: #073f30;
 }
 .postcard-buyer-editor > .postcard-buyer-panel {
   margin-top: 8px;

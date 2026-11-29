@@ -69,7 +69,7 @@
   min-height: 24px;
   width: fit-content;
   border-radius: 999px;
-  background: #f0ebff;
+  background: #e8efe5;
   padding: 0.2rem 0.6rem;
   color: var(--primary-text);
   font-size: 0.72rem;
@@ -85,7 +85,7 @@
   margin: auto;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #fff;
+  background: #fffdf7;
   padding: 1rem;
   text-align: center;
   box-shadow: 0 3px 8px #17191f0a;
@@ -95,7 +95,7 @@
   width: min(260px, 100%);
   margin: auto;
   place-items: center;
-  background: #fff;
+  background: #fffdf7;
 }
 .qr-print-content h2 {
   margin: 0.65rem 0 0;
@@ -230,7 +230,7 @@
 }
 .qr-style-options button[aria-pressed="true"] {
   border-color: var(--primary);
-  background: #f0ebff;
+  background: #e8efe5;
   color: var(--primary-text);
 }
 .qr-publication-actions .btn {
@@ -352,7 +352,7 @@
   place-items: center;
   overflow: hidden;
   border-radius: 8px;
-  background: #f0ebff;
+  background: #e8efe5;
   color: var(--primary);
 }
 .qr-identity-photo img {
@@ -445,7 +445,7 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: #fff;
+  background: #fffdf7;
   border-radius: 5px;
   padding: 2px;
 }
@@ -467,7 +467,7 @@
   place-items: center;
   overflow: hidden;
   border-radius: 5px;
-  background: #f0ebff;
+  background: #e8efe5;
   color: var(--primary);
 }
 .qr-list-photo img {
@@ -496,7 +496,7 @@
   width: fit-content;
   padding: 0.2rem 0.4rem;
   border-radius: 5px;
-  background: #f0ebff;
+  background: #e8efe5;
   color: var(--primary-text);
   font-size: 0.65rem;
   overflow-wrap: anywhere;
@@ -507,7 +507,7 @@
 .qr-list-status {
   width: fit-content;
   border-radius: 6px;
-  background: #f0ebff;
+  background: #e8efe5;
   padding: 0.2rem 0.4rem;
   font-size: 0.65rem;
   color: var(--primary-text);
@@ -563,7 +563,7 @@
   padding: 0.4rem;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fff;
+  background: #fffdf7;
   box-shadow: 0 6px 16px #17191f15;
 }
 .qr-list-more a {
@@ -626,7 +626,7 @@
     gap: 0.4rem 0.55rem;
     border: 1px solid var(--line);
     border-radius: 9px;
-    background: #fff;
+    background: #fffdf7;
     padding: 0.65rem;
   }
   .qr-list-code {

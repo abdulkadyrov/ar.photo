@@ -1,3 +1,4 @@
+import { BrandLogo } from "../../shared/ui/BrandLogo";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   ArrowLeft,
@@ -444,7 +445,7 @@ export function AuthLayout({
     <main className={`auth-page auth-page-${variant}`}>
       <header className="auth-page-header">
         <Link className="auth-wordmark" to="/">
-          KHANZAMA
+          <BrandLogo />
         </Link>
         <span>{variant === "login" ? "Вход в кабинет" : "AR живые фотографии"}</span>
         {auth.mode === "demo" ? (

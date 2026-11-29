@@ -17,7 +17,7 @@
 .postcard-template-filters button {
   min-height: 44px;
   padding: 8px 12px;
-  border: 1px solid var(--border, #dedbd5);
+  border: 1px solid var(--border, #ded6c7);
   border-radius: 24px;
   background: var(--surface, #fff);
   color: inherit;
@@ -26,14 +26,14 @@
   cursor: pointer;
 }
 .postcard-template-filters button[aria-pressed="true"] {
-  background: #eee9ff;
-  border-color: #7454df;
-  color: #4d3398;
+  background: #e8efe5;
+  border-color: #0d503d;
+  color: #073f30;
 }
 .postcard-template-selection {
   margin: 12px 0;
   font-size: 13px;
-  color: var(--text-secondary, #626174);
+  color: var(--text-secondary, #57665b);
 }
 .postcard-template-grid {
   display: grid;
@@ -43,13 +43,13 @@
 .postcard-template-card {
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--border, #dedbd5);
+  border: 1px solid var(--border, #ded6c7);
   border-radius: 12px;
   background: var(--surface, #fff);
 }
 .postcard-template-card.is-selected {
-  border-color: #7454df;
-  box-shadow: 0 0 0 1px #7454df;
+  border-color: #0d503d;
+  box-shadow: 0 0 0 1px #0d503d;
 }
 .postcards-create-form label.postcard-template-option {
   position: relative;
@@ -65,10 +65,10 @@
   width: 20px;
   height: 20px;
   margin: 10px;
-  accent-color: #7454df;
+  accent-color: #0d503d;
 }
 .postcard-template-card:focus-within {
-  outline: 3px solid #7454df;
+  outline: 3px solid #0d503d;
   outline-offset: 3px;
 }
 .postcard-template-art {
@@ -92,7 +92,7 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: #7454df;
+  background: #0d503d;
   color: white;
 }
 .postcard-template-name {
@@ -112,13 +112,13 @@
   padding: 6px;
   border: 0;
   background: transparent;
-  color: #5c459d;
+  color: #0d503d;
   font: inherit;
   font-size: 12px;
   cursor: pointer;
 }
 .postcard-template-enlarge:hover {
-  background: #f1edfb;
+  background: #edf1e9;
 }
 .postcard-template-empty {
   padding: 20px 0;
@@ -127,10 +127,10 @@
   width: min(560px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px);
   padding: 16px;
-  border: 1px solid #dedbd5;
+  border: 1px solid #ded6c7;
   border-radius: 16px;
   background: var(--surface, #fff);
-  color: var(--text, #202128);
+  color: var(--text, #18352b);
   overflow: auto;
 }
 .postcard-preview-dialog::backdrop {
@@ -156,7 +156,7 @@
   flex: 0 0 44px;
   width: 44px;
   height: 44px;
-  border: 1px solid #dedbd5;
+  border: 1px solid #ded6c7;
   border-radius: 50%;
   background: transparent;
   color: inherit;
@@ -186,7 +186,7 @@
 .postcard-batch-template > button {
   flex: 0 0 80px;
   padding: 0;
-  border: 1px solid #dedbd5;
+  border: 1px solid #ded6c7;
   border-radius: 8px;
   overflow: hidden;
   cursor: zoom-in;

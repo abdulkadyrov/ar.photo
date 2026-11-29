@@ -1,3 +1,4 @@
+import { BrandLogo } from "../../shared/ui/BrandLogo";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, type ReactNode } from "react";
 import {
@@ -124,7 +125,7 @@ export function AppShell({
   const accountName = workspace.data?.accountName ?? "Мой кабинет";
   const brand = (
     <span className="workspace-wordmark">
-      KHANZAMA
+      <BrandLogo />
       <small>
         {scope}
         {auth.mode === "demo" ? " · демо" : ""}

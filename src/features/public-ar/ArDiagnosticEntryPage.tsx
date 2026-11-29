@@ -1,3 +1,4 @@
+import { BrandLogo } from "../../shared/ui/BrandLogo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PostcardBuyerApi, PostcardBuyerError } from "../postcards/buyer/postcardBuyerApi";
@@ -85,7 +86,7 @@ export function ArDiagnosticEntryRoute() {
   return (
     <main className="ar-diagnostic-entry">
       <a className="ar-diagnostic-brand" href={import.meta.env.BASE_URL}>
-        KHANZAMA
+        <BrandLogo />
       </a>
       <h1>Проверка AR на iPhone</h1>
       <p>Откройте эту страницу в Safari и приготовьте открытку с уже сохранённым видео.</p>

@@ -728,11 +728,11 @@ export function PublicArUnsupportedRoute() {
       <section className="ar-unsupported-card">
         <div className="ar-unsupported-illustration" aria-hidden="true">
           <svg viewBox="0 0 160 110">
-            <rect x="14" y="12" width="126" height="85" rx="14" fill="#f1edfc" stroke="#a294cb" strokeWidth="4" />
-            <path d="M15 34h124" stroke="#a294cb" strokeWidth="3" />
-            <circle cx="30" cy="24" r="3" fill="#7657c2" />
-            <circle cx="44" cy="24" r="3" fill="#7657c2" />
-            <circle cx="58" cy="24" r="3" fill="#7657c2" />
+            <rect x="14" y="12" width="126" height="85" rx="14" fill="#e8efe5" stroke="#91ad98" strokeWidth="4" />
+            <path d="M15 34h124" stroke="#91ad98" strokeWidth="3" />
+            <circle cx="30" cy="24" r="3" fill="#073f30" />
+            <circle cx="44" cy="24" r="3" fill="#073f30" />
+            <circle cx="58" cy="24" r="3" fill="#073f30" />
           </svg>
           <CameraOff size={58} />
         </div>

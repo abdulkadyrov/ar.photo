@@ -827,7 +827,7 @@ function UsageMeter({
         role="progressbar"
       >
         <div
-          className={`h-full rounded-full ${warning ? "bg-amber-300" : "bg-gradient-to-r from-primary to-violet-400"}`}
+          className={`h-full rounded-full ${warning ? "bg-amber-300" : "bg-primary"}`}
           style={{ width: `${percent}%` }}
         />
       </div>

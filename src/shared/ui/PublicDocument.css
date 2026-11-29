@@ -1,11 +1,11 @@
 .public-document {
   min-height: 100dvh;
-  background: #f7f6f3;
-  color: #211d30;
-  --primary: #663bff;
-  --primary-strong: #5926ee;
-  --primary-text: #5325d1;
-  --line: #dedbe1;
+  background: #f7f2e8;
+  color: #18352b;
+  --primary: #073f30;
+  --primary-strong: #0d503d;
+  --primary-text: #073f30;
+  --line: #ded6c7;
 }
 .public-document-header {
   display: flex;
@@ -20,7 +20,7 @@
   font-size: 25px;
   letter-spacing: -0.7px;
   font-weight: 800;
-  color: #4213bd;
+  color: #073f30;
   text-decoration: none;
 }
 .public-document-header > span {
@@ -65,7 +65,7 @@
   width: 64px;
   height: 60px;
   border-radius: 9px;
-  background: #eee6ff;
+  background: #e8efe5;
   color: var(--primary);
   flex: none;
 }
@@ -236,7 +236,7 @@
   font-weight: 750;
 }
 .public-document:has(.public-privacy-body) {
-  background: #fff;
+  background: #fffdf7;
 }
 .public-document-header > a {
   font-size: 30px;

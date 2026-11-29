@@ -3,12 +3,12 @@
   width: 240px;
   padding: 24px 16px 16px;
   overflow-y: auto;
-  background: #fff;
+  background: var(--card);
 }
 .workspace-wordmark {
   display: grid;
   gap: 3px;
-  color: #3b189c;
+  color: #073f30;
   font-size: 23px;
   font-weight: 800;
   letter-spacing: -0.7px;
@@ -74,9 +74,9 @@
   width: 44px;
   height: 44px;
   place-items: center;
-  background: #eee8ff;
+  background: #e8efe5;
   border-radius: 50%;
-  color: #3b189c;
+  color: #073f30;
 }
 .workspace-shell .app-topbar {
   padding-bottom: 0;
@@ -116,7 +116,7 @@
   padding: 18px;
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: #fff;
+  background: var(--card);
   color: var(--ink);
   overflow: auto;
 }
@@ -193,7 +193,7 @@
     margin-bottom: 16px;
   }
   .workspace-shell .mobile-nav {
-    background: #fff;
+    background: var(--card);
     backdrop-filter: none;
   }
   .workspace-shell .mobile-create-icon {
@@ -202,7 +202,7 @@
     height: 40px;
   }
   .workspace-shell .mobile-nav-link-active {
-    color: #5633cc;
+    color: #0d503d;
   }
   .workspace-shell .mobile-nav-link {
     font-size: 11px;
@@ -298,7 +298,7 @@
 .workspace-title-badge {
   padding: 3px 8px;
   border-radius: 6px;
-  background: #eee8ff;
+  background: #e8efe5;
   color: var(--primary-text);
   font-size: 14px;
   font-weight: 650;

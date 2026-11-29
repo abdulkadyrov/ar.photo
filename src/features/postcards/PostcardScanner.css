@@ -3,10 +3,10 @@
   max-height: calc(100dvh - 28px);
   overflow-y: auto;
   padding: 0;
-  border: 1px solid #e4e0d8;
+  border: 1px solid #ded6c7;
   border-radius: 14px;
-  color: #17191f;
-  background: #fff;
+  color: #18352b;
+  background: #fffdf7;
 }
 .postcard-scanner-dialog::backdrop {
   background: rgb(20 18 28 / 0.65);
@@ -36,7 +36,7 @@
   min-height: 44px;
 }
 .postcard-scanner-content > p {
-  color: #59616c;
+  color: #57665b;
   font-size: 14px;
   line-height: 1.65;
   margin: 12px 0 16px;
@@ -44,7 +44,7 @@
 .postcard-scanner-camera {
   position: relative;
   aspect-ratio: 4 / 3;
-  background: #17191f;
+  background: #18352b;
   border-radius: 10px;
   overflow: hidden;
 }
@@ -107,10 +107,10 @@
   gap: 16px;
   margin-top: 20px;
   padding-top: 16px;
-  border-top: 1px solid #e4e0d8;
+  border-top: 1px solid #ded6c7;
 }
 .postcard-scanner-content > footer > span {
-  color: #59616c;
+  color: #57665b;
   font-size: 12px;
   line-height: 1.65;
 }

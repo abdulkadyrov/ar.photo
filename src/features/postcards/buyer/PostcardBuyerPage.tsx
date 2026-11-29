@@ -1,3 +1,4 @@
+import { BrandLogo } from "../../../shared/ui/BrandLogo";
 import { getPostcardTemplate } from "../postcardTemplates";
 import {
   useCallback,
@@ -421,7 +422,7 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
     <div className="postcard-buyer-page">
       <header className="postcard-buyer-header">
         <Link to="/" className="postcard-buyer-brand">
-          KHANZAMA
+          <BrandLogo />
         </Link>
         <span>Открытка с вашим видео</span>
       </header>

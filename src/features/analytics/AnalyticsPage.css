@@ -24,7 +24,7 @@
 .analytics-chart {
   overflow: hidden;
   border-radius: 8px;
-  background: #fff;
+  background: #fffdf7;
   padding: 0.3rem;
 }
 .analytics-chart-grid .surface-card {
@@ -264,7 +264,7 @@
 .analytics-stat span {
   font-size: 13px;
   font-weight: 600;
-  color: #35158e;
+  color: #073f30;
 }
 .analytics-stat strong {
   font-size: 25px;
