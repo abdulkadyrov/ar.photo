@@ -1,3 +1,8 @@
+import { Link } from "react-router-dom";
+import { getTrialStatus } from "../trial/trialStatus";
+import { createTrialPrint } from "../trial/trialPrint";
+import { validateTrialFile, type TrialDraft } from "../trial/trialDraft";
+import "../trial/TrialStartPage.css";
 import { BrandLogo } from "../../shared/ui/BrandLogo";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -81,10 +86,24 @@ export function QuickStartRoute() {
   return <QuickCreatePage userId={auth.session.user.id} />;
 }
 
-function QuickCreatePage({ userId }: { userId: string }) {
+export function QuickCreatePage({
+  userId,
+  trialMode = false,
+  initialDraft,
+  initialDraftItemId,
+  onDraftChange,
+  onPublished,
+}: {
+  userId: string;
+  trialMode?: boolean;
+  initialDraft?: TrialDraft;
+  initialDraftItemId?: string;
+  onDraftChange?: (draft: TrialDraft) => Promise<void>;
+  onPublished?: () => Promise<void>;
+}) {
   const restoredAttempt = useMemo(() => getPendingQuickStart(userId), [userId]);
-  const [title, setTitle] = useState(restoredAttempt?.title ?? "");
-  const [edits, setEdits] = useState<PairEdits>({});
+  const [title, setTitle] = useState(restoredAttempt?.title ?? initialDraft?.title ?? "");
+  const [edits, setEdits] = useState<PairEdits>(initialDraft?.edits ?? {});
   const [markerActionTarget, setMarkerActionTarget] = useState<HTMLSpanElement | null>(null);
   const [videoActionTarget, setVideoActionTarget] = useState<HTMLSpanElement | null>(null);
   const [comparisonTarget, setComparisonTarget] = useState<HTMLElement | null>(null);
@@ -94,8 +113,8 @@ function QuickCreatePage({ userId }: { userId: string }) {
     audioEnabled: true,
     fallbackEnabled: true,
   });
-  const [markerFile, setMarkerFile] = useState<File>();
-  const [videoFile, setVideoFile] = useState<File>();
+  const [markerFile, setMarkerFile] = useState<File | undefined>(initialDraft?.markerFile);
+  const [videoFile, setVideoFile] = useState<File | undefined>(initialDraft?.videoFile);
   const [additionalPairs, setAdditionalPairs] = useState<QuickMediaPair[]>([]);
   const [stage, setStage] = useState<QuickStage>(restoredAttempt ? "processing" : "form");
   const [, setStageProgress] = useState(0);
@@ -105,12 +124,14 @@ function QuickCreatePage({ userId }: { userId: string }) {
   const itemId = itemIds[0] ?? "";
   const [result, setResult] = useState<QrCodeRecord>();
   const [error, setError] = useState("");
+  const [draftSaveError, setDraftSaveError] = useState("");
   const [startedAt, setStartedAt] = useState<number | undefined>(restoredAttempt?.startedAt);
   const [finishedAt, setFinishedAt] = useState<number | undefined>();
   const [pickerVersion, setPickerVersion] = useState(0);
   const requestIds = useRef<string[]>([crypto.randomUUID()]);
   const activeItemIds = useRef<string[]>(
-    restoredAttempt?.itemIds ?? (restoredAttempt?.itemId ? [restoredAttempt.itemId] : []),
+    restoredAttempt?.itemIds ??
+      (restoredAttempt?.itemId ? [restoredAttempt.itemId] : initialDraftItemId ? [initialDraftItemId] : []),
   );
   const uploadController = useRef<AbortController | undefined>(undefined);
   const finishingBundleId = useRef("");
@@ -161,6 +182,18 @@ function QuickCreatePage({ userId }: { userId: string }) {
     mediaPairs.every((pair) => pair.markerFile && pair.videoFile),
   );
   const elapsedSeconds = useElapsedSeconds(startedAt, finishedAt);
+  useEffect(() => {
+    if (!trialMode || !onDraftChange || stage === "done" || (!markerFile && !videoFile)) return;
+    const timer = window.setTimeout(() => {
+      void onDraftChange({ title, markerFile, videoFile, edits, ownerUserId: userId })
+        .then(() => setDraftSaveError(""))
+        .catch(() =>
+          setDraftSaveError("Не удалось обновить локальную копию. Не закрывайте страницу до завершения загрузки."),
+        );
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [trialMode, onDraftChange, stage, title, markerFile, videoFile, edits, userId]);
+
   function showError(cause: unknown) {
     setStage("error");
     setError(readableError(cause));
@@ -193,6 +226,7 @@ function QuickCreatePage({ userId }: { userId: string }) {
         setResult(qr);
         setStage("done");
         clearPendingQuickStart(userId);
+        void onPublished?.().catch(() => undefined);
       } catch (publishError) {
         setStage("error");
         setError(readableError(publishError));
@@ -200,7 +234,7 @@ function QuickCreatePage({ userId }: { userId: string }) {
         finishingBundleId.current = "";
       }
     })();
-  }, [itemId, itemsQuery.data, userId, workspaceQuery.data]);
+  }, [itemId, itemsQuery.data, userId, workspaceQuery.data, onPublished]);
 
   const submit = async () => {
     if (!workspaceQuery.data || !canSubmit) return;
@@ -217,10 +251,23 @@ function QuickCreatePage({ userId }: { userId: string }) {
       // may have been archived/deleted after this page first loaded; the RPC
       // restores it and prevents uploads from targeting stale group ids.
       const workspace = await getQuickStartWorkspace(userId);
+      if (trialMode) {
+        const status = await getTrialStatus(workspace.accountId);
+        if (!status.eligible || !status.isDemo || status.upgraded)
+          throw new Error(
+            "Бесплатная деморабота недоступна этому аккаунту. Откройте кабинет для создания по текущему пакету.",
+          );
+        if (status.itemId && status.itemId !== activeItemIds.current[0])
+          throw new Error("Деморабота уже создана. Откройте её в кабинете, чтобы продолжить.");
+      }
       const createdItemIds: string[] = [];
       let bundleRootItemId = activeItemIds.current[0];
       for (const [pairIndex, pair] of mediaPairs.entries()) {
         if (!pair.markerFile || !pair.videoFile) throw new Error("Добавьте фото и видео для каждого AR-фото");
+        if (trialMode) {
+          validateTrialFile(pair.markerFile, "marker");
+          validateTrialFile(pair.videoFile, "video");
+        }
         const croppedMarker = pair.edits?.markerCrop
           ? await cropImageFile(pair.markerFile, pair.edits.markerCrop)
           : pair.markerFile;
@@ -357,6 +404,11 @@ function QuickCreatePage({ userId }: { userId: string }) {
     setStartedAt(undefined);
     setFinishedAt(undefined);
     clearPendingQuickStart(userId);
+    if (trialMode) {
+      void onDraftChange?.({ title: "", edits: {}, ownerUserId: userId }).catch(() =>
+        setDraftSaveError("Не удалось очистить локальную копию. Повторите очистку перед закрытием страницы."),
+      );
+    }
     setPickerVersion((current) => current + 1);
     requestIds.current = [crypto.randomUUID()];
     activeItemIds.current = [];
@@ -397,6 +449,8 @@ function QuickCreatePage({ userId }: { userId: string }) {
         itemCount={itemIds.length}
         elapsedSeconds={elapsedSeconds}
         onReset={reset}
+        trialExpiresAt={trialMode ? (itemsQuery.data?.[0]?.expires_at ?? undefined) : undefined}
+        trialMode={trialMode}
       />
     );
   }
@@ -406,10 +460,14 @@ function QuickCreatePage({ userId }: { userId: string }) {
     <QuickShell
       currentStep={visibleStage === "form" ? 1 : 2}
       eyebrow={visibleStage === "form" ? "Новый AR-момент" : "Обработка запущена"}
-      title={visibleStage === "form" ? "Новое AR-фото" : "Создаём ваше AR-фото"}
+      title={
+        visibleStage === "form" ? (trialMode ? "Ваше бесплатное AR-фото" : "Новое AR-фото") : "Создаём ваше AR-фото"
+      }
       description={
         visibleStage === "form"
-          ? "Загрузите снимок и видео, настройте пару и опубликуйте."
+          ? trialMode
+            ? "Фото и видео сохранены. Проверьте пару и запустите подготовку. Демо действует 72 часа с момента готовности."
+            : "Загрузите снимок и видео, настройте пару и опубликуйте."
           : "Можно оставить страницу открытой или вернуться позже — незавершённая работа восстановится автоматически."
       }
     >
@@ -494,7 +552,7 @@ function QuickCreatePage({ userId }: { userId: string }) {
           ))}
         </div>
 
-        {visibleStage === "form" && additionalPairs.length + 1 < MAX_QUICK_AR_PHOTOS ? (
+        {!trialMode && visibleStage === "form" && additionalPairs.length + 1 < MAX_QUICK_AR_PHOTOS ? (
           <button
             className="quick-add-ar-photo"
             type="button"
@@ -548,11 +606,22 @@ function QuickCreatePage({ userId }: { userId: string }) {
           </div>
         ) : null}
 
+        {draftSaveError ? (
+          <p role="alert" className="trial-error">
+            {draftSaveError}
+          </p>
+        ) : null}
         <p className="quick-credit-note">
-          Создание каждого AR-фото расходует одно добавление.{" "}
-          {additionalPairs.length
-            ? `В этом QR будет ${additionalPairs.length + 1} AR-фото.`
-            : "Удаление работы не возвращает добавление."}
+          {trialMode ? (
+            "Одна деморабота бесплатно на 72 часа с логотипом KHANZAMA. После окончания срока QR сохранится."
+          ) : (
+            <>
+              Создание каждого AR-фото расходует одно добавление.{" "}
+              {additionalPairs.length
+                ? `В этом QR будет ${additionalPairs.length + 1} AR-фото.`
+                : "Удаление работы не возвращает добавление."}
+            </>
+          )}
         </p>
         <div className="quick-form-actions">
           {visibleStage === "error" && itemId ? (
@@ -922,6 +991,8 @@ export function QuickResult({
   onReloadMedia,
   elapsedSeconds,
   onReset,
+  trialMode = false,
+  trialExpiresAt,
 }: {
   title: string;
   markerPreview?: string;
@@ -934,9 +1005,31 @@ export function QuickResult({
   onReloadMedia?: () => void;
   elapsedSeconds?: number;
   onReset(): void;
+  trialMode?: boolean;
+  trialExpiresAt?: string;
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [copied, setCopied] = useState(false);
+  const [printError, setPrintError] = useState("");
+  const [printing, setPrinting] = useState(false);
+  const downloadTrialPhoto = async () => {
+    if (!markerPreview || !svgRef.current || printing) return;
+    setPrinting(true);
+    setPrintError("");
+    try {
+      const blob = await createTrialPrint(markerPreview, new XMLSerializer().serializeToString(svgRef.current));
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${safeFileName(title)}-demo.png`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch {
+      setPrintError("Не удалось подготовить демофото. Повторите скачивание.");
+    } finally {
+      setPrinting(false);
+    }
+  };
   const downloadQr = () => {
     if (!svgRef.current) return;
     const source = new XMLSerializer().serializeToString(svgRef.current);
@@ -998,6 +1091,15 @@ export function QuickResult({
             </figure>
           </div>
 
+          {trialMode ? (
+            <div className="trial-demo-caption">
+              <BrandLogo decorative />
+              <span>
+                Демо · KHANZAMA
+                {trialExpiresAt ? <small> · до {new Date(trialExpiresAt).toLocaleString("ru-RU")}</small> : null}
+              </span>
+            </div>
+          ) : null}
           {mediaLoading ? <p className="media-edit-note">Загружаем готовые файлы…</p> : null}
           {mediaError ? (
             <div role="alert">
@@ -1007,7 +1109,7 @@ export function QuickResult({
               </Button>
             </div>
           ) : null}
-          {preparedPhotos?.length ? (
+          {!trialMode && preparedPhotos?.length ? (
             <div className="media-edit-actions">
               {preparedPhotos.map((photo) => (
                 <a className="media-print-download" key={photo.url} href={photo.url} download>
@@ -1016,6 +1118,13 @@ export function QuickResult({
               ))}
             </div>
           ) : null}
+          {trialMode ? (
+            <Button variant="ghost" disabled={!markerPreview || printing} onClick={() => void downloadTrialPhoto()}>
+              <Download size={17} />
+              {printing ? "Готовим изображение…" : "Скачать демофото с QR"}
+            </Button>
+          ) : null}
+          {printError ? <p role="alert">{printError}</p> : null}
           <div className="quick-result-instruction">
             <ScanLine size={20} />
             <div>
@@ -1077,9 +1186,15 @@ export function QuickResult({
         </aside>
       </div>
 
-      <Button className="quick-create-more" variant="quiet" onClick={onReset}>
-        <Sparkles size={17} /> Создать ещё
-      </Button>
+      {trialMode ? (
+        <Link className="btn btn-primary quick-create-more" to="/dashboard">
+          Открыть мой кабинет
+        </Link>
+      ) : (
+        <Button className="quick-create-more" variant="quiet" onClick={onReset}>
+          <Sparkles size={17} /> Создать ещё
+        </Button>
+      )}
     </QuickShell>
   );
 }

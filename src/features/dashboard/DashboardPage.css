@@ -585,3 +585,18 @@
     margin-top: 8px;
   }
 }
+
+.dashboard-trial {
+  padding: 20px;
+  margin-bottom: 20px;
+}
+.dashboard-trial h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.dashboard-trial p {
+  margin: 12px 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}

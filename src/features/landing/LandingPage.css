@@ -1,0 +1,745 @@
+.public-site {
+  min-height: 100dvh;
+  color: var(--ink, #18352b);
+  background: var(--bg, #f7f2e8);
+  --public-width: 1160px;
+}
+.public-site a {
+  text-underline-offset: 4px;
+}
+.public-site-header,
+.public-site-footer,
+.public-site main {
+  width: min(var(--public-width), calc(100% - 64px));
+  margin-inline: auto;
+}
+.public-site-header {
+  min-height: 106px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  border-bottom: 1px solid var(--line);
+}
+.public-site-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: none;
+}
+.public-site-brand .khanzama-logo {
+  width: 42px;
+  height: 52.5px;
+}
+.public-site-brand .khanzama-logo-wordmark {
+  width: 148px;
+  height: auto;
+}
+.public-site-header nav {
+  display: flex;
+  align-items: center;
+  gap: 36px;
+  font-size: 14px;
+}
+.public-site-header nav a {
+  color: var(--primary);
+  text-decoration: none;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.public-site-header nav a:hover {
+  text-decoration: underline;
+}
+.public-site-login {
+  font-weight: 600;
+}
+.public-site h1,
+.public-site h2 {
+  font-family: var(--display-font);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+  color: var(--primary);
+}
+.public-site h1 {
+  font-size: clamp(48px, 5.7vw, 78px);
+  line-height: 0.98;
+  margin: 0;
+}
+.public-site h2 {
+  font-size: clamp(36px, 4vw, 52px);
+  line-height: 1.06;
+  margin: 0;
+}
+.public-site h3 {
+  font-size: 19px;
+  line-height: 1.35;
+  margin: 0 0 10px;
+  font-weight: 600;
+}
+.public-site p {
+  line-height: 1.65;
+}
+.public-hero {
+  display: grid;
+  grid-template-columns: 1.13fr 0.87fr;
+  gap: 68px;
+  align-items: center;
+  padding-block: 72px 84px;
+}
+.public-hero-description {
+  max-width: 440px;
+  font-size: 20px;
+  margin: 27px 0 32px;
+  color: var(--muted);
+}
+.public-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.public-action {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  border: 1px solid transparent;
+  padding: 14px 19px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  cursor: pointer;
+  text-align: center;
+}
+.public-action svg {
+  flex-shrink: 0;
+}
+.public-action-primary {
+  background: var(--primary);
+  color: #fffdf7;
+}
+.public-action-primary:hover {
+  background: var(--primary-strong);
+}
+.public-action-outline {
+  border-color: #a1b0a1;
+  color: var(--primary);
+  background: transparent;
+}
+.public-action-outline:hover {
+  background: #e8eee3;
+}
+.public-action-cream {
+  background: #fff1d9;
+  color: #073f30;
+}
+.public-action-cream:hover {
+  background: #fffdf7;
+}
+.public-trial-note {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 20px 0 0;
+}
+.public-hero-art {
+  display: block;
+  text-decoration: none;
+  color: var(--ink);
+  width: 100%;
+  max-width: 380px;
+  margin-inline: auto;
+}
+.public-art-print {
+  position: relative;
+  background: #fffdf7;
+  padding: 12px;
+  transform: rotate(3deg);
+  box-shadow: 0 22px 45px -25px #263a2966;
+}
+.public-art-print > img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.public-art-play {
+  position: absolute;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  left: 22px;
+  right: 22px;
+  bottom: 32px;
+  padding: 18px 22px;
+  border-radius: 8px;
+  color: #fffdf7;
+  background: #073f30;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.public-art-play > svg {
+  flex: none;
+}
+.public-art-caption {
+  display: block;
+  text-align: center;
+  margin: 28px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.public-how {
+  padding-block: 64px 74px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 100px;
+}
+.public-section-intro > p {
+  font-size: 17px;
+  color: var(--muted);
+  max-width: 360px;
+  margin: 24px 0 0;
+}
+.public-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.public-steps li {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  column-gap: 20px;
+  padding-bottom: 27px;
+}
+.public-steps li + li {
+  border-top: 1px solid var(--line);
+  padding-top: 27px;
+}
+.public-steps li:last-child {
+  padding-bottom: 0;
+}
+.public-step-index {
+  color: #9c6715;
+  font-family: var(--display-font);
+  font-size: 29px;
+  line-height: 1;
+}
+.public-steps p {
+  font-size: 15px;
+  color: var(--muted);
+  margin: 0;
+}
+.public-occasions {
+  padding-block: 78px 90px;
+}
+.public-occasions > h2 {
+  margin-bottom: 38px;
+}
+.public-occasion-layout {
+  display: grid;
+  grid-template-columns: 0.82fr 1fr;
+  align-items: center;
+  gap: 88px;
+}
+.public-occasion-layout > img {
+  width: 100%;
+  max-width: 310px;
+  height: auto;
+  display: block;
+  margin-inline: auto;
+}
+.public-occasion-copy article {
+  padding-block: 28px;
+  border-bottom: 1px solid var(--line);
+}
+.public-occasion-copy article:first-child {
+  padding-top: 0;
+}
+.public-occasion-copy article:last-child {
+  border: none;
+  padding-bottom: 0;
+}
+.public-occasion-copy p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 16px;
+  max-width: 440px;
+}
+.public-trial {
+  background: #073f30;
+  color: #fff1d9;
+  padding: 54px 48px;
+  display: grid;
+  grid-template-columns: 1fr 0.9fr;
+  gap: 64px;
+}
+.public-trial h2 {
+  color: #fff1d9;
+}
+.public-trial > div > p {
+  margin: 20px 0 0;
+  max-width: 390px;
+  color: #d4e0cc;
+}
+.public-trial-details ul {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 26px;
+}
+.public-trial-details li {
+  padding-block: 11px;
+  border-bottom: 1px solid #3d6652;
+}
+.public-trial-details li:first-child {
+  padding-top: 0;
+}
+.public-trial-details > p {
+  font-size: 12px;
+  margin: 18px 0 0;
+}
+.public-faq {
+  padding-block: 86px 94px;
+  display: grid;
+  grid-template-columns: 0.75fr 1.25fr;
+  gap: 72px;
+}
+.public-faq details {
+  border-bottom: 1px solid var(--line);
+  padding-block: 20px;
+}
+.public-faq details:first-child {
+  padding-top: 0;
+}
+.public-faq summary {
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.45;
+  padding-right: 10px;
+}
+.public-faq summary::marker {
+  color: var(--primary);
+}
+.public-faq p {
+  color: var(--muted);
+  font-size: 15px;
+  margin-bottom: 0;
+}
+.public-faq details a {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--primary);
+}
+.public-site-footer {
+  border-top: 1px solid var(--line);
+  padding-block: 28px 36px;
+  display: flex;
+  gap: 22px;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+.public-site-footer > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+.public-site-footer a {
+  color: var(--primary);
+  padding-block: 10px;
+}
+.public-back-link {
+  display: inline-block;
+  color: var(--primary);
+  font-size: 14px;
+  margin-bottom: 30px;
+}
+.public-example-intro {
+  padding-block: 36px 40px;
+  max-width: 730px;
+}
+.public-example-intro h1 {
+  font-size: clamp(42px, 5vw, 64px);
+}
+.public-example-intro > p {
+  max-width: 580px;
+  color: var(--muted);
+  font-size: 18px;
+  margin: 24px 0 0;
+}
+.public-example-layout {
+  display: grid;
+  grid-template-columns: 0.85fr 1fr;
+  align-items: start;
+  gap: 76px;
+  padding-bottom: 70px;
+}
+.public-example-figure {
+  margin: 0;
+  max-width: 420px;
+}
+.public-example-media {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  background: #eee8dd;
+}
+.public-example-media > img,
+.public-example-media > video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.public-example-play {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 58px;
+  border: none;
+  border-radius: 8px;
+  background: #073f30;
+  color: #fffdf7;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.public-example-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 7px 10px;
+  background: #fffdf7;
+  color: #073f30;
+  font-size: 10px;
+  font-weight: 700;
+}
+.public-example-figure figcaption {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 14px;
+  line-height: 1.5;
+}
+.public-example-error {
+  font-size: 14px;
+  color: var(--danger, #9a2828);
+}
+.public-example-error button {
+  font: inherit;
+  min-height: 44px;
+  background: transparent;
+  border: 1px solid currentColor;
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+.public-example-instructions h2 {
+  font-size: 42px;
+}
+.public-example-instructions ol {
+  padding-left: 22px;
+  margin-block: 26px;
+}
+.public-example-instructions li {
+  padding-left: 7px;
+  margin-bottom: 17px;
+  line-height: 1.6;
+}
+.public-example-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  max-width: 350px;
+}
+.public-example-qr {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding-block: 28px;
+  border-bottom: 1px solid var(--line);
+}
+.public-example-qr svg {
+  flex: none;
+  background: white;
+}
+.public-example-qr p {
+  font-size: 13px;
+  color: var(--muted);
+  max-width: 220px;
+}
+.public-example-own {
+  margin: 24px 0 0;
+  font-size: 14px;
+}
+.public-example-own a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--primary);
+}
+.public-example-print {
+  display: none;
+}
+@media (max-width: 900px) {
+  .public-hero {
+    gap: 34px;
+    padding-block: 52px 64px;
+  }
+  .public-hero-description {
+    font-size: 18px;
+  }
+  .public-hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .public-how,
+  .public-faq {
+    gap: 42px;
+  }
+  .public-occasion-layout {
+    gap: 48px;
+  }
+  .public-trial {
+    gap: 32px;
+    padding: 36px 30px;
+  }
+  .public-example-layout {
+    gap: 34px;
+  }
+}
+@media (max-width: 639px) {
+  .public-site-header,
+  .public-site-footer,
+  .public-site main {
+    width: calc(100% - 32px);
+  }
+  .public-site-header {
+    min-height: 88px;
+    gap: 10px;
+  }
+  .public-site-brand {
+    gap: 9px;
+  }
+  .public-site-brand .khanzama-logo {
+    width: 32px;
+    height: 40px;
+  }
+  .public-site-brand .khanzama-logo-wordmark {
+    width: 122px;
+    height: auto;
+  }
+  .public-site-header nav {
+    gap: 0;
+  }
+  .public-site-header .public-site-header-detail {
+    display: none;
+  }
+  .public-site-login {
+    font-size: 13px;
+    gap: 6px !important;
+  }
+  .public-hero {
+    grid-template-columns: 1fr;
+    gap: 40px;
+    padding-block: 42px 54px;
+  }
+  .public-site h1 {
+    font-size: clamp(43px, 11vw, 62px);
+  }
+  .public-hero-description {
+    font-size: 17px;
+    margin-block: 22px 25px;
+  }
+  .public-hero-actions {
+    gap: 10px;
+  }
+  .public-action {
+    min-height: 52px;
+    font-size: 14px;
+    padding-inline: 13px;
+  }
+  .public-trial-note {
+    font-size: 12px;
+    margin-top: 17px;
+  }
+  .public-hero-art {
+    width: calc(100% - 30px);
+    max-width: 320px;
+  }
+  .public-art-print {
+    padding: 8px;
+    transform: rotate(2deg);
+  }
+  .public-art-play {
+    left: 17px;
+    right: 17px;
+    bottom: 25px;
+    padding: 13px;
+    font-size: 12px;
+  }
+  .public-art-caption {
+    font-size: 11px;
+    margin-top: 22px;
+  }
+  .public-how {
+    grid-template-columns: 1fr;
+    padding-block: 42px 46px;
+    gap: 32px;
+  }
+  .public-site h2 {
+    font-size: 36px;
+  }
+  .public-section-intro > p {
+    margin-top: 18px;
+    font-size: 15px;
+  }
+  .public-steps li {
+    grid-template-columns: 24px 1fr;
+    column-gap: 15px;
+  }
+  .public-site h3 {
+    font-size: 17px;
+  }
+  .public-steps p {
+    font-size: 14px;
+  }
+  .public-occasions {
+    padding-block: 46px;
+  }
+  .public-occasions > h2 {
+    margin-bottom: 28px;
+  }
+  .public-occasion-layout {
+    grid-template-columns: 1fr;
+    gap: 30px;
+  }
+  .public-occasion-layout > img {
+    max-width: 245px;
+  }
+  .public-occasion-copy p {
+    font-size: 14px;
+  }
+  .public-occasion-copy article {
+    padding-block: 22px;
+  }
+  .public-trial {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding: 30px 22px;
+    margin-inline: -16px;
+  }
+  .public-trial > div > p {
+    font-size: 14px;
+  }
+  .public-trial-details .public-action {
+    width: 100%;
+  }
+  .public-trial-details li {
+    font-size: 14px;
+  }
+  .public-trial-details > p {
+    font-size: 12px;
+  }
+  .public-faq {
+    grid-template-columns: 1fr;
+    padding-block: 44px 48px;
+    gap: 30px;
+  }
+  .public-faq summary {
+    font-size: 15px;
+  }
+  .public-faq p {
+    font-size: 14px;
+  }
+  .public-site-footer {
+    display: block;
+    padding-block: 22px;
+  }
+  .public-site-footer > div {
+    margin-top: 13px;
+    gap: 18px;
+  }
+  .public-example-intro {
+    padding-block: 22px 30px;
+  }
+  .public-back-link {
+    margin-bottom: 23px;
+  }
+  .public-example-intro h1 {
+    font-size: 43px;
+  }
+  .public-example-intro > p {
+    font-size: 16px;
+    margin-top: 20px;
+  }
+  .public-example-layout {
+    grid-template-columns: 1fr;
+    gap: 36px;
+    padding-bottom: 44px;
+  }
+  .public-example-figure {
+    max-width: 360px;
+    margin-inline: auto;
+  }
+  .public-example-instructions li {
+    font-size: 14px;
+  }
+  .public-example-qr {
+    gap: 14px;
+  }
+  .public-example-qr p {
+    font-size: 12px;
+  }
+}
+@media print {
+  .public-example-page .public-site-header,
+  .public-example-page .public-site-footer,
+  .public-example-intro,
+  .public-example-layout {
+    display: none !important;
+  }
+  .public-example-page,
+  .public-example-page main {
+    background: white;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+  .public-example-print {
+    display: block;
+    width: 100mm;
+    margin: 0 auto;
+    color: black;
+  }
+  .public-example-print > img {
+    display: block;
+    width: 100mm;
+    height: 150mm;
+  }
+  .public-example-print > div {
+    display: flex;
+    align-items: center;
+    gap: 5mm;
+    margin-top: 6mm;
+  }
+  .public-example-print p {
+    font-size: 9pt;
+    line-height: 1.4;
+  }
+}

@@ -8,7 +8,7 @@ async function signInToDemo(page: Page) {
 for (const width of [319, 390, 1280]) {
   test(`opens native photo and video pickers at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
-    await page.goto("./");
+    await page.goto("./login");
     await signInToDemo(page);
     await page.goto("./create");
     for (const [label, path, picker] of [
@@ -30,7 +30,7 @@ for (const width of [319, 390, 1280]) {
 }
 
 test("opens the explicit authentication screen", async ({ page }) => {
-  await page.goto("./");
+  await page.goto("./login");
 
   await expect(page).toHaveURL(/\/ar\.photo\/login$/);
   await expect(page.getByRole("heading", { name: "Вход в кабинет" })).toBeVisible();
@@ -39,7 +39,7 @@ test("opens the explicit authentication screen", async ({ page }) => {
 });
 
 test("navigates through the protected router and opens quick creation", async ({ page }) => {
-  await page.goto("./");
+  await page.goto("./login");
   await signInToDemo(page);
   await expect(page).toHaveURL(/\/ar\.photo\/dashboard$/);
   await page.getByRole("link", { name: "Создать AR-фото" }).first().click();
@@ -50,7 +50,7 @@ test("navigates through the protected router and opens quick creation", async ({
 });
 
 test("times and automatically publishes quick creation", async ({ page }) => {
-  await page.goto("./");
+  await page.goto("./login");
   await signInToDemo(page);
   await page.getByRole("link", { name: "Создать AR-фото" }).first().click();
 
@@ -77,7 +77,7 @@ test("times and automatically publishes quick creation", async ({ page }) => {
 });
 
 test("publishes two photo-video pairs behind one quick-start QR", async ({ page }) => {
-  await page.goto("./");
+  await page.goto("./login");
   await signInToDemo(page);
   await page.getByRole("link", { name: "Создать AR-фото" }).first().click();
 

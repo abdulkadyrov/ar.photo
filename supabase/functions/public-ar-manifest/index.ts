@@ -1,7 +1,6 @@
 import "@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "@supabase/supabase-js";
 import {
-  SIGNED_URL_TTL_SECONDS,
   corsHeaders,
   createPublicManifest,
   extractPublicSlug,
@@ -12,6 +11,7 @@ import {
   type PublicManifestSource,
 } from "./manifest.ts";
 
+import { demoManifestPolicy } from "./demoPolicy.ts";
 import { signManifestAssets } from "./manifestSigning.ts";
 
 Deno.serve(async (request) => {
@@ -61,6 +61,15 @@ Deno.serve(async (request) => {
     return json({ code: "rate_limited" }, 429, { ...cors, "retry-after": "60" });
   }
 
+  const metadata = await client.rpc("get_public_demo_metadata", { p_public_slug: publicSlug });
+  if (metadata.error) return json({ code: "manifest_unavailable" }, 503, cors);
+  let demoPolicy;
+  try {
+    demoPolicy = demoManifestPolicy(metadata.data);
+  } catch {
+    return json({ code: "manifest_unavailable" }, 503, cors);
+  }
+  if (demoPolicy.expired) return json({ code: "demo_expired" }, 410, cors);
   const resolved = await client.rpc("get_public_ar_manifest_source", { p_public_slug: publicSlug });
   const sources = (resolved.data ?? []) as PublicManifestSource[];
   if (resolved.error) {
@@ -107,16 +116,17 @@ Deno.serve(async (request) => {
 
   let signedTargets;
   try {
-    signedTargets = await signManifestAssets(client.storage, sources, SIGNED_URL_TTL_SECONDS);
+    signedTargets = await signManifestAssets(client.storage, sources, demoPolicy.ttl);
   } catch {
     console.error("Public manifest bundle signing failed", { targetCount: sources.length });
     return json({ code: "manifest_unavailable" }, 503, cors);
   }
 
-  const expiresAt = new Date(Date.now() + SIGNED_URL_TTL_SECONDS * 1000).toISOString();
+  const expiresAt = new Date(Date.now() + demoPolicy.ttl * 1000).toISOString();
   return json(
     {
       ...createPublicManifest(sources, signedTargets, expiresAt),
+      ...(demoPolicy.demo ? { demo: demoPolicy.demo } : {}),
       ...(postcardFrameTemplate ? { postcardFrameTemplate } : {}),
     },
     200,

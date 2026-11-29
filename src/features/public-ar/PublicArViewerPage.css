@@ -1333,3 +1333,23 @@
     opacity: 1;
   }
 }
+
+.ar-demo-brand {
+  position: fixed;
+  left: 12px;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: #fff1d9;
+  color: #073f30;
+  border-radius: 8px;
+  pointer-events: none;
+  font-size: 11px;
+}
+.ar-demo-brand .khanzama-logo-wordmark {
+  width: 90px;
+  height: auto;
+}

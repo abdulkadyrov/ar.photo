@@ -15,6 +15,7 @@ export type AuthSession = {
 };
 
 export type SignUpInput = {
+  returnTo?: "/try";
   fullName?: string;
   email: string;
   password: string;
@@ -63,7 +64,10 @@ export class SupabaseAuthAdapter implements AuthAdapter {
   async signUp(input: SignUpInput) {
     const config = getPublicRuntimeConfig();
     const appUrl = config.publicAppUrl ?? new URL(import.meta.env.BASE_URL, window.location.origin).toString();
-    const emailRedirectTo = new URL("login?confirmed=1", ensureTrailingSlash(appUrl)).toString();
+    const emailRedirectTo = new URL(
+      input.returnTo === "/try" ? "login?confirmed=1&next=%2Ftry" : "login?confirmed=1",
+      ensureTrailingSlash(appUrl),
+    ).toString();
     const { data, error } = await this.client.auth.signUp({
       email: input.email.trim().toLowerCase(),
       password: input.password,

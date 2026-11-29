@@ -5,12 +5,14 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate 
 import { File } from "lucide-react";
 import { PublicDocument } from "../../shared/ui/PublicDocument";
 import { ProtectedRoute } from "../../features/auth/AuthProvider";
-import { useAuth } from "../../features/auth/authContext";
 import { RouteErrorBoundary } from "../../shared/errors/RouteErrorBoundary";
 import { getPublicRuntimeConfig } from "../../shared/config/env";
 import { getRouterBasename } from "./routerBase";
 import { ScrollPositionManager } from "./ScrollPositionManager";
 
+const LandingPage = lazy(() => import("../../features/landing/LandingPage").then(module => ({ default: module.LandingPage })));
+const PublicExamplePage = lazy(() => import("../../features/landing/LandingPage").then(module => ({ default: module.PublicExamplePage })));
+const TrialStartPage = lazy(() => import("../../features/trial/TrialStartPage").then(module => ({ default: module.TrialStartPage })));
 const QuickStartRoute = lazy(() =>
   import("../../features/quick-start/QuickStartPage").then((module) => ({ default: module.QuickStartRoute })),
 );
@@ -133,13 +135,15 @@ export function AppRouter() {
 function RoutedContent() {
   const location = useLocation();
   const runtime = getPublicRuntimeConfig();
-  const configurationIndependent = location.pathname === "/privacy" || location.pathname === "/unsupported";
+  const configurationIndependent = ["/", "/example", "/privacy", "/unsupported"].includes(location.pathname);
   if (runtime.authMode === "unconfigured" && !configurationIndependent) return <RuntimeConfigurationUnavailable />;
   return (
     <RouteErrorBoundary resetKey={location.key}>
       <Suspense fallback={<RouteLoading />}>
         <Routes>
-          <Route path="/" element={<RootRoute />} />
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/example" element={<PublicExamplePage />} />
+          <Route path="/try" element={<TrialStartPage />} />
           <Route path="/login" element={<LoginRoute />} />
           <Route path="/register" element={<RegisterRoute />} />
           <Route path="/reset-password" element={<ResetPasswordRoute />} />
@@ -182,12 +186,6 @@ function RoutedContent() {
       </Suspense>
     </RouteErrorBoundary>
   );
-}
-
-function RootRoute() {
-  const auth = useAuth();
-  if (auth.status === "loading") return <RouteLoading />;
-  return <Navigate replace to={auth.session ? "/dashboard" : "/login"} />;
 }
 
 function RuntimeConfigurationUnavailable() {

@@ -1,3 +1,4 @@
+import { BrandLogo } from "../../shared/ui/BrandLogo";
 import { ArDiagnosticPanel } from "./ArDiagnosticPanel";
 import type { ArDiagnosticsEngine, ArDiagnosticState } from "./arDiagnostics";
 import { flushSync } from "react-dom";
@@ -64,6 +65,7 @@ export function PublicArViewerRoute() {
   const ordinaryVideo = publicParams.get("view") === "video";
   const [manifest, setManifest] = useState<PublicArManifest | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [demoExpired, setDemoExpired] = useState(false);
   const [cachedProject, setCachedProject] = useState<CachedPublicArProject | null>(null);
   const [mode, setMode] = useState<ViewerMode>("loading");
   const [message, setMessage] = useState("");
@@ -111,6 +113,7 @@ export function PublicArViewerRoute() {
       latestManifestRef.current = null;
       setManifest(null);
       setNotFound(false);
+      setDemoExpired(false);
       setCachedProject(null);
       setMode("loading");
       setAutoplayBlocked(false);
@@ -133,18 +136,54 @@ export function PublicArViewerRoute() {
           if (controller.signal.aborted) return;
           setMode("error");
           setNotFound(error instanceof PublicManifestError && error.code === "not_found");
+          setDemoExpired(error instanceof PublicManifestError && error.code === "demo_expired");
           setMessage(publicManifestMessage(error));
         });
     });
     return () => controller.abort();
   }, [ordinaryVideo, publicSlug, refreshManifest, telemetry, openAttempt]);
 
+  const expireDemo = useCallback(() => {
+    flowControllerRef.current?.abort();
+    sessionRef.current?.stop();
+    sessionRef.current = null;
+    stopMediaStream(scannerStreamRef.current);
+    scannerStreamRef.current = null;
+    releasePreparedVideos(preparedVideosRef.current);
+    preparedVideosRef.current = [];
+    containerRef.current?.querySelectorAll("video").forEach((video) => video.pause());
+    latestManifestRef.current = null;
+    setManifest(null);
+    setDemoExpired(true);
+    setMode("error");
+  }, []);
+
   useEffect(() => {
     if (!manifest) return;
     const delay = manifestRefreshDelay(manifest.signedUrlsExpireAt);
-    const timeout = window.setTimeout(() => refreshManifest().catch(() => undefined), Math.max(1_000, delay));
+    const timeout = window.setTimeout(
+      () =>
+        refreshManifest().catch((error: unknown) => {
+          if (error instanceof PublicManifestError && error.code === "demo_expired") expireDemo();
+        }),
+      Math.max(1_000, delay),
+    );
     return () => window.clearTimeout(timeout);
-  }, [manifest, refreshManifest]);
+  }, [manifest, refreshManifest, expireDemo]);
+
+  useEffect(() => {
+    if (!manifest?.demo) return;
+    const deadline = Date.parse(manifest.demo.expiresAt);
+    const expire = () => {
+      if (Date.now() >= deadline) expireDemo();
+    };
+    const timer = window.setTimeout(expire, Math.max(0, deadline - Date.now()));
+    document.addEventListener("visibilitychange", expire);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", expire);
+    };
+  }, [manifest, expireDemo]);
 
   useEffect(() => {
     if (!recording) return;
@@ -189,7 +228,7 @@ export function PublicArViewerRoute() {
 
     try {
       let project = cachedProject;
-      if (!project && manifest.version === 1 && manifest.videoViewport) {
+      if (!project && (publicSlug === "example" || (manifest.version === 1 && manifest.videoViewport))) {
         setMode("caching");
         project = await cachePublicArProject(publicSlug, manifest, setCacheStep, controller.signal);
         setCachedProject(project);
@@ -365,6 +404,18 @@ export function PublicArViewerRoute() {
   };
 
   if (mode === "loading") return <ViewerNotice title="Открываем KHANZAMA" text="Подготавливаем проект…" />;
+  if (demoExpired)
+    return (
+      <PublicInfo title="Срок демо завершён" description="Эта пробная работа была доступна 72 часа.">
+        <p>Владелец может продлить доступ в кабинете. QR-код останется прежним.</p>
+        <Link className="btn btn-primary" to="/settings/subscription">
+          Открыть кабинет
+        </Link>
+        <Link className="btn btn-ghost" to="/">
+          О KHANZAMA
+        </Link>
+      </PublicInfo>
+    );
   if (!manifest && notFound)
     return (
       <PublicInfo
@@ -395,6 +446,20 @@ export function PublicArViewerRoute() {
   const postcard = manifest.version === 1 && Boolean(manifest.videoViewport);
   return (
     <main className="ar-viewer" data-mode={mode} data-postcard={postcard ? "true" : undefined}>
+      {manifest.demo ? (
+        <div className="ar-demo-brand" aria-label="Демонстрационная работа KHANZAMA">
+          <BrandLogo variant="wordmark" />
+          <span>
+            Демо · до{" "}
+            {new Date(manifest.demo.expiresAt).toLocaleString("ru-RU", {
+              day: "numeric",
+              month: "short",
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </span>
+        </div>
+      ) : null}
       <div ref={containerRef} className={active ? "ar-viewer-stage" : "hidden"} aria-hidden={!active} />
 
       {mode === "intro" ? (

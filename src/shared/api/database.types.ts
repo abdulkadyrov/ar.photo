@@ -2085,6 +2085,14 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      get_account_demo_status: {
+        Args: { p_account_id: string };
+        Returns: Json;
+      };
+      get_public_demo_metadata: {
+        Args: { p_public_slug: string };
+        Returns: Json;
+      };
       get_account_entitlements: {
         Args: { p_target_account_id: string };
         Returns: Json;

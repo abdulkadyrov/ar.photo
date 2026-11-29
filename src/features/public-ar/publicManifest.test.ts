@@ -89,3 +89,11 @@ describe("public AR manifest client", () => {
     ).toThrow(PublicManifestError);
   });
 });
+
+it("serves only the explicit nonpersonal public showcase locally", async () => {
+  const manifest = await loadPublicManifest("example");
+  expect(manifest.assets.posterUrl).toContain("/demo/example.jpg");
+  expect(manifest.assets.videoUrl).toContain("/demo/example.mp4");
+  expect(manifest.marker.aspectRatio).toBe(2 / 3);
+  expect(manifest).not.toHaveProperty("demo");
+});

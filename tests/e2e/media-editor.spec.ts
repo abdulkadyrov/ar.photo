@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
 for (const width of [390, 1280]) {
   test(`prepares matching crops and removes a middle video fragment at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("./");
+    await page.goto("./login");
     await page.getByPlaceholder("Не менее 8 символов").fill("demo-password");
     await page.getByRole("button", { name: "Войти", exact: true }).click();
     await page.getByRole("link", { name: "Создать AR-фото" }).first().click();
@@ -75,7 +75,7 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    await page.goto("./");
+    await page.goto("./login");
     await page.getByPlaceholder("Не менее 8 символов").fill("demo-password");
     await page.getByRole("button", { name: "Войти", exact: true }).click();
     await page.getByRole("link", { name: "Создать AR-фото" }).first().click();
