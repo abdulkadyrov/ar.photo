@@ -358,21 +358,25 @@
   }
   .workspace-context .workspace-wordmark {
     font-size: 19px;
-    gap: 0;
+    gap: 12px;
   }
   .workspace-context .workspace-wordmark small {
-    font-size: 10px;
+    max-width: 88px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.35;
+    text-wrap: balance;
   }
   .workspace-context .workspace-sections-button {
-    min-width: 36px;
+    min-width: 44px;
     min-height: 44px;
     padding: 8px;
     border: 0;
     background: transparent;
   }
   .workspace-context .workspace-profile {
-    width: 34px;
-    height: 34px;
+    width: 44px;
+    height: 44px;
   }
   .workspace-context .workspace-account-name {
     padding: 8px 0 0;
