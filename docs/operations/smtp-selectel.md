@@ -37,7 +37,7 @@ The confirmation template uses `{{ .ConfirmationURL }}` for the normal signup-co
 
 ## DNS and verification
 
-Preserve the existing Beget SPF `redirect` and unrelated DNS records. Merge the exact Selectel SPF authorization supplied for this account into the existing single SPF record; do not add a second SPF record, replace Beget authorization, or guess a provider include. Preserve MX, existing DKIM and DMARC; add only the provider-issued verification/DKIM records required for the sender.
+Preserve Beget authorization and unrelated DNS records. The original `redirect=beget.com` is represented by `include:beget.com -all` alongside the provider-issued Selectel include, so both senders remain authorized. The resulting single SPF record is `v=spf1 include:spf.mail.selcloud.ru include:beget.com -all`. Do not add a second SPF record or remove an existing sender. Preserve MX, existing DKIM and DMARC; add only the provider-issued verification/DKIM records required for the sender.
 
 Before setting `VITE_AUTH_EMAIL_ENABLED=true`, verify real delivery to a controlled mailbox and inspect SPF/DKIM/DMARC results. Confirm the Russian sender/template, signup confirmation, password recovery and unchanged-password behavior when a recovery link is only opened. A successful SMTP connection or API response alone is not delivery proof. Keep the flag `false` until these checks pass, then rebuild/deploy the frontend with the enabled flag and check the visible signup/recovery flows.
 
