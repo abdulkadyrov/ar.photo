@@ -488,3 +488,15 @@
     padding-bottom: 4px;
   }
 }
+
+/* Approved option 05: the hourglass is the Z, not a separate badge. */
+.workspace-shell .khanzama-logo-wordmark {
+  width: 132px;
+  height: auto;
+}
+@media (max-width: 1023px) {
+  .workspace-shell .workspace-context .khanzama-logo-wordmark {
+    width: 84px;
+    height: 50px;
+  }
+}

@@ -123,15 +123,7 @@ export function AppShell({
   const email = auth.session?.user.email ?? "";
   const scope = admin ? "Администратор платформы" : "Кабинет студии";
   const accountName = workspace.data?.accountName ?? "Мой кабинет";
-  const brand = (
-    <span className="workspace-wordmark">
-      <BrandLogo />
-      <small>
-        {scope}
-        {auth.mode === "demo" ? " · демо" : ""}
-      </small>
-    </span>
-  );
+  const brand = <BrandLogo variant="wordmark" />;
   const adminLinks = (close = false) =>
     adminNavigation.map(({ id, label, icon: Icon }) => (
       <Link

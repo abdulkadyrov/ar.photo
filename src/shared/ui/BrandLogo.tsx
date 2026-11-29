@@ -1,6 +1,15 @@
 import logo from "../brand/khanzama-logo.svg";
+import wordmark from "../brand/khanzama-wordmark.svg";
 
-/** The approved wordmark belongs inside the instant-photo frame. */
-export function BrandLogo() {
-  return <img className="khanzama-logo" src={logo} alt="KHANZAMA" width={96} height={120} />;
+export function BrandLogo({ variant = "framed" }: { variant?: "framed" | "wordmark" }) {
+  const isWordmark = variant === "wordmark";
+  return (
+    <img
+      className={isWordmark ? "khanzama-logo khanzama-logo-wordmark" : "khanzama-logo"}
+      src={isWordmark ? wordmark : logo}
+      alt="KHANZAMA"
+      width={isWordmark ? 330 : 96}
+      height={isWordmark ? 196 : 120}
+    />
+  );
 }
