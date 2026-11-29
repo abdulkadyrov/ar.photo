@@ -803,7 +803,7 @@ test("keeps PWA caching static-only and restores the last visited shell offline"
     };
   });
 
-  expect(cacheState.keys).toEqual(["ar-photo-static-v4"]);
+  expect(cacheState.keys).toEqual(["ar-photo-static-v5"]);
   expect(cacheState.privateCandidateCached).toBe(false);
   expect(cacheState.staticAssetCached).toBe(true);
 
