@@ -489,9 +489,14 @@
   }
 }
 
-/* Approved option 05: the hourglass is the Z, not a separate badge. */
+/* Keep the framed icon beside option 05, whose Z is an hourglass. */
+.workspace-brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
 .workspace-shell .khanzama-logo-wordmark {
-  width: 132px;
+  width: 120px;
   height: auto;
 }
 @media (max-width: 1023px) {
