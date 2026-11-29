@@ -8,8 +8,8 @@ export function BrandLogo({ variant = "framed", decorative = false }: { variant?
       className={isWordmark ? "khanzama-logo khanzama-logo-wordmark" : "khanzama-logo"}
       src={isWordmark ? wordmark : logo}
       alt={decorative ? "" : "KHANZAMA"}
-      width={isWordmark ? 330 : 96}
-      height={isWordmark ? 196 : 120}
+      width={isWordmark ? 674 : 96}
+      height={isWordmark ? 100 : 120}
     />
   );
 }

@@ -13,7 +13,7 @@ User-approved direction, 2026-11-29: apply the existing hourglass/frame logo and
 
 ## Logo
 
-`src/shared/brand/khanzama-logo.svg` is an authored vector adaptation of the approved mark: upright frame, hourglass, full name in the lower band. `BrandLogo` provides a single accessible image with the existing KHANZAMA accessible name. In the workspace shell, use the separately approved option 05: a two-line forest-green serif wordmark, KHAN above an hourglass replacing Z followed by AMA. Keep the framed icon on the left and place this wordmark on its right, replacing only the workspace caption. Other surfaces retain the framed mark. Small application icons use the hourglass without microtext.
+`src/shared/brand/khanzama-logo.svg` is an authored vector adaptation of the approved mark: upright frame, hourglass, full name in the lower band. `BrandLogo` provides a single accessible image with the existing KHANZAMA accessible name. In the workspace shell, use the separately approved option 05: a single-line forest-green serif wordmark, KHAN followed by an hourglass replacing Z and AMA. Keep the framed icon on the left and place this wordmark on its right, replacing only the workspace caption. Other surfaces retain the framed mark. Small application icons use the hourglass without microtext.
 
 ## Application
 
@@ -21,7 +21,7 @@ Use the common mark in cabinet, authentication, public documents, buyer upload a
 
 ## Responsive behavior
 
-Workspace wordmark: 120px wide on desktop, 84×50px on mobile. Keep44px controls, readable compact navigation and no horizontal overflow at319/390px. Workspace identity remains in the account/menu area; do not repeat it beside the wordmark.
+Workspace wordmark: 140px wide on desktop, 136px on mobile, with its natural aspect ratio. Keep44px controls, readable compact navigation and no horizontal overflow at319/390px. Workspace identity remains in the account/menu area; do not repeat it beside the wordmark.
 
 ## Sources
 

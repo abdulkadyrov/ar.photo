@@ -493,15 +493,15 @@
 .workspace-brand-lockup {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 .workspace-shell .khanzama-logo-wordmark {
-  width: 120px;
+  width: 140px;
   height: auto;
 }
 @media (max-width: 1023px) {
   .workspace-shell .workspace-context .khanzama-logo-wordmark {
-    width: 84px;
-    height: 50px;
+    width: 136px;
+    height: auto;
   }
 }
