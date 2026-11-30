@@ -7,8 +7,8 @@
   "scope": "/ar.photo/",
   "lang": "ru",
   "display": "standalone",
-  "background_color": "#f7f6f3",
-  "theme_color": "#7357ff",
+  "background_color": "#f7f2e8",
+  "theme_color": "#073f30",
   "icons": [
     {
       "src": "icon.svg",

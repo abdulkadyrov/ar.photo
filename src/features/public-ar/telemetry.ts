@@ -39,6 +39,7 @@ export function createPublicArTelemetry(
     referrer?: string;
   } = {},
 ): PublicArTelemetry {
+  if (publicSlug === "example") return { track: () => false };
   const sessionToken = options.sessionToken ?? createSessionToken();
   const context = classifyClientContext(
     options.userAgent ?? navigator.userAgent,

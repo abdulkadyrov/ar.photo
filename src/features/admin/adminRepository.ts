@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { getSupabaseBrowserClient } from "../../shared/api/supabase";
 import type { Json } from "../../shared/api/database.types";
 import { assertDemoRuntimeEnabled } from "../../shared/config/env";
@@ -50,7 +51,7 @@ export interface AdminRepository {
   getSnapshot(search?: string): Promise<AdminSnapshot>;
   getAccountDetail(accountId: string, reason: string): Promise<AdminAccountDetail>;
   searchContent(search: string): Promise<AdminContentResult[]>;
-  createAccount(input: CreateAdminAccountInput): Promise<void>;
+  createAccount(input: CreateAdminAccountInput): Promise<{ id: string; name: string }>;
   updateAccount(accountId: string, input: AdminAccountUpdate, reason: string): Promise<void>;
   updateUser(accountId: string, userId: string, input: AdminUserUpdate, reason: string): Promise<void>;
   updateSubscription(accountId: string, input: SubscriptionAdminInput): Promise<void>;
@@ -127,8 +128,13 @@ export class SupabaseAdminRepository implements AdminRepository {
 
   async createAccount(rawInput: CreateAdminAccountInput) {
     const input = createAdminAccountSchema.parse(rawInput);
-    const { error } = await this.client.functions.invoke("admin-create-user", { body: input });
+    const { data, error } = await this.client.functions.invoke("admin-create-user", { body: input });
     if (error) throw await mapEdgeAdminError(error);
+    return parse(
+      z.object({ account: z.object({ id: z.string().uuid(), name: z.string() }) }),
+      data,
+      "Не удалось определить созданный аккаунт. Проверьте список аккаунтов.",
+    ).account;
   }
 
   async updateAccount(accountId: string, rawInput: AdminAccountUpdate, rawReason: string) {
@@ -291,6 +297,12 @@ async function mapEdgeAdminError(error: { code?: string; message?: string; conte
       const payload = (await error.context.clone().json()) as { code?: string };
       if (payload.code === "mfa_required") return new AdminError("mfa_required", "Подтвердите вход вторым фактором");
       if (payload.code === "forbidden") return new AdminError("forbidden", "Нет доступа к admin-панели");
+      if (payload.code === "auth_user_creation_failed") {
+        return new AdminError(
+          "invalid",
+          "Не удалось пригласить владельца. Проверьте, не занят ли email и доступна ли отправка писем.",
+        );
+      }
       if (payload.code === "password_reset_not_configured") {
         return new AdminError("unexpected", "Доставка писем сброса ещё не настроена");
       }

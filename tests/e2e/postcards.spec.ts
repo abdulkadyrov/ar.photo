@@ -131,11 +131,11 @@ for (const width of [319, 390, 1440]) {
       .toBe(true);
     const choose = page.getByRole("button", { name: "Выбрать эту открытку" });
     await page.mouse.move(0, 0);
-    await expect(choose).toHaveCSS("background-image", /linear-gradient/);
+    await expect(choose).toHaveCSS("background-color", "rgb(7, 63, 48)");
     await page.screenshot({ path: `artifacts/postcard-catalog-20261125/preview-${width}.png`, animations: "disabled" });
     if (width === 319) {
       await choose.hover();
-      await expect(choose).toHaveCSS("background-color", "rgb(97, 66, 244)");
+      await expect(choose).toHaveCSS("background-color", "rgb(13, 80, 61)");
       await page.screenshot({
         path: "artifacts/postcard-catalog-20261125/preview-hover-319.png",
         animations: "disabled",

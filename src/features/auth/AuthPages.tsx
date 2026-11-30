@@ -1,3 +1,5 @@
+import { MessageCircle } from "lucide-react";
+import { BrandLogo } from "../../shared/ui/BrandLogo";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   ArrowLeft,
@@ -20,6 +22,7 @@ import { Button, Panel } from "../../shared/ui";
 import { useAuth } from "./authContext";
 import { getSignUpErrorMessage } from "./authErrors";
 import "./AuthPages.css";
+import { authReturnTo, authLink } from "./authReturnTo";
 import { MfaVerificationCard } from "./MfaVerificationPage";
 import {
   loginSchema,
@@ -36,7 +39,7 @@ export function LoginRoute() {
   const auth = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const returnTo = (location.state as { from?: string } | null)?.from ?? "/dashboard";
+  const returnTo = authReturnTo(location.search, location.state);
   const [formError, setFormError] = useState("");
   const {
     register,
@@ -103,7 +106,7 @@ export function LoginRoute() {
           {isSubmitting ? "Входим…" : "Войти"}
         </Button>
       </form>
-      <Link className="btn btn-ghost auth-register-link" to="/register">
+      <Link className="btn btn-ghost auth-register-link" to={authLink("/register", returnTo)}>
         Создать аккаунт
       </Link>
     </AuthLayout>
@@ -113,6 +116,9 @@ export function LoginRoute() {
 export function RegisterRoute() {
   const auth = useAuth();
   const navigate = useNavigate();
+  const emailEnabled = auth.mode === "demo" || import.meta.env.VITE_AUTH_EMAIL_ENABLED !== "false";
+  const location = useLocation();
+  const returnTo = authReturnTo(location.search, location.state);
   const [confirmationEmail, setConfirmationEmail] = useState("");
   const [formError, setFormError] = useState("");
   const {
@@ -123,6 +129,7 @@ export function RegisterRoute() {
     resolver: zodResolver(registerSchema),
     defaultValues: {
       fullName: "",
+      whatsappPhone: "",
       email: "",
       password: "",
       confirmPassword: "",
@@ -130,17 +137,18 @@ export function RegisterRoute() {
     },
   });
 
-  if (auth.status === "authenticated") return <Navigate replace to="/dashboard" />;
+  if (auth.status === "authenticated") return <Navigate replace to={returnTo} />;
 
   const submit = handleSubmit(async (values) => {
     setFormError("");
+    if (!emailEnabled) return;
     try {
-      const result = await auth.signUp(values);
+      const result = await auth.signUp({ ...values, returnTo: returnTo === "/try" ? "/try" : undefined });
       if (result.confirmationRequired) {
         setConfirmationEmail(values.email);
         return;
       }
-      navigate("/dashboard", { replace: true });
+      navigate(returnTo, { replace: true });
     } catch (error) {
       setFormError(getSignUpErrorMessage(error));
     }
@@ -153,13 +161,19 @@ export function RegisterRoute() {
       title="Регистрация кабинета"
       description="Создайте кабинет, чтобы добавлять фото и видео и публиковать AR-работы."
     >
+      {!emailEnabled ? (
+        <FormNotice tone="error">
+          Регистрация временно недоступна: подключаем отправку писем подтверждения. Можно посмотреть готовый пример или
+          войти в существующий кабинет.
+        </FormNotice>
+      ) : null}
       {confirmationEmail ? (
         <div aria-live="polite">
           <FormNotice tone="success">
             Письмо отправлено на {confirmationEmail}. Подтвердите email, затем войдите — рабочее пространство создастся
             автоматически.
           </FormNotice>
-          <Link className="btn btn-ghost mt-5 w-full" to="/login">
+          <Link className="btn btn-ghost mt-5 w-full" to={authLink("/login", returnTo)}>
             Перейти ко входу
           </Link>
         </div>
@@ -181,6 +195,15 @@ export function RegisterRoute() {
             type="email"
             autoComplete="email"
             placeholder="name@example.com"
+          />
+          <AuthField
+            label="WhatsApp (необязательно)"
+            icon={<MessageCircle size={17} />}
+            error={errors.whatsappPhone}
+            inputProps={register("whatsappPhone")}
+            type="tel"
+            autoComplete="tel"
+            placeholder="+7 900 000-00-00"
           />
           <AuthField
             label="Пароль"
@@ -214,13 +237,13 @@ export function RegisterRoute() {
           {formError ? <FormNotice tone="error">{formError}</FormNotice> : null}
           <Button
             full
-            disabled={isSubmitting}
+            disabled={isSubmitting || !emailEnabled}
             icon={isSubmitting ? <LoaderCircle className="animate-spin" size={18} /> : undefined}
           >
             {isSubmitting ? "Создаём…" : "Создать кабинет"}
           </Button>
           <p className="auth-existing">
-            Уже есть кабинет? <Link to="/login">Войти</Link>
+            Уже есть кабинет? <Link to={authLink("/login", returnTo)}>Войти</Link>
           </p>
         </form>
       )}
@@ -444,7 +467,7 @@ export function AuthLayout({
     <main className={`auth-page auth-page-${variant}`}>
       <header className="auth-page-header">
         <Link className="auth-wordmark" to="/">
-          KHANZAMA
+          <BrandLogo />
         </Link>
         <span>{variant === "login" ? "Вход в кабинет" : "AR живые фотографии"}</span>
         {auth.mode === "demo" ? (

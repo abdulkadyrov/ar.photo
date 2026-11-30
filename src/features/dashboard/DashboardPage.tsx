@@ -1,3 +1,4 @@
+import { getTrialStatus } from "../trial/trialStatus";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -69,6 +70,12 @@ export function DashboardRoute() {
     queryFn: () => settingsRepository.getEntitlements(accountId!),
     enabled: Boolean(accountId),
   });
+  const trialQuery = useQuery({
+    queryKey: ["trial-status", accountId],
+    queryFn: () => getTrialStatus(accountId!),
+    enabled: Boolean(accountId),
+    refetchInterval: 30_000,
+  });
   if (workspaceQuery.isPending) return <DashboardLoading />;
   if (workspaceQuery.error)
     return (
@@ -101,6 +108,31 @@ export function DashboardRoute() {
         ) : undefined
       }
     >
+      {trialQuery.data?.isDemo ? (
+        <section className="surface-card dashboard-trial" aria-label="Пробная работа">
+          <h2>{trialQuery.data.expired ? "Срок демо завершён" : "Ваше демо на 72 часа"}</h2>
+          <p>
+            {trialQuery.data.expiresAt
+              ? `Доступ ${trialQuery.data.expired ? "закончился" : "до"} ${new Date(trialQuery.data.expiresAt).toLocaleString("ru-RU")}`
+              : "Отсчёт начнётся, когда первая работа будет готова."}
+          </p>
+          <div className="flex flex-wrap gap-3">
+            {trialQuery.data.itemId ? (
+              <Link className="btn btn-primary" to={`/items/${trialQuery.data.itemId}`}>
+                Моя деморабота
+              </Link>
+            ) : (
+              <Link className="btn btn-primary" to="/try">
+                Оживить фото бесплатно
+              </Link>
+            )}
+            <Link className="btn btn-ghost" to="/settings/subscription">
+              Продлить доступ
+            </Link>
+          </div>
+          <p>После подключения тарифа QR-код сохранится, отметка «Демо» исчезнет.</p>
+        </section>
+      ) : null}
       {fullPackage ? (
         <section className="dashboard-full-summary" aria-label="Полный пакет">
           <span className="dashboard-full-badge">

@@ -143,6 +143,7 @@ export class DemoAdminRepository implements AdminRepository {
       usage: { projects: 0, groups: 0, arItems: 0, publishedItems: 0, storageBytes: 0, failedJobs: 0 },
     };
     this.audit(accountId, "admin.account.create", "accounts", accountId, input.reason);
+    return { id: accountId, name: input.accountName };
   }
 
   async updateAccount(accountId: string, rawInput: AdminAccountUpdate, rawReason: string) {

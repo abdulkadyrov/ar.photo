@@ -35,7 +35,7 @@
   border: 1px solid #d7d5ce;
   border-radius: 12px;
   padding: 10px 14px;
-  background: #fff;
+  background: #fffdf7;
   color: #34352f;
   font: inherit;
   font-size: 14px;
@@ -48,7 +48,7 @@
 }
 .media-pair-editor button:focus-visible,
 .media-editor-dialog :focus-visible {
-  outline: 3px solid #8060e4;
+  outline: 3px solid #0d503d;
   outline-offset: 3px;
 }
 .media-edit-summary {
@@ -62,7 +62,7 @@
   padding: 0;
   border: 0;
   border-radius: 24px;
-  background: #faf9f6;
+  background: #fffdf7;
   color: #252622;
   width: min(840px, calc(100vw - 24px));
   max-width: none;
@@ -88,7 +88,7 @@
   gap: 16px;
   padding: 12px 20px;
   flex-shrink: 0;
-  background: #faf9f6;
+  background: #fffdf7;
   position: sticky;
   z-index: 2;
 }
@@ -196,9 +196,9 @@
   border-radius: 8px;
 }
 .media-editor-dialog button[aria-pressed="true"] {
-  border-color: #8060e4;
-  background: #eee8fc;
-  color: #5131aa;
+  border-color: #0d503d;
+  background: #e8efe5;
+  color: #073f30;
 }
 .media-range-label {
   display: block;
@@ -213,7 +213,7 @@
   display: block;
   width: 100%;
   min-height: 36px;
-  accent-color: #7351cd;
+  accent-color: #0d503d;
 }
 .media-video-playback,
 .media-timeline-heading {
@@ -252,8 +252,8 @@
   border-top: 1px solid #e2e0d9;
 }
 .media-editor-dialog .media-editor-apply {
-  background: #6d45cb;
-  border-color: #6d45cb;
+  background: #0d503d;
+  border-color: #0d503d;
   color: white;
 }
 .media-editor-controls {
@@ -297,7 +297,7 @@
   border: 1px solid #d7d5ce;
   border-radius: 12px;
   padding: 10px 14px;
-  color: #5131aa;
+  color: #073f30;
   font-size: 14px;
 }
 
@@ -404,8 +404,8 @@
   overflow: hidden;
 }
 .media-editor-dialog .media-filmstrip-segment[aria-pressed="true"] {
-  border: 3px solid #b89cff;
-  background: #a282f826;
+  border: 3px solid #f1cc80;
+  background: #d99a2726;
   color: white;
 }
 .media-filmstrip-segment span {
@@ -431,7 +431,7 @@
   width: 12px;
   height: 60px;
   border-radius: 5px;
-  background: #b89cff;
+  background: #f1cc80;
   box-shadow: 0 1px 4px #0008;
 }
 .media-trim-handle span::after {
@@ -440,7 +440,7 @@
   width: 2px;
   height: 20px;
   margin: 20px auto;
-  background: #30204f;
+  background: #143c30;
 }
 .media-filmstrip-playhead {
   position: absolute;
@@ -467,7 +467,7 @@
   height: 22px;
   display: block;
   margin: 4px 0;
-  accent-color: #7351cd;
+  accent-color: #0d503d;
 }
 .media-timeline-section .media-edit-actions {
   margin: 4px 0;
@@ -538,7 +538,7 @@
   padding: 8px;
   border-radius: 50%;
   background: white;
-  color: #5131aa;
+  color: #073f30;
   box-shadow: 0 2px 8px #0005;
 }
 .media-comparison-slider {
@@ -552,7 +552,7 @@
   touch-action: pan-y;
 }
 .media-comparison:focus-within {
-  outline: 3px solid #8060e4;
+  outline: 3px solid #0d503d;
   outline-offset: -3px;
 }
 .media-comparison-caption {

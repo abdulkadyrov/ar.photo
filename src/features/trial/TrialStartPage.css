@@ -1,0 +1,150 @@
+.trial-page {
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+}
+.trial-header {
+  max-width: 1120px;
+  margin: auto;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  gap: 20px;
+}
+.trial-header .khanzama-logo {
+  width: 32px;
+  height: 40px;
+}
+.trial-header > a:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+}
+.trial-page > main {
+  max-width: 1000px;
+  margin: auto;
+  padding: 48px 24px 80px;
+}
+.trial-page h1 {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: clamp(36px, 5vw, 56px);
+  font-weight: 600;
+  line-height: 1.1;
+  margin: 0 0 16px;
+}
+.trial-intro {
+  max-width: 650px;
+  margin-bottom: 36px;
+}
+.trial-intro p,
+.trial-page main > p {
+  line-height: 1.65;
+  color: var(--muted);
+}
+.trial-form {
+  display: grid;
+  gap: 24px;
+}
+.trial-title {
+  display: grid;
+  gap: 8px;
+  max-width: 520px;
+  font-weight: 600;
+}
+.trial-pickers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.trial-file-limit,
+.trial-preview-note {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+  font-size: 14px;
+}
+.trial-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.trial-error {
+  color: #a32626;
+  margin: 0;
+  line-height: 1.5;
+}
+.trial-local-note {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+  max-width: 700px;
+  margin: 0;
+}
+.trial-clear {
+  justify-self: start;
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
+  text-decoration: underline;
+  color: var(--muted);
+  min-height: 44px;
+  text-align: left;
+}
+.trial-loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.trial-demo-caption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  color: var(--primary);
+  font-weight: 600;
+}
+.trial-demo-caption .khanzama-logo {
+  width: 24px;
+  height: 30px;
+}
+@media (max-width: 639px) {
+  .trial-header {
+    padding: 12px 16px;
+  }
+  .trial-page > main {
+    padding: 30px 16px 48px;
+  }
+  .trial-pickers,
+  .trial-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .trial-intro {
+    margin-bottom: 24px;
+  }
+}
+
+.trial-pickers .quick-media-picker {
+  border-radius: 12px;
+}
+.trial-pickers .quick-media-preview {
+  min-height: 190px;
+}
+.trial-pickers .quick-media-picker:hover:not(.quick-media-picker-disabled),
+.trial-pickers .quick-media-picker:focus-within {
+  transform: none;
+  box-shadow: none;
+}
+
+.trial-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.trial-header .khanzama-logo-wordmark {
+  width: 118px;
+  height: auto;
+}

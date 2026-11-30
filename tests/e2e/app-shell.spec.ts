@@ -8,7 +8,7 @@ async function signInToDemo(page: Page) {
 for (const width of [319, 390, 1280]) {
   test(`opens native photo and video pickers at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
-    await page.goto("./");
+    await page.goto("./login");
     await signInToDemo(page);
     await page.goto("./create");
     for (const [label, path, picker] of [
@@ -30,7 +30,7 @@ for (const width of [319, 390, 1280]) {
 }
 
 test("opens the explicit authentication screen", async ({ page }) => {
-  await page.goto("./");
+  await page.goto("./login");
 
   await expect(page).toHaveURL(/\/ar\.photo\/login$/);
   await expect(page.getByRole("heading", { name: "Вход в кабинет" })).toBeVisible();
@@ -39,7 +39,7 @@ test("opens the explicit authentication screen", async ({ page }) => {
 });
 
 test("navigates through the protected router and opens quick creation", async ({ page }) => {
-  await page.goto("./");
+  await page.goto("./login");
   await signInToDemo(page);
   await expect(page).toHaveURL(/\/ar\.photo\/dashboard$/);
   await page.getByRole("link", { name: "Создать AR-фото" }).first().click();
@@ -50,7 +50,7 @@ test("navigates through the protected router and opens quick creation", async ({
 });
 
 test("times and automatically publishes quick creation", async ({ page }) => {
-  await page.goto("./");
+  await page.goto("./login");
   await signInToDemo(page);
   await page.getByRole("link", { name: "Создать AR-фото" }).first().click();
 
@@ -77,7 +77,7 @@ test("times and automatically publishes quick creation", async ({ page }) => {
 });
 
 test("publishes two photo-video pairs behind one quick-start QR", async ({ page }) => {
-  await page.goto("./");
+  await page.goto("./login");
   await signInToDemo(page);
   await page.getByRole("link", { name: "Создать AR-фото" }).first().click();
 
@@ -692,7 +692,8 @@ test("runs MFA-gated account editing and audited admin operations", async ({ pag
   await expect(page.getByRole("heading", { name: "Обзор платформы", exact: true })).toBeVisible();
   await expect(page.getByText("MFA подтверждена", { exact: false }).first()).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Разделы администрации", exact: true });
-  await expect(nav.getByRole("link")).toHaveCount(12);
+  await expect(nav.getByRole("link")).toHaveCount(13);
+  await expect(nav.getByRole("link", { name: "Блогеры", exact: true })).toHaveAttribute("href", /section=referrals/);
   await nav.getByRole("link", { name: "Аккаунты", exact: true }).click();
   const alpha = page.getByRole("row").filter({ hasText: "Alpha Studio" });
   await alpha.getByRole("button", { name: "Открыть аккаунт" }).click();
@@ -803,7 +804,7 @@ test("keeps PWA caching static-only and restores the last visited shell offline"
     };
   });
 
-  expect(cacheState.keys).toEqual(["ar-photo-static-v4"]);
+  expect(cacheState.keys).toEqual(["ar-photo-static-v5"]);
   expect(cacheState.privateCandidateCached).toBe(false);
   expect(cacheState.staticAssetCached).toBe(true);
 

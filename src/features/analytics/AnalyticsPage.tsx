@@ -483,9 +483,9 @@ function AnalyticsChart({ series }: { series: AnalyticsSummary["series"] }) {
     ...series.flatMap((day) => [day.sessions, day.detections, day.playbacks, day.completions]),
   );
   const colors = {
-    sessions: "#8b7cff",
-    detections: "#9c85ff",
-    playbacks: "#5c2dff",
+    sessions: "#073f30",
+    detections: "#4a7c64",
+    playbacks: "#9a6b16",
   } as const;
   const points = (key: keyof typeof colors) =>
     series
@@ -519,8 +519,8 @@ function AnalyticsChart({ series }: { series: AnalyticsSummary["series"] }) {
             const y = height - inset - position * (height - inset * 2);
             return (
               <g key={position}>
-                <line x1={inset} x2={width - inset} y1={y} y2={y} stroke="#e7e4e9" />
-                <text x={inset - 8} y={y + 4} textAnchor="end" fill="#666471" fontSize="11">
+                <line x1={inset} x2={width - inset} y1={y} y2={y} stroke="#ded6c7" />
+                <text x={inset - 8} y={y + 4} textAnchor="end" fill="#57665b" fontSize="11">
                   {Math.round(maximum * position)}
                 </text>
               </g>

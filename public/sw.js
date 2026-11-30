@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "ar-photo-static-";
-const CACHE_NAME = `${CACHE_PREFIX}v4`;
+const CACHE_NAME = `${CACHE_PREFIX}v5`;
 const BASE_URL = "/ar.photo/";
 const APP_SHELL = [BASE_URL, `${BASE_URL}manifest.webmanifest`, `${BASE_URL}icon.svg`];
 const STATIC_DESTINATIONS = new Set(["script", "style", "font", "image"]);

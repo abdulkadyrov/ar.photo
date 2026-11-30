@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { constructWithManagedResize, prepareArCamera, waitForCameraFrame } from "./arCameraSession";
+import { constructWithManagedResize, prepareArCamera, primaryRearCamera, waitForCameraFrame } from "./arCameraSession";
 
 function readyVideo() {
   const video = document.createElement("video");
@@ -101,5 +101,98 @@ describe("AR camera lifecycle", () => {
       }),
     ).toThrow("WebGL");
     expect(window.addEventListener).toBe(original);
+  });
+});
+
+describe("physical rear camera selection", () => {
+  it("does not select virtual, telephoto, macro or ultrawide lenses or guess unnamed cameras", () => {
+    const names = [
+      "Back Triple Camera",
+      "Back Ultra Wide Camera",
+      "Back Telephoto Camera",
+      "Front Camera",
+      "Back Camera",
+    ];
+    expect(
+      primaryRearCamera(names.map((label, index) => ({ kind: "videoinput", label, deviceId: String(index) })))
+        ?.deviceId,
+    ).toBe("4");
+    expect(primaryRearCamera([{ kind: "videoinput", label: "", deviceId: "0" }])).toBeUndefined();
+    expect(primaryRearCamera([{ kind: "videoinput", label: "Задняя камера", deviceId: "main" }])?.deviceId).toBe(
+      "main",
+    );
+  });
+
+  it("selects the physical lens before displaying video, resets supported zoom and reuses it for AR", async () => {
+    const initial = { stop: vi.fn(), getSettings: () => ({ deviceId: "triple" }) };
+    const main = {
+      stop: vi.fn(),
+      getSettings: () => ({ deviceId: "main" }),
+      getCapabilities: () => ({ zoom: { min: 1, max: 5 } }),
+      applyConstraints: vi.fn().mockResolvedValue(undefined),
+    };
+    const stream = (track: unknown) =>
+      ({ getTracks: () => [track], getVideoTracks: () => [track] }) as unknown as MediaStream;
+    const initialStream = stream(initial),
+      mainStream = stream(main);
+    const getUserMedia = vi.fn().mockResolvedValueOnce(initialStream).mockResolvedValueOnce(mainStream);
+    vi.stubGlobal("navigator", {
+      mediaDevices: {
+        getUserMedia,
+        enumerateDevices: vi.fn().mockResolvedValue([
+          { kind: "videoinput", label: "Back Triple Camera", deviceId: "triple" },
+          { kind: "videoinput", label: "Back Camera", deviceId: "main" },
+        ]),
+      },
+    });
+    try {
+      const video = readyVideo(),
+        lifetime = new AbortController();
+      const selected = await prepareArCamera({
+        video,
+        signal: lifetime.signal,
+        constraints: { audio: false, video: { facingMode: { ideal: "environment" } } },
+      });
+      expect(selected).toBe(mainStream);
+      expect(initial.stop).toHaveBeenCalledOnce();
+      expect(getUserMedia.mock.calls[1][0].video.deviceId).toEqual({ exact: "main" });
+      expect(main.applyConstraints).toHaveBeenCalledWith({ advanced: [{ zoom: 1 }] });
+      expect(video.srcObject).toBe(mainStream);
+      await prepareArCamera({ video: readyVideo(), stream: selected, signal: lifetime.signal, constraints: {} });
+      expect(getUserMedia).toHaveBeenCalledTimes(2);
+      lifetime.abort();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("stops a camera if cancelled while device enumeration is pending", async () => {
+    const { stream, stop } = camera();
+    let finish!: (devices: MediaDeviceInfo[]) => void;
+    vi.stubGlobal("navigator", {
+      mediaDevices: {
+        getUserMedia: vi.fn().mockResolvedValue(stream),
+        enumerateDevices: () =>
+          new Promise<MediaDeviceInfo[]>((resolve) => {
+            finish = resolve;
+          }),
+      },
+    });
+    try {
+      const lifetime = new AbortController();
+      const pending = prepareArCamera({
+        video: readyVideo(),
+        signal: lifetime.signal,
+        constraints: { video: { facingMode: "environment" } },
+      });
+      const rejected = expect(pending).rejects.toMatchObject({ name: "AbortError" });
+      await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+      lifetime.abort();
+      expect(stop).toHaveBeenCalled();
+      finish([]);
+      await rejected;
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

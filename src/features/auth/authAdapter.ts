@@ -1,3 +1,4 @@
+import { clearReferral, readReferralCode } from "./referralAttribution";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { getSupabaseBrowserClient } from "../../shared/api/supabase";
 import { getPublicRuntimeConfig } from "../../shared/config/env";
@@ -15,7 +16,9 @@ export type AuthSession = {
 };
 
 export type SignUpInput = {
+  returnTo?: "/try";
   fullName?: string;
+  whatsappPhone?: string;
   email: string;
   password: string;
 };
@@ -63,7 +66,11 @@ export class SupabaseAuthAdapter implements AuthAdapter {
   async signUp(input: SignUpInput) {
     const config = getPublicRuntimeConfig();
     const appUrl = config.publicAppUrl ?? new URL(import.meta.env.BASE_URL, window.location.origin).toString();
-    const emailRedirectTo = new URL("login?confirmed=1", ensureTrailingSlash(appUrl)).toString();
+    const emailRedirectTo = new URL(
+      input.returnTo === "/try" ? "login?confirmed=1&next=%2Ftry" : "login?confirmed=1",
+      ensureTrailingSlash(appUrl),
+    ).toString();
+    const referralCode = readReferralCode();
     const { data, error } = await this.client.auth.signUp({
       email: input.email.trim().toLowerCase(),
       password: input.password,
@@ -71,11 +78,14 @@ export class SupabaseAuthAdapter implements AuthAdapter {
         emailRedirectTo,
         data: {
           registration_source: "self_service",
+          ...(input.whatsappPhone ? { whatsapp_phone: input.whatsappPhone } : {}),
+          ...(referralCode ? { referral_code: referralCode } : {}),
           ...(input.fullName?.trim() ? { full_name: input.fullName.trim() } : {}),
         },
       },
     });
     if (error) throw error;
+    clearReferral();
     if (data.session) await this.prepareSession(data.session);
     return { confirmationRequired: !data.session };
   }

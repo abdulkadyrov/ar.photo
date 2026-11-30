@@ -56,6 +56,8 @@ describe("public AR manifest client", () => {
     const manifest = parsePublicArManifest({ ...legacy, videoViewport });
     expect(publicArTargets(manifest)[0].videoViewport).toEqual(videoViewport);
     expect(publicArTargets(manifest)[0].marker).toEqual(legacy.marker);
+    const milka = parsePublicArManifest({ ...legacy, videoViewport, postcardFrameTemplate: "milka-gift" });
+    expect(publicArTargets(milka)[0].videoViewport).toEqual({ x: 0.053, y: 0.242, width: 0.894, height: 0.423 });
   });
 
   it("accepts bounded windows per target and rejects unsafe window metadata", async () => {
@@ -86,4 +88,12 @@ describe("public AR manifest client", () => {
       parsePublicArManifest({ ...legacy, version: 2, targets: [...targets, { ...target, targetId: "target-50" }] }),
     ).toThrow(PublicManifestError);
   });
+});
+
+it("serves only the explicit nonpersonal public showcase locally", async () => {
+  const manifest = await loadPublicManifest("example");
+  expect(manifest.assets.posterUrl).toContain("/demo/example.jpg");
+  expect(manifest.assets.videoUrl).toContain("/demo/example.mp4");
+  expect(manifest.marker.aspectRatio).toBe(2 / 3);
+  expect(manifest).not.toHaveProperty("demo");
 });

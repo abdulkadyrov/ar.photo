@@ -1,3 +1,4 @@
+import { BrandLogo } from "../../shared/ui/BrandLogo";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, type ReactNode } from "react";
 import {
@@ -44,6 +45,7 @@ const navigation = [
 ] as const;
 const accountNavigation = [
   { to: "/settings/subscription", label: "Мой пакет", icon: CreditCard },
+  { to: "/referrals", label: "Партнёрская программа", icon: Users },
   { to: "/settings/team", label: "Команда", icon: Users },
   { to: "/settings", label: "Настройки", icon: Settings, end: true },
   { to: "/support", label: "Поддержка", icon: Headphones },
@@ -60,6 +62,7 @@ const adminNavigation = [
   { id: "accounts", label: "Аккаунты", icon: Building2 },
   { id: "users", label: "Пользователи", icon: Users },
   { id: "subscriptions", label: "Подписки", icon: CreditCard },
+  { id: "referrals", label: "Блогеры", icon: Users },
   { id: "plans", label: "Тарифы", icon: Tags },
   { id: "analytics", label: "Аналитика", icon: BarChart3 },
   { id: "activity", label: "Активность", icon: Activity },
@@ -123,12 +126,9 @@ export function AppShell({
   const scope = admin ? "Администратор платформы" : "Кабинет студии";
   const accountName = workspace.data?.accountName ?? "Мой кабинет";
   const brand = (
-    <span className="workspace-wordmark">
-      KHANZAMA
-      <small>
-        {scope}
-        {auth.mode === "demo" ? " · демо" : ""}
-      </small>
+    <span className="workspace-brand-lockup">
+      <BrandLogo decorative />
+      <BrandLogo variant="wordmark" />
     </span>
   );
   const adminLinks = (close = false) =>

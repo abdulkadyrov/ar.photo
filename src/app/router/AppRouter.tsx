@@ -1,16 +1,25 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 // Register the optional buyer POP gate before BrowserRouter installs its history listener.
 import "../../features/postcards/buyer/postcardBuyerHistory";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { File } from "lucide-react";
+import { captureReferral } from "../../features/auth/referralAttribution";
 import { PublicDocument } from "../../shared/ui/PublicDocument";
 import { ProtectedRoute } from "../../features/auth/AuthProvider";
-import { useAuth } from "../../features/auth/authContext";
 import { RouteErrorBoundary } from "../../shared/errors/RouteErrorBoundary";
 import { getPublicRuntimeConfig } from "../../shared/config/env";
 import { getRouterBasename } from "./routerBase";
 import { ScrollPositionManager } from "./ScrollPositionManager";
 
+const LandingPage = lazy(() =>
+  import("../../features/landing/LandingPage").then((module) => ({ default: module.LandingPage })),
+);
+const PublicExamplePage = lazy(() =>
+  import("../../features/landing/LandingPage").then((module) => ({ default: module.PublicExamplePage })),
+);
+const TrialStartPage = lazy(() =>
+  import("../../features/trial/TrialStartPage").then((module) => ({ default: module.TrialStartPage })),
+);
 const QuickStartRoute = lazy(() =>
   import("../../features/quick-start/QuickStartPage").then((module) => ({ default: module.QuickStartRoute })),
 );
@@ -73,6 +82,11 @@ const PublicArUnsupportedRoute = lazy(() =>
     default: module.PublicArUnsupportedRoute,
   })),
 );
+const ArDiagnosticEntryRoute = lazy(() =>
+  import("../../features/public-ar/ArDiagnosticEntryPage").then((module) => ({
+    default: module.ArDiagnosticEntryRoute,
+  })),
+);
 const ArCameraEntryRoute = lazy(() =>
   import("../../features/public-ar/ArCameraEntryPage").then((module) => ({ default: module.ArCameraEntryRoute })),
 );
@@ -112,6 +126,9 @@ const AdminRoute = lazy(() =>
 const SupportRoute = lazy(() =>
   import("../../features/support/SupportPage").then((module) => ({ default: module.SupportRoute })),
 );
+const ReferralsRoute = lazy(() =>
+  import("../../features/referrals/ReferralsPage").then((module) => ({ default: module.ReferralsRoute })),
+);
 const ProfileRoute = lazy(() =>
   import("../../features/profile/ProfilePage").then((module) => ({ default: module.ProfileRoute })),
 );
@@ -127,14 +144,17 @@ export function AppRouter() {
 
 function RoutedContent() {
   const location = useLocation();
+  useEffect(() => captureReferral(location.search), [location.search]);
   const runtime = getPublicRuntimeConfig();
-  const configurationIndependent = location.pathname === "/privacy" || location.pathname === "/unsupported";
+  const configurationIndependent = ["/", "/example", "/privacy", "/unsupported"].includes(location.pathname);
   if (runtime.authMode === "unconfigured" && !configurationIndependent) return <RuntimeConfigurationUnavailable />;
   return (
     <RouteErrorBoundary resetKey={location.key}>
       <Suspense fallback={<RouteLoading />}>
         <Routes>
-          <Route path="/" element={<RootRoute />} />
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/example" element={<PublicExamplePage />} />
+          <Route path="/try" element={<TrialStartPage />} />
           <Route path="/login" element={<LoginRoute />} />
           <Route path="/register" element={<RegisterRoute />} />
           <Route path="/reset-password" element={<ResetPasswordRoute />} />
@@ -159,7 +179,9 @@ function RoutedContent() {
           <Route path="/analytics" element={<Protected element={<AnalyticsRoute />} />} />
           <Route path="/admin" element={<Protected element={<AdminRoute />} />} />
           <Route path="/support" element={<Protected element={<SupportRoute />} />} />
+          <Route path="/referrals" element={<Protected element={<ReferralsRoute />} />} />
           <Route path="/profile" element={<Protected element={<ProfileRoute />} />} />
+          <Route path="/diagnostics" element={<ArDiagnosticEntryRoute />} />
           <Route path="/camera" element={<ArCameraEntryRoute />} />
           <Route path="/settings" element={<Protected element={<SettingsRoute />} />} />
           <Route path="/settings/subscription" element={<Protected element={<SubscriptionRoute />} />} />
@@ -176,12 +198,6 @@ function RoutedContent() {
       </Suspense>
     </RouteErrorBoundary>
   );
-}
-
-function RootRoute() {
-  const auth = useAuth();
-  if (auth.status === "loading") return <RouteLoading />;
-  return <Navigate replace to={auth.session ? "/dashboard" : "/login"} />;
 }
 
 function RuntimeConfigurationUnavailable() {

@@ -66,7 +66,7 @@
   display: inline-flex;
   align-items: center;
   border-radius: 6px;
-  background: rgba(115, 87, 255, 0.1);
+  background: rgba(7, 63, 48, 0.1);
   padding: 0.2rem 0.5rem;
   color: var(--primary-text);
   font-size: 0.73rem;
@@ -357,7 +357,7 @@
   justify-content: center;
   gap: 8px;
   border-radius: 7px;
-  background: #603fe0;
+  background: #073f30;
   color: #fff;
   padding: 9px 12px;
   font-size: 13px;
@@ -584,4 +584,19 @@
     gap: 6px;
     margin-top: 8px;
   }
+}
+
+.dashboard-trial {
+  padding: 20px;
+  margin-bottom: 20px;
+}
+.dashboard-trial h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.dashboard-trial p {
+  margin: 12px 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
 }

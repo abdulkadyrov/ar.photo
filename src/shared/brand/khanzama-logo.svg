@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 120" role="img" aria-label="KHAN ZAMA">
+  <rect x="2" y="2" width="92" height="116" rx="6" fill="#fff1d9" stroke="#073f30" stroke-width="3"/>
+  <path fill="#073f30" d="M9 9h78v85H9z"/>
+  <g stroke="#fff1d9" stroke-width="2.5" stroke-linejoin="round">
+    <path d="M29 21h38v6c0 12-7 17-16 23v5c9 6 16 11 16 23v5H29v-5c0-12 7-17 16-23v-5c-9-6-16-11-16-23z" fill="#fff1d9"/>
+    <path d="M32 28h32c-1 9-7 13-16 19-9-6-15-10-16-19Z" fill="#d99a27" stroke="none"/>
+    <path d="M32 78c4-3 8-8 16-13 8 5 12 10 16 13v2H32Z" fill="#d99a27" stroke="none"/>
+    <path d="M48 48v17" fill="none" stroke="#d99a27" stroke-width="2"/>
+    <path d="M26 20h44M26 84h44" stroke-linecap="round"/>
+  </g>
+  <text x="48" y="109" fill="#073f30" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.2" font-weight="800" letter-spacing=".1">KHAN ZAMA</text>
+</svg>

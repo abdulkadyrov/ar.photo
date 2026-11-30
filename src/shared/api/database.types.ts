@@ -1095,6 +1095,38 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      admin_get_referrals: { Args: Record<string, never>; Returns: Json };
+      get_my_referrals: { Args: Record<string, never>; Returns: Json };
+      admin_upsert_referral_partner: {
+        Args: { p_account_id: string; p_name: string; p_code: string; p_rate_bps: number; p_is_active: boolean };
+        Returns: Json;
+      };
+      admin_save_referral_partner: {
+        Args: {
+          p_account_id: string;
+          p_name: string;
+          p_code: string;
+          p_rate_bps: number;
+          p_is_active: boolean;
+          p_whatsapp_phone: string | null;
+        };
+        Returns: Json;
+      };
+      admin_record_referral_payment: {
+        Args: {
+          p_account_id: string;
+          p_amount_kopeks: number;
+          p_paid_on: string;
+          p_reference: string;
+          p_request_id: string;
+        };
+        Returns: Json;
+      };
+      admin_void_referral_payment: { Args: { p_payment_id: string; p_reason: string }; Returns: Json };
+      admin_settle_referral_month: {
+        Args: { p_partner_id: string; p_month: string; p_reference: string; p_expected_amount_kopeks: number };
+        Returns: Json;
+      };
       postcard_prepare_batch: { Args: { p_account_id: string; p_batch_id: string }; Returns: PostcardBatch };
       postcard_attach_print_marker: {
         Args: { p_account_id: string; p_card_id: string; p_asset_id: string };
@@ -2084,6 +2116,14 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      get_account_demo_status: {
+        Args: { p_account_id: string };
+        Returns: Json;
+      };
+      get_public_demo_metadata: {
+        Args: { p_public_slug: string };
+        Returns: Json;
       };
       get_account_entitlements: {
         Args: { p_target_account_id: string };

@@ -82,13 +82,12 @@ select is(
 );
 select ok(
   (
-    select s.expires_at between statement_timestamp() + interval '13 days'
-      and statement_timestamp() + interval '15 days'
+    select s.expires_at is null
     from public.subscriptions s
     join public.accounts a on a.id = s.account_id
     where a.owner_user_id = '10000000-0000-4000-8000-000000000030'
   ),
-  'self-service trial expires after fourteen days'
+  'new self-service demo clock waits for the first ready work'
 );
 select lives_ok(
   $$ select public.bootstrap_self_service_account() $$,

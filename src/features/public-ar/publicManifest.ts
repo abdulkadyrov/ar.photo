@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { getPublicRuntimeConfig } from "../../shared/config/env";
+import { getPostcardTemplate } from "../postcards/postcardTemplates";
 
 const assetUrl = z.string().url();
 export const videoViewportSchema = z
@@ -48,6 +49,10 @@ const targetSchema = z
   })
   .strict();
 const commonManifestShape = {
+  demo: z
+    .object({ expiresAt: z.string().datetime({ offset: true }) })
+    .strict()
+    .optional(),
   title: z.string().min(1).max(160),
   marker: markerSchema,
   behavior: behaviorSchema,
@@ -57,13 +62,20 @@ const commonManifestShape = {
   signedUrlsExpireAt: z.string().datetime({ offset: true }),
 };
 const publicManifestSchema = z.union([
-  z.object({ version: z.literal(1), ...commonManifestShape }).strict(),
+  z
+    .object({
+      version: z.literal(1),
+      ...commonManifestShape,
+      postcardFrameTemplate: z.literal("milka-gift").optional(),
+    })
+    .strict(),
   z.object({ version: z.literal(2), ...commonManifestShape, targets: z.array(targetSchema).min(2).max(50) }).strict(),
 ]);
 
 export type PublicArManifest = z.infer<typeof publicManifestSchema>;
 export type PublicArTarget = z.infer<typeof targetSchema>;
-export type PublicManifestErrorCode = "not_found" | "rate_limited" | "unavailable" | "invalid_response";
+export type PublicManifestErrorCode =
+  "not_found" | "demo_expired" | "rate_limited" | "unavailable" | "invalid_response";
 
 export class PublicManifestError extends Error {
   constructor(
@@ -81,6 +93,10 @@ export function initialArMuted(manifest: PublicArManifest) {
 
 export function publicArTargets(manifest: PublicArManifest): PublicArTarget[] {
   if (manifest.version === 2) return manifest.targets;
+  const calibrated = manifest.postcardFrameTemplate && getPostcardTemplate(manifest.postcardFrameTemplate).previewFrame;
+  const viewport = calibrated
+    ? { x: calibrated.x, y: calibrated.y, width: calibrated.width, height: calibrated.height }
+    : manifest.videoViewport;
   return [
     {
       targetId: "target-0",
@@ -89,19 +105,20 @@ export function publicArTargets(manifest: PublicArManifest): PublicArTarget[] {
       behavior: manifest.behavior,
       fallbackEnabled: manifest.fallbackEnabled,
       assets: manifest.assets,
-      ...(manifest.videoViewport ? { videoViewport: manifest.videoViewport } : {}),
+      ...(viewport ? { videoViewport: viewport } : {}),
     },
   ];
 }
 
 export async function loadPublicManifest(publicSlug: string, signal?: AbortSignal): Promise<PublicArManifest> {
+  if (publicSlug === "example") return loadShowcaseManifest();
   const config = getPublicRuntimeConfig();
   if (!config.supabaseUrl || !config.supabasePublishableKey) {
     if (config.authMode === "demo") return loadDemoManifest(publicSlug);
     throw new PublicManifestError("unavailable", "AR Photo временно не настроен");
   }
 
-  const endpoint = `${config.supabaseUrl.replace(/\/$/, "")}/functions/v1/public-ar-manifest/${encodeURIComponent(publicSlug)}`;
+  const endpoint = `${config.supabaseUrl.replace(/\/$/, "")}/functions/v1/public-ar-manifest/${encodeURIComponent(publicSlug)}?postcardFrame=1`;
   let response: Response;
   try {
     response = await fetch(endpoint, {
@@ -116,6 +133,7 @@ export async function loadPublicManifest(publicSlug: string, signal?: AbortSigna
     throw new PublicManifestError("unavailable", "Не удалось подключиться к AR Photo");
   }
 
+  if (response.status === 410) throw new PublicManifestError("demo_expired", "Срок демо завершён");
   if (response.status === 404) throw new PublicManifestError("not_found", "AR-фотография не найдена");
   if (response.status === 429)
     throw new PublicManifestError("rate_limited", "Слишком много запросов. Попробуйте позже");
@@ -159,6 +177,23 @@ function loadDemoManifest(publicSlug: string): PublicArManifest {
       trackingAssetUrl: new URL("test-assets/test.mind", base).toString(),
       videoUrl: h264Video,
       posterUrl: new URL("test-assets/test.jpg", base).toString(),
+    },
+    signedUrlsExpireAt: new Date(Date.now() + 300_000).toISOString(),
+  };
+}
+
+function loadShowcaseManifest(): PublicArManifest {
+  const base = new URL(import.meta.env.BASE_URL, window.location.origin);
+  return {
+    version: 1,
+    title: "KHANZAMA · демонстрационный пример",
+    marker: { width: 720, height: 1080, aspectRatio: 2 / 3 },
+    behavior: { autoplay: true, loop: true, markerLost: "pause_hide", audioDefault: "muted" },
+    fallbackEnabled: true,
+    assets: {
+      trackingAssetUrl: new URL("demo/example.mind", base).toString(),
+      videoUrl: new URL("demo/example.mp4", base).toString(),
+      posterUrl: new URL("demo/example.jpg", base).toString(),
     },
     signedUrlsExpireAt: new Date(Date.now() + 300_000).toISOString(),
   };

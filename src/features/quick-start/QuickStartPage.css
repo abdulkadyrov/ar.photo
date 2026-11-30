@@ -7,13 +7,13 @@
 .quick-ar-photo-block {
   border: 1px solid rgba(207, 198, 184, 0.75);
   border-radius: 12px;
-  background: #ffffff;
+  background: #fffdf7;
   padding: 0.85rem;
 }
 
 .quick-ar-photo-block-extra {
-  border-color: rgba(115, 87, 255, 0.28);
-  background: rgba(246, 243, 255, 0.55);
+  border-color: rgba(7, 63, 48, 0.28);
+  background: rgba(232, 239, 229, 0.55);
 }
 
 .quick-ar-photo-heading {
@@ -37,7 +37,7 @@
 
 .quick-ar-photo-heading small {
   border-radius: 999px;
-  background: rgba(115, 87, 255, 0.1);
+  background: rgba(7, 63, 48, 0.1);
   padding: 0.3rem 0.5rem;
   color: var(--primary);
   font-size: 0.63rem;
@@ -70,9 +70,9 @@
   justify-content: center;
   gap: 0.7rem;
   margin-top: 1rem;
-  border: 1px dashed rgba(115, 87, 255, 0.55);
+  border: 1px dashed rgba(7, 63, 48, 0.55);
   border-radius: 17px;
-  background: rgba(115, 87, 255, 0.055);
+  background: rgba(7, 63, 48, 0.055);
   padding: 0.75rem 1rem;
   color: var(--primary);
   text-align: left;
@@ -94,7 +94,7 @@
 
 .quick-add-ar-photo:hover:not(:disabled) {
   border-style: solid;
-  background: rgba(115, 87, 255, 0.1);
+  background: rgba(7, 63, 48, 0.1);
 }
 
 .quick-add-ar-photo:disabled {
@@ -103,8 +103,8 @@
 
 .quick-media-picker-dragging {
   border-color: var(--primary);
-  background: #f2efff;
-  box-shadow: 0 0 0 5px rgba(115, 87, 255, 0.15);
+  background: #edf1e9;
+  box-shadow: 0 0 0 5px rgba(7, 63, 48, 0.15);
 }
 
 .quick-media-open {
@@ -166,7 +166,7 @@
   place-content: center;
   justify-items: center;
   gap: 0.55rem;
-  background: rgba(242, 239, 255, 0.94);
+  background: rgba(232, 239, 229, 0.94);
   color: var(--primary);
   font-size: 0.78rem;
   font-weight: 800;
@@ -330,7 +330,7 @@
 .quick-workspace .quick-media-picker {
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: #fff;
+  background: #fffdf7;
   padding: 0.7rem;
   transition: none;
 }
@@ -355,7 +355,7 @@
   border: 0;
   border-radius: 8px;
   display: block;
-  background: #f7f6f2;
+  background: #f7f2e8;
 }
 .quick-workspace .quick-media-select-surface {
   position: relative;
@@ -401,7 +401,7 @@
 }
 .quick-workspace .quick-media-file {
   position: static;
-  background: #f8f7fa;
+  background: #f7f4ed;
   color: var(--ink);
   padding: 0.65rem;
   gap: 0.5rem;
@@ -418,7 +418,7 @@
   font-size: 0.68rem;
 }
 .quick-workspace .quick-replace-file {
-  background: #fff;
+  background: #fffdf7;
   color: var(--primary-text);
   border: 1px solid var(--line);
   width: 44px;
@@ -434,7 +434,7 @@
   min-height: 54px;
   margin-top: 1rem;
   border-radius: 8px;
-  background: #fff;
+  background: #fffdf7;
   justify-content: flex-start;
   padding: 0.7rem 1rem;
 }
@@ -520,7 +520,7 @@
 .quick-credit-note {
   margin: 1rem 0 0;
   border-radius: 8px;
-  background: #f0ebff;
+  background: #e8efe5;
   padding: 0.7rem 0.8rem;
   font-size: 0.75rem;
   line-height: 1.4;

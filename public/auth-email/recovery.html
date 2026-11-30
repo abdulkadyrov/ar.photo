@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Новый пароль для KHANZAMA</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#f7f3ea;color:#173d32;font-family:Arial,Helvetica,sans-serif;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f7f3ea;">
+      <tr><td align="center" style="padding:32px 16px;">
+        <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;">
+          <tr><td style="padding:0 0 24px;color:#073f30;font-family:Georgia,'Times New Roman',serif;font-size:28px;letter-spacing:2px;font-weight:bold;">KHANZAMA</td></tr>
+          <tr><td style="padding:32px 24px;background-color:#fffdf8;border-top:4px solid #cf982f;border-radius:4px;">
+            <h1 style="margin:0 0 20px;color:#073f30;font-family:Georgia,'Times New Roman',serif;font-size:28px;line-height:1.2;">Новый пароль для KHANZAMA</h1>
+            <p style="margin:0 0 24px;font-size:16px;line-height:1.6;">Откройте страницу восстановления и задайте новый пароль. Пароль изменится только после того, как вы нажмёте «Сохранить пароль» на сайте.</p>
+            <table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#073f30" style="border-radius:6px;text-align:center;">
+              <a href="{{ .SiteURL }}recover-access#token_hash={{ .TokenHash }}" style="display:inline-block;padding:16px 22px;color:#ffffff;background-color:#073f30;border-radius:6px;font-size:16px;font-weight:bold;line-height:1.4;text-decoration:none;">Задать новый пароль</a>
+            </td></tr></table>
+            <p style="margin:24px 0 8px;color:#53665b;font-size:14px;line-height:1.6;">Если кнопка не открывается, скопируйте ссылку в браузер:</p>
+            <p style="margin:0;font-size:13px;line-height:1.6;word-break:break-all;"><a href="{{ .SiteURL }}recover-access#token_hash={{ .TokenHash }}" style="color:#073f30;text-decoration:underline;">{{ .SiteURL }}recover-access#token_hash={{ .TokenHash }}</a></p>
+          </td></tr>
+          <tr><td style="padding:24px 0 0;color:#53665b;font-size:14px;line-height:1.6;">
+            <p style="margin:0 0 12px;">Если вы не запрашивали восстановление, просто проигнорируйте письмо. Ваш пароль останется прежним.</p>
+            <p style="margin:0;">Не пересылайте это письмо: ссылка предназначена только для вас.</p>
+          </td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </body>
+</html>

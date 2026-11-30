@@ -243,6 +243,10 @@ export type AdminUserUpdate = z.infer<typeof adminUserUpdateSchema>;
 
 export const createAdminAccountSchema = z
   .object({
+    whatsappPhone: z
+      .string()
+      .regex(/^\+[1-9]\d{7,14}$/)
+      .optional(),
     email: z.string().trim().email(),
     fullName: z.string().trim().min(1).max(120),
     accountName: z.string().trim().min(1).max(120),
