@@ -440,7 +440,7 @@ function PartnerForm({
         <Field label="Код личной ссылки">
           <Input
             required
-            pattern="[a-z0-9][a-z0-9_-]{2,39}"
+            pattern="[a-z0-9](?:[a-z0-9_]|-){2,39}"
             minLength={3}
             maxLength={40}
             value={code}

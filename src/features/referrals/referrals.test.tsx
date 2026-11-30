@@ -54,6 +54,11 @@ describe("referral bookkeeping", () => {
     fireEvent.click(screen.getByRole("button", { name: "Добавить блогера" }));
     expect(screen.getByRole("button", { name: "Сохранить" })).toBeDisabled();
     expect(screen.getByLabelText("Вознаграждение, %")).toHaveValue("");
+    const pattern = screen.getByLabelText("Код личной ссылки").getAttribute("pattern")!;
+    // HTML pattern is compiled with the Unicode Sets flag in current browsers.
+    const validation = new RegExp(`^(?:${pattern})$`, "v");
+    expect(validation.test("creator-one_2")).toBe(true);
+    expect(validation.test("bad/code")).toBe(false);
   });
   it("retries uncertain payment with the same key and locked original payload", async () => {
     const record = vi
