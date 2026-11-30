@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "@supabase/supabase-js";
 import type { getSupabaseBrowserClient } from "../../shared/api/supabase";
+import { captureReferral, clearReferral, readReferralCode } from "./referralAttribution";
 import { DemoAuthAdapter, SupabaseAuthAdapter, UnconfiguredAuthAdapter } from "./authAdapter";
 
 type SupabaseBrowserClient = NonNullable<ReturnType<typeof getSupabaseBrowserClient>>;
@@ -72,6 +73,26 @@ describe("unconfigured auth adapter", () => {
 });
 
 describe("supabase explicit auth adapter", () => {
+  it("passes the first referral only on signup and retains it after a failed request", async () => {
+    clearReferral();
+    captureReferral("?ref=creator-one");
+    const signUp = vi
+      .fn()
+      .mockResolvedValueOnce({ data: {}, error: new Error("temporary") })
+      .mockResolvedValueOnce({ data: { session: null }, error: null });
+    const adapter = new SupabaseAuthAdapter({ auth: { signUp } } as unknown as SupabaseBrowserClient);
+    await expect(adapter.signUp({ email: "qa@example.com", password: "Example123" })).rejects.toThrow("temporary");
+    expect(readReferralCode()).toBe("creator-one");
+    await adapter.signUp({ email: "qa@example.com", password: "Example123" });
+    expect(signUp).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        options: expect.objectContaining({
+          data: { registration_source: "self_service", referral_code: "creator-one" },
+        }),
+      }),
+    );
+    expect(readReferralCode()).toBeNull();
+  });
   it("passes the entered name to the existing self-service profile bootstrap as display metadata", async () => {
     const signUp = vi.fn().mockResolvedValue({ data: { session: null }, error: null });
     const adapter = new SupabaseAuthAdapter({ auth: { signUp } } as unknown as SupabaseBrowserClient);

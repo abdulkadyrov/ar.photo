@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { AppShell } from "../../app/layout/AppShell";
 import { Button, ErrorState, Input, Modal, Panel, Select, Skeleton, Toast } from "../../shared/ui";
@@ -33,12 +33,17 @@ import "./AdminWorkspace.css";
 import { AdminNavigationProvider } from "./AdminNavigation";
 import { useAdminNavigation } from "./useAdminNavigation";
 
+const AdminReferralsPanel = lazy(() =>
+  import("../referrals/AdminReferralsPanel").then((module) => ({ default: module.AdminReferralsPanel })),
+);
+
 const adminRepository = getAdminRepository();
 const tabTitles = {
   overview: "Обзор платформы",
   accounts: "Аккаунты",
   users: "Пользователи",
   subscriptions: "Подписки",
+  referrals: "Блогеры и рекомендации",
   plans: "Тарифы и дополнения",
   analytics: "Аналитика платформы",
   activity: "Входы и активность",
@@ -284,6 +289,13 @@ function AdminWorkspaceRoute() {
           <span>{accessQuery.data.mfaRequired === false ? "MFA временно отключена" : "MFA подтверждена"}</span>
           <small>История действий включена</small>
         </div>
+        {tab === "referrals" ? (
+          <Suspense fallback={<p role="status">Загружаем партнёрскую программу…</p>}>
+            <AdminReferralsPanel
+              accounts={snapshot.accounts.items.map((account) => ({ id: account.id, name: account.name }))}
+            />
+          </Suspense>
+        ) : null}
         {tab === "overview" ? (
           <OverviewSection snapshot={snapshot} onNavigate={setTab} onRefresh={() => void snapshotQuery.refetch()} />
         ) : null}

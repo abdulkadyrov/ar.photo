@@ -1,8 +1,9 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 // Register the optional buyer POP gate before BrowserRouter installs its history listener.
 import "../../features/postcards/buyer/postcardBuyerHistory";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { File } from "lucide-react";
+import { captureReferral } from "../../features/auth/referralAttribution";
 import { PublicDocument } from "../../shared/ui/PublicDocument";
 import { ProtectedRoute } from "../../features/auth/AuthProvider";
 import { RouteErrorBoundary } from "../../shared/errors/RouteErrorBoundary";
@@ -10,9 +11,15 @@ import { getPublicRuntimeConfig } from "../../shared/config/env";
 import { getRouterBasename } from "./routerBase";
 import { ScrollPositionManager } from "./ScrollPositionManager";
 
-const LandingPage = lazy(() => import("../../features/landing/LandingPage").then(module => ({ default: module.LandingPage })));
-const PublicExamplePage = lazy(() => import("../../features/landing/LandingPage").then(module => ({ default: module.PublicExamplePage })));
-const TrialStartPage = lazy(() => import("../../features/trial/TrialStartPage").then(module => ({ default: module.TrialStartPage })));
+const LandingPage = lazy(() =>
+  import("../../features/landing/LandingPage").then((module) => ({ default: module.LandingPage })),
+);
+const PublicExamplePage = lazy(() =>
+  import("../../features/landing/LandingPage").then((module) => ({ default: module.PublicExamplePage })),
+);
+const TrialStartPage = lazy(() =>
+  import("../../features/trial/TrialStartPage").then((module) => ({ default: module.TrialStartPage })),
+);
 const QuickStartRoute = lazy(() =>
   import("../../features/quick-start/QuickStartPage").then((module) => ({ default: module.QuickStartRoute })),
 );
@@ -119,6 +126,9 @@ const AdminRoute = lazy(() =>
 const SupportRoute = lazy(() =>
   import("../../features/support/SupportPage").then((module) => ({ default: module.SupportRoute })),
 );
+const ReferralsRoute = lazy(() =>
+  import("../../features/referrals/ReferralsPage").then((module) => ({ default: module.ReferralsRoute })),
+);
 const ProfileRoute = lazy(() =>
   import("../../features/profile/ProfilePage").then((module) => ({ default: module.ProfileRoute })),
 );
@@ -134,6 +144,7 @@ export function AppRouter() {
 
 function RoutedContent() {
   const location = useLocation();
+  useEffect(() => captureReferral(location.search), [location.search]);
   const runtime = getPublicRuntimeConfig();
   const configurationIndependent = ["/", "/example", "/privacy", "/unsupported"].includes(location.pathname);
   if (runtime.authMode === "unconfigured" && !configurationIndependent) return <RuntimeConfigurationUnavailable />;
@@ -168,6 +179,7 @@ function RoutedContent() {
           <Route path="/analytics" element={<Protected element={<AnalyticsRoute />} />} />
           <Route path="/admin" element={<Protected element={<AdminRoute />} />} />
           <Route path="/support" element={<Protected element={<SupportRoute />} />} />
+          <Route path="/referrals" element={<Protected element={<ReferralsRoute />} />} />
           <Route path="/profile" element={<Protected element={<ProfileRoute />} />} />
           <Route path="/diagnostics" element={<ArDiagnosticEntryRoute />} />
           <Route path="/camera" element={<ArCameraEntryRoute />} />
