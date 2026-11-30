@@ -221,3 +221,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.referral-choice.referral-plan-choice {
+  justify-content: flex-start;
+}

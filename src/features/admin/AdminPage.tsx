@@ -309,7 +309,7 @@ function AdminWorkspaceRoute() {
                 accounts={snapshot.accounts.items.map((account) => ({ id: account.id, name: account.name }))}
                 renderAccountCreation={({ onCreated, onCancel }) => (
                   <CreateAccountForm
-                    inline
+                    embedded
                     open
                     plans={snapshot.plans}
                     onClose={onCancel}
@@ -632,13 +632,13 @@ function ConfirmModal({
 
 function CreateAccountForm({
   open,
-  inline = false,
+  embedded = false,
   plans,
   onClose,
   onSuccess,
 }: {
   open: boolean;
-  inline?: boolean;
+  embedded?: boolean;
   plans: AdminPlan[];
   onClose: () => void;
   onSuccess: (account: { id: string; name: string; whatsappPhone?: string }) => void;
@@ -653,13 +653,13 @@ function CreateAccountForm({
   const [slug, setSlug] = useState("");
   const [planId, setPlanId] = useState(subscriptionPlans[0]?.id ?? "");
   const [reason, setReason] = useState("");
-  const displayName = accountName.trim() || (inline ? fullName.trim() : "");
+  const displayName = accountName.trim() || (embedded ? fullName.trim() : "");
   const canSubmit =
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) &&
     !!fullName.trim() &&
     !!displayName &&
     !!planId &&
-    (inline || /^[a-z0-9][a-z0-9-]{2,62}$/.test(slug)) &&
+    (embedded || /^[a-z0-9][a-z0-9-]{2,62}$/.test(slug)) &&
     (!whatsappPhone || isWhatsAppPhone(whatsappPhone));
   const mutation = useMutation({
     mutationFn: () =>
@@ -668,7 +668,7 @@ function CreateAccountForm({
         fullName,
         whatsappPhone: whatsappPhone || undefined,
         accountName: displayName,
-        accountSlug: inline ? `blog-${crypto.randomUUID()}` : slug,
+        accountSlug: embedded ? `blog-${crypto.randomUUID()}` : slug,
         planId,
         reason: `Создание аккаунта «${displayName}» администратором${reason.trim() ? `: ${reason.trim()}` : ""}`,
       }),
@@ -676,7 +676,7 @@ function CreateAccountForm({
   });
   const submit = (
     <Button type="submit" form={formId} disabled={!canSubmit || mutation.isPending}>
-      {mutation.isPending ? "Создаём…" : inline ? "Создать и продолжить" : "Создать и пригласить"}
+      {mutation.isPending ? "Создаём…" : embedded ? "Создать и продолжить" : "Создать и пригласить"}
     </Button>
   );
   const close = () => {
@@ -706,17 +706,17 @@ function CreateAccountForm({
           )}
           <LabeledInput label="Имя владельца" value={fullName} onChange={setFullName} />
           <LabeledInput
-            label={inline ? "Название аккаунта (необязательно)" : "Название аккаунта"}
+            label={embedded ? "Название аккаунта (необязательно)" : "Название аккаунта"}
             value={accountName}
             onChange={setAccountName}
           />
-          {!inline && <LabeledInput label="Slug" placeholder="studio-name" value={slug} onChange={setSlug} />}
+          {!embedded && <LabeledInput label="Slug" placeholder="studio-name" value={slug} onChange={setSlug} />}
           <div className="sm:col-span-2">
-            {inline ? (
+            {embedded ? (
               <fieldset className="grid gap-2">
                 <legend className="mb-2 text-sm font-semibold">Тариф</legend>
                 {subscriptionPlans.map((plan) => (
-                  <label className="referral-choice !justify-start" key={plan.id}>
+                  <label className="referral-choice referral-plan-choice" key={plan.id}>
                     <input
                       type="radio"
                       name="blogger-plan"
@@ -737,7 +737,7 @@ function CreateAccountForm({
               />
             )}
           </div>
-          {!inline && (
+          {!embedded && (
             <div className="sm:col-span-2">
               <LabeledInput label="Комментарий (необязательно)" value={reason} onChange={setReason} />
             </div>
@@ -751,7 +751,7 @@ function CreateAccountForm({
       ) : null}
     </form>
   );
-  if (inline)
+  if (embedded)
     return (
       <div className="referral-form">
         <p className="referral-muted">Владелец получит приглашение на email.</p>
