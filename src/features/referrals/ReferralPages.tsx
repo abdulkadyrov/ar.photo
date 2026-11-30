@@ -1,6 +1,6 @@
 import { isWhatsAppPhone, normalizeWhatsAppPhone } from "../../shared/lib/whatsappPhone";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, MessageCircle, Plus, Search } from "lucide-react";
+import { Check, Copy, MessageCircle, Plus, RefreshCw, Search } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { AppShell } from "../../app/layout/AppShell";
@@ -179,9 +179,19 @@ export function AdminReferralsPanel({
   return (
     <div className="referral-page">
       {!editing && (
-        <div className="referral-toolbar">
-          <Button icon={<Plus size={18} />} onClick={() => setEditing("new")}>
+        <div className="referral-page-actions" role="group" aria-label="Действия с блогерами">
+          <Button icon={<Plus size={18} aria-hidden="true" />} onClick={() => setEditing("new")}>
             Добавить блогера
+          </Button>
+          <Button
+            variant="ghost"
+            icon={<RefreshCw size={18} aria-hidden="true" />}
+            aria-label="Обновить список блогеров"
+            title="Обновить список блогеров"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            <span>Обновить</span>
           </Button>
         </div>
       )}

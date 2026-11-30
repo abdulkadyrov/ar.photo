@@ -296,13 +296,6 @@ function AdminWorkspaceRoute() {
               <div>
                 <h1>Блогеры и рекомендации</h1>
               </div>
-              <Button
-                variant="quiet"
-                icon={<RefreshCw size={17} />}
-                onClick={() => void queryClient.invalidateQueries({ queryKey: ["admin", "referrals"] })}
-              >
-                Обновить
-              </Button>
             </header>
             <Suspense fallback={<p role="status">Загружаем партнёрскую программу…</p>}>
               <AdminReferralsPanel
