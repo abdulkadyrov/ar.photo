@@ -208,14 +208,11 @@
     font-size: 11px;
   }
   .workspace-shell .app-content {
-    padding: 14px 16px calc(90px + env(safe-area-inset-bottom));
+    --workspace-gutter: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+    padding: 14px var(--workspace-gutter) calc(90px + env(safe-area-inset-bottom));
   }
 }
 @media (max-width: 359px) {
-  .workspace-shell .app-content {
-    padding-left: 12px;
-    padding-right: 12px;
-  }
   .workspace-wordmark {
     font-size: 19px;
   }
@@ -245,6 +242,17 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 639px) {
+  .workspace-shell main {
+    min-inline-size: 0;
+  }
+  .workspace-shell main :where(.btn, .field-control) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .workspace-shell main :where(.btn) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .workspace-shell .app-topbar {
     flex-wrap: wrap;
   }
