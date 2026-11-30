@@ -64,7 +64,8 @@ test("shows all administration sections through the mobile menu and keeps keyboa
     await page.getByRole("button", { name: "Разделы", exact: true }).click();
     const menu = page.getByRole("dialog", { name: "Разделы администрации" });
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole("link")).toHaveCount(13);
+    await expect(menu.getByRole("link")).toHaveCount(14);
+    await expect(menu.getByRole("link", { name: "Блогеры", exact: true })).toHaveAttribute("href", /section=referrals/);
     await menu.getByRole("link", { name: label, exact: true }).click();
     await expect(menu).not.toBeVisible();
     await expect(page.locator(".admin-workspace")).toBeVisible();

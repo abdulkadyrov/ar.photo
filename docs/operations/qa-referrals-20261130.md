@@ -25,3 +25,11 @@ Performed through the application's real browser controls, using existing local 
 - 550 unit/component tests passed; typecheck, production build, bundle/security/metadata checks passed. ESLint passed on tracked source plus the new TypeScript files (excluding unrelated untracked caches).
 - Independent code review identified and verified fixes for stale payout amounts, paused-partner renewal bookkeeping, and Moscow calendar boundaries.
 - Commit, exact-SHA CI, deployment and live referral UI verification are reported separately after release.
+
+## Live referral UI verification
+
+The migration was applied transactionally after a verified custom-format database backup. Existing assets and the previous frontend release were retained. In the live administration UI, an explicitly labelled QA partner was attached to the operator's existing account with 0% and new invitations disabled. No fake payments, payouts or subscription grants were entered.
+
+Verified account search, saving the inactive partner, personal-link generation and copying, the owner's own partner page, real zero/empty states, and the separate own-package link. Inspected desktop and narrow layouts: admin form at 319 px and partner page at 390 px, without horizontal document overflow. The final mobile layout was visually inspected after resize settled.
+
+Two existing navigation E2E assertions required updating for the added menu item; both were rerun and passed locally, including keyboard focus trapping. Exact-SHA CI is still the release completion gate, independently of these live checks.
