@@ -682,6 +682,26 @@ function CreateAccountForm({
   const close = () => {
     if (!mutation.isPending) onClose();
   };
+  const whatsappField = (
+    <>
+      <LabeledInput
+        label="WhatsApp владельца (необязательно)"
+        type="tel"
+        autoComplete="tel"
+        placeholder="+7 900 000-00-00"
+        value={whatsapp}
+        onChange={setWhatsapp}
+      />
+      {whatsappPhone && !isWhatsAppPhone(whatsappPhone) && <p role="alert">Укажите номер WhatsApp с кодом страны.</p>}
+    </>
+  );
+  const accountNameField = (
+    <LabeledInput
+      label={embedded ? "Название аккаунта (необязательно)" : "Название аккаунта"}
+      value={accountName}
+      onChange={setAccountName}
+    />
+  );
   const fields = (
     <form
       id={formId}
@@ -691,32 +711,30 @@ function CreateAccountForm({
       }}
     >
       <fieldset disabled={mutation.isPending}>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className={embedded ? "referral-account-fields" : "grid gap-4 sm:grid-cols-2"}>
           <LabeledInput label="Email владельца" type="email" value={email} onChange={setEmail} />
-          <LabeledInput
-            label="WhatsApp владельца (необязательно)"
-            type="tel"
-            autoComplete="tel"
-            placeholder="+7 900 000-00-00"
-            value={whatsapp}
-            onChange={setWhatsapp}
-          />
-          {whatsappPhone && !isWhatsAppPhone(whatsappPhone) && (
-            <p role="alert">Укажите номер WhatsApp с кодом страны.</p>
-          )}
           <LabeledInput label="Имя владельца" value={fullName} onChange={setFullName} />
-          <LabeledInput
-            label={embedded ? "Название аккаунта (необязательно)" : "Название аккаунта"}
-            value={accountName}
-            onChange={setAccountName}
-          />
+          {embedded ? (
+            <details className="referral-account-extras">
+              <summary>WhatsApp и название (необязательно)</summary>
+              <div className="referral-account-extra-fields">
+                {whatsappField}
+                {accountNameField}
+              </div>
+            </details>
+          ) : (
+            <>
+              {whatsappField}
+              {accountNameField}
+            </>
+          )}
           {!embedded && <LabeledInput label="Slug" placeholder="studio-name" value={slug} onChange={setSlug} />}
           <div className="sm:col-span-2">
             {embedded ? (
-              <fieldset className="grid gap-2">
+              <fieldset className="referral-plan-grid">
                 <legend className="mb-2 text-sm font-semibold">Тариф</legend>
                 {subscriptionPlans.map((plan) => (
-                  <label className="referral-choice referral-plan-choice" key={plan.id}>
+                  <label className="referral-plan-choice" key={plan.id}>
                     <input
                       type="radio"
                       name="blogger-plan"
@@ -753,10 +771,10 @@ function CreateAccountForm({
   );
   if (embedded)
     return (
-      <div className="referral-form">
-        <p className="referral-muted">Владелец получит приглашение на email.</p>
+      <div className="referral-form referral-account-form">
+        <p className="referral-muted">Приглашение придёт на email.</p>
         {fields}
-        <div className="referral-form-actions">
+        <div className="referral-form-actions referral-account-actions">
           <Button variant="ghost" onClick={close} disabled={mutation.isPending}>
             Назад
           </Button>

@@ -178,11 +178,13 @@ export function AdminReferralsPanel({
   };
   return (
     <div className="referral-page">
-      <div className="referral-toolbar">
-        <Button icon={<Plus size={18} />} disabled={!!editing} onClick={() => setEditing("new")}>
-          Добавить блогера
-        </Button>
-      </div>
+      {!editing && (
+        <div className="referral-toolbar">
+          <Button icon={<Plus size={18} />} onClick={() => setEditing("new")}>
+            Добавить блогера
+          </Button>
+        </div>
+      )}
       {notice && <p role="status">{notice}</p>}
       {editing && (
         <PartnerForm

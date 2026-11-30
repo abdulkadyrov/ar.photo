@@ -222,6 +222,90 @@
   }
 }
 
-.referral-choice.referral-plan-choice {
-  justify-content: flex-start;
+.referral-account-form {
+  gap: 12px;
+}
+
+.referral-account-fields,
+.referral-account-extra-fields {
+  display: grid;
+  gap: 10px;
+}
+
+.referral-account-fields .field-control {
+  min-height: 44px;
+  margin-top: 4px;
+}
+
+.referral-account-extras summary {
+  display: list-item;
+  padding: 10px 0;
+  color: #315447;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.referral-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+
+.referral-plan-choice {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 5px 8px;
+  border: 1px solid #ded6c7;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.referral-plan-choice:has(input:checked) {
+  border-color: #537365;
+  background: #e8eee6;
+}
+
+.referral-plan-choice:focus-within {
+  outline: 2px solid #315447;
+  outline-offset: 2px;
+}
+
+.referral-plan-choice input {
+  flex: none;
+  accent-color: #073f30;
+}
+
+.referral-account-actions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+}
+
+.referral-account-actions .btn {
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 0.875rem;
+  white-space: normal;
+}
+
+@media (min-width: 640px) {
+  .referral-account-fields,
+  .referral-account-extra-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .referral-account-extras,
+  .referral-account-fields > div {
+    grid-column: 1 / -1;
+  }
+
+  .referral-account-actions {
+    grid-template-columns: auto auto;
+  }
 }
