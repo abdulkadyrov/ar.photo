@@ -19,12 +19,15 @@ const partner = {
   referralCount: 1,
 };
 const empty: AdminReferrals = { partners: [], referrals: [], payments: [], months: [] };
-function mount(data: AdminReferrals) {
+function mount(
+  data: AdminReferrals,
+  renderAccountCreation?: React.ComponentProps<typeof AdminReferralsPanel>["renderAccountCreation"],
+) {
   vi.spyOn(referralRepository, "getAdmin").mockResolvedValue(data);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <AdminReferralsPanel accounts={[{ id: "owner", name: "Автор" }]} />
+      <AdminReferralsPanel accounts={[{ id: "owner", name: "Автор" }]} renderAccountCreation={renderAccountCreation} />
     </QueryClientProvider>,
   );
 }
@@ -66,6 +69,29 @@ describe("referral bookkeeping", () => {
           rateBps: 1500,
           code: expect.stringMatching(/^blog-[a-f0-9]{32}$/),
           whatsappPhone: null,
+        }),
+      ),
+    );
+  });
+  it("continues with the newly created account even before the account list refreshes", async () => {
+    const save = vi.spyOn(referralRepository, "savePartner").mockResolvedValue(partner);
+    mount(empty, ({ onCreated }) => (
+      <button onClick={() => onCreated({ id: "new-account", name: "Новый автор", whatsappPhone: "+79000000000" })}>
+        Завершить создание
+      </button>
+    ));
+    fireEvent.click(await screen.findByRole("button", { name: "Добавить блогера" }));
+    fireEvent.click(screen.getByRole("button", { name: "Создать аккаунт" }));
+    fireEvent.click(screen.getByRole("button", { name: "Завершить создание" }));
+    expect(screen.getByLabelText("Имя блогера")).toHaveValue("Новый автор");
+    fireEvent.change(screen.getByLabelText("Вознаграждение, %"), { target: { value: "15" } });
+    fireEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          accountId: "new-account",
+          whatsappPhone: "+79000000000",
+          rateBps: 1500,
         }),
       ),
     );

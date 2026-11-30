@@ -25,6 +25,10 @@ import {
 import "./referrals.css";
 
 type AccountOption = { id: string; name: string };
+type RenderAccountCreation = (actions: {
+  onCreated: (account: AccountOption & { whatsappPhone?: string }) => void;
+  onCancel: () => void;
+}) => ReactNode;
 const queryKey = ["admin", "referrals"];
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -140,7 +144,13 @@ export function ReferralsRoute() {
   );
 }
 
-export function AdminReferralsPanel({ accounts }: { accounts: AccountOption[] }) {
+export function AdminReferralsPanel({
+  accounts,
+  renderAccountCreation,
+}: {
+  accounts: AccountOption[];
+  renderAccountCreation?: RenderAccountCreation;
+}) {
   const query = useQuery({ queryKey, queryFn: referralRepository.getAdmin });
   const [editing, setEditing] = useState<ReferralPartner | "new" | null>(null);
   const [selectedId, setSelectedId] = useState("");
@@ -180,6 +190,7 @@ export function AdminReferralsPanel({ accounts }: { accounts: AccountOption[] })
           partner={editing === "new" ? null : editing}
           accounts={accounts}
           existing={data.partners}
+          renderAccountCreation={renderAccountCreation}
           onClose={() => setEditing(null)}
           onDone={(partnerId) => {
             setSelectedId(partnerId);
@@ -191,7 +202,7 @@ export function AdminReferralsPanel({ accounts }: { accounts: AccountOption[] })
       {editing ? null : data.partners.length === 0 ? (
         <Panel>
           <h2>Блогеры ещё не подключены</h2>
-          <p>Выберите аккаунт и укажите процент. Личная ссылка появится после сохранения.</p>
+          <p>Выберите или создайте аккаунт и укажите процент. Личная ссылка появится после сохранения.</p>
         </Panel>
       ) : (
         <>
@@ -417,12 +428,14 @@ function PartnerForm({
   partner,
   accounts,
   existing,
+  renderAccountCreation,
   onClose,
   onDone,
 }: {
   partner: ReferralPartner | null;
   accounts: AccountOption[];
   existing: ReferralPartner[];
+  renderAccountCreation?: RenderAccountCreation;
   onClose: () => void;
   onDone: (partnerId: string) => void;
 }) {
@@ -431,6 +444,8 @@ function PartnerForm({
   const [account, setAccount] = useState<AccountOption | null>(
     partner ? { id: partner.accountId, name: partner.accountName } : null,
   );
+  const [creatingAccount, setCreatingAccount] = useState(false);
+  const [justCreated, setJustCreated] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [search, setSearch] = useState("");
   const [name, setName] = useState(partner?.name ?? "");
@@ -443,7 +458,7 @@ function PartnerForm({
   const rateBps = parseDecimal(rate);
   useEffect(() => {
     heading.current?.focus();
-  }, []);
+  }, [creatingAccount, account]);
   const accountQuery = useQuery({
     queryKey: ["admin", "referral-account-search", search],
     queryFn: () => referralRepository.searchAccounts(search),
@@ -471,9 +486,22 @@ function PartnerForm({
   return (
     <Panel className="referral-editor">
       <h2 ref={heading} tabIndex={-1}>
-        {partner ? "Условия блогера" : "Добавить блогера"}
+        {partner ? "Условия блогера" : creatingAccount ? "Новый аккаунт блогера" : "Добавить блогера"}
       </h2>
-      {!account ? (
+      {creatingAccount && renderAccountCreation ? (
+        renderAccountCreation({
+          onCancel: () => {
+            setCreatingAccount(false);
+          },
+          onCreated: (created) => {
+            setAccount(created);
+            setName(created.name);
+            setPhone(created.whatsappPhone ?? "");
+            setCreatingAccount(false);
+            setJustCreated(true);
+          },
+        })
+      ) : !account ? (
         <>
           <form
             className="referral-search"
@@ -516,9 +544,21 @@ function PartnerForm({
           {accountQuery.isFetching && <p role="status">Ищем аккаунты…</p>}
           {accountQuery.error && <p role="alert">Не удалось загрузить результаты. Повторите поиск.</p>}
           {!choices.length && !accountQuery.isFetching && <p>Подходящих аккаунтов нет.</p>}
-          <Button variant="ghost" onClick={onClose}>
-            Отмена
-          </Button>
+          <div className="referral-form-actions">
+            <Button variant="ghost" onClick={onClose}>
+              Отмена
+            </Button>
+            {renderAccountCreation && (
+              <Button
+                icon={<Plus size={18} />}
+                onClick={() => {
+                  setCreatingAccount(true);
+                }}
+              >
+                Создать аккаунт
+              </Button>
+            )}
+          </div>
         </>
       ) : (
         <form
@@ -528,10 +568,20 @@ function PartnerForm({
             if (canSave && !mutation.isPending) mutation.mutate();
           }}
         >
+          {justCreated && <p role="status">Аккаунт создан. Укажите процент блогера.</p>}
           <div className="referral-selection">
             <strong>{account.name}</strong>
             {!partner && (
-              <Button type="button" variant="ghost" disabled={mutation.isPending} onClick={() => setAccount(null)}>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={mutation.isPending}
+                onClick={() => {
+                  setAccount(null);
+                  setPhone("");
+                  setJustCreated(false);
+                }}
+              >
                 Сменить аккаунт
               </Button>
             )}

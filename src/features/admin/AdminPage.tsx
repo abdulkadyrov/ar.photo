@@ -1,7 +1,7 @@
 import { isWhatsAppPhone, normalizeWhatsAppPhone } from "../../shared/lib/whatsappPhone";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { lazy, Suspense, useId, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { AppShell } from "../../app/layout/AppShell";
 import { Button, ErrorState, Input, Modal, Panel, Select, Skeleton, Toast } from "../../shared/ui";
@@ -307,6 +307,19 @@ function AdminWorkspaceRoute() {
             <Suspense fallback={<p role="status">Загружаем партнёрскую программу…</p>}>
               <AdminReferralsPanel
                 accounts={snapshot.accounts.items.map((account) => ({ id: account.id, name: account.name }))}
+                renderAccountCreation={({ onCreated, onCancel }) => (
+                  <CreateAccountForm
+                    inline
+                    open
+                    plans={snapshot.plans}
+                    onClose={onCancel}
+                    onSuccess={(account) => {
+                      onCreated(account);
+                      void queryClient.invalidateQueries({ queryKey: ["admin", "snapshot"] });
+                      void queryClient.invalidateQueries({ queryKey: ["admin", "referral-account-search"] });
+                    }}
+                  />
+                )}
               />
             </Suspense>
           </>
@@ -504,7 +517,7 @@ function AdminWorkspaceRoute() {
         onClose={closeConfirmation}
         onSubmit={() => actionMutation.mutate(undefined, { onError: showError })}
       />
-      <CreateAccountModal
+      <CreateAccountForm
         open={createOpen}
         plans={snapshot.plans}
         onClose={() => setCreateOpen(false)}
@@ -617,91 +630,149 @@ function ConfirmModal({
   );
 }
 
-function CreateAccountModal({
+function CreateAccountForm({
   open,
+  inline = false,
   plans,
   onClose,
   onSuccess,
 }: {
   open: boolean;
+  inline?: boolean;
   plans: AdminPlan[];
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (account: { id: string; name: string; whatsappPhone?: string }) => void;
 }) {
+  const formId = useId();
+  const subscriptionPlans = plans.filter((plan) => plan.productKind === "subscription");
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
   const whatsappPhone = normalizeWhatsAppPhone(whatsapp);
   const [accountName, setAccountName] = useState("");
   const [slug, setSlug] = useState("");
-  const [planId, setPlanId] = useState(plans[0]?.id ?? "");
+  const [planId, setPlanId] = useState(subscriptionPlans[0]?.id ?? "");
   const [reason, setReason] = useState("");
+  const displayName = accountName.trim() || (inline ? fullName.trim() : "");
+  const canSubmit =
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) &&
+    !!fullName.trim() &&
+    !!displayName &&
+    !!planId &&
+    (inline || /^[a-z0-9][a-z0-9-]{2,62}$/.test(slug)) &&
+    (!whatsappPhone || isWhatsAppPhone(whatsappPhone));
   const mutation = useMutation({
     mutationFn: () =>
       adminRepository.createAccount({
         email,
         fullName,
         whatsappPhone: whatsappPhone || undefined,
-        accountName,
-        accountSlug: slug,
+        accountName: displayName,
+        accountSlug: inline ? `blog-${crypto.randomUUID()}` : slug,
         planId,
-        reason: `Создание аккаунта «${accountName}» администратором${reason.trim() ? `: ${reason.trim()}` : ""}`,
+        reason: `Создание аккаунта «${displayName}» администратором${reason.trim() ? `: ${reason.trim()}` : ""}`,
       }),
-    onSuccess,
+    onSuccess: (account) => onSuccess({ ...account, whatsappPhone: whatsappPhone || undefined }),
   });
-  return (
-    <Modal
-      open={open}
-      title="Создать аккаунт и владельца"
-      description="Владельцу отправляется Auth invitation. Администратор не создаёт и не видит пароль."
-      onClose={onClose}
-      actions={
-        <Button
-          disabled={
-            mutation.isPending ||
-            !email.trim() ||
-            !accountName.trim() ||
-            (!!whatsappPhone && !isWhatsAppPhone(whatsappPhone))
-          }
-          onClick={() => mutation.mutate()}
-        >
-          {mutation.isPending ? "Создаём…" : "Создать и пригласить"}
-        </Button>
-      }
+  const submit = (
+    <Button type="submit" form={formId} disabled={!canSubmit || mutation.isPending}>
+      {mutation.isPending ? "Создаём…" : inline ? "Создать и продолжить" : "Создать и пригласить"}
+    </Button>
+  );
+  const close = () => {
+    if (!mutation.isPending) onClose();
+  };
+  const fields = (
+    <form
+      id={formId}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (canSubmit && !mutation.isPending) mutation.mutate();
+      }}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <LabeledInput label="Email владельца" type="email" value={email} onChange={setEmail} />
-        <LabeledInput
-          label="WhatsApp владельца (необязательно)"
-          type="tel"
-          autoComplete="tel"
-          placeholder="+7 900 000-00-00"
-          value={whatsapp}
-          onChange={setWhatsapp}
-        />
-        {whatsappPhone && !isWhatsAppPhone(whatsappPhone) && <p role="alert">Укажите номер WhatsApp с кодом страны.</p>}
-        <LabeledInput label="Имя владельца" value={fullName} onChange={setFullName} />
-        <LabeledInput label="Название аккаунта" value={accountName} onChange={setAccountName} />
-        <LabeledInput label="Slug" placeholder="studio-name" value={slug} onChange={setSlug} />
-        <div className="sm:col-span-2">
-          <Select
-            label="Тариф"
-            value={planId}
-            onChange={(event) => setPlanId(event.target.value)}
-            options={plans
-              .filter((plan) => plan.productKind === "subscription")
-              .map((plan) => ({ value: plan.id, label: plan.name }))}
+      <fieldset disabled={mutation.isPending}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <LabeledInput label="Email владельца" type="email" value={email} onChange={setEmail} />
+          <LabeledInput
+            label="WhatsApp владельца (необязательно)"
+            type="tel"
+            autoComplete="tel"
+            placeholder="+7 900 000-00-00"
+            value={whatsapp}
+            onChange={setWhatsapp}
           />
+          {whatsappPhone && !isWhatsAppPhone(whatsappPhone) && (
+            <p role="alert">Укажите номер WhatsApp с кодом страны.</p>
+          )}
+          <LabeledInput label="Имя владельца" value={fullName} onChange={setFullName} />
+          <LabeledInput
+            label={inline ? "Название аккаунта (необязательно)" : "Название аккаунта"}
+            value={accountName}
+            onChange={setAccountName}
+          />
+          {!inline && <LabeledInput label="Slug" placeholder="studio-name" value={slug} onChange={setSlug} />}
+          <div className="sm:col-span-2">
+            {inline ? (
+              <fieldset className="grid gap-2">
+                <legend className="mb-2 text-sm font-semibold">Тариф</legend>
+                {subscriptionPlans.map((plan) => (
+                  <label className="referral-choice !justify-start" key={plan.id}>
+                    <input
+                      type="radio"
+                      name="blogger-plan"
+                      checked={planId === plan.id}
+                      onChange={() => setPlanId(plan.id)}
+                    />
+                    <span>{plan.name}</span>
+                  </label>
+                ))}
+                {!subscriptionPlans.length && <p>Нет доступных тарифов.</p>}
+              </fieldset>
+            ) : (
+              <Select
+                label="Тариф"
+                value={planId}
+                onChange={(event) => setPlanId(event.target.value)}
+                options={subscriptionPlans.map((plan) => ({ value: plan.id, label: plan.name }))}
+              />
+            )}
+          </div>
+          {!inline && (
+            <div className="sm:col-span-2">
+              <LabeledInput label="Комментарий (необязательно)" value={reason} onChange={setReason} />
+            </div>
+          )}
         </div>
-        <div className="sm:col-span-2">
-          <LabeledInput label="Комментарий (необязательно)" value={reason} onChange={setReason} />
-        </div>
-      </div>
+      </fieldset>
       {mutation.error ? (
         <p className="mt-3 text-sm text-rose-700" role="alert">
           {readableAdminError(mutation.error)}
         </p>
       ) : null}
+    </form>
+  );
+  if (inline)
+    return (
+      <div className="referral-form">
+        <p className="referral-muted">Владелец получит приглашение на email.</p>
+        {fields}
+        <div className="referral-form-actions">
+          <Button variant="ghost" onClick={close} disabled={mutation.isPending}>
+            Назад
+          </Button>
+          {submit}
+        </div>
+      </div>
+    );
+  return (
+    <Modal
+      open={open}
+      title="Создать аккаунт и владельца"
+      description="Владелец получит приглашение на email."
+      onClose={close}
+      actions={submit}
+    >
+      {fields}
     </Modal>
   );
 }
