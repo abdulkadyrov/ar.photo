@@ -52,13 +52,23 @@ describe("referral bookkeeping", () => {
     mount(empty);
     await screen.findByText("Блогеры ещё не подключены");
     fireEvent.click(screen.getByRole("button", { name: "Добавить блогера" }));
+    fireEvent.click(screen.getByRole("button", { name: "Автор" }));
     expect(screen.getByRole("button", { name: "Сохранить" })).toBeDisabled();
     expect(screen.getByLabelText("Вознаграждение, %")).toHaveValue("");
-    const pattern = screen.getByLabelText("Код личной ссылки").getAttribute("pattern")!;
-    // HTML pattern is compiled with the Unicode Sets flag in current browsers.
-    const validation = new RegExp(`^(?:${pattern})$`, "v");
-    expect(validation.test("creator-one_2")).toBe(true);
-    expect(validation.test("bad/code")).toBe(false);
+    expect(screen.queryByLabelText("Код личной ссылки")).not.toBeInTheDocument();
+    const save = vi.spyOn(referralRepository, "savePartner").mockResolvedValue(partner);
+    fireEvent.change(screen.getByLabelText("Вознаграждение, %"), { target: { value: "15" } });
+    fireEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          accountId: "owner",
+          rateBps: 1500,
+          code: expect.stringMatching(/^blog-[a-f0-9]{32}$/),
+          whatsappPhone: null,
+        }),
+      ),
+    );
   });
   it("retries uncertain payment with the same key and locked original payload", async () => {
     const record = vi
@@ -71,7 +81,7 @@ describe("referral bookkeeping", () => {
       referrals: [{ accountId: "buyer", accountName: "Покупатель", partnerId: "partner", createdAt: "2026-01-01" }],
     });
     fireEvent.click(await screen.findByRole("button", { name: "Учесть оплату" }));
-    fireEvent.change(screen.getByLabelText("Приглашённый аккаунт"), { target: { value: "buyer" } });
+    fireEvent.click(screen.getByRole("button", { name: "Покупатель" }));
     fireEvent.change(screen.getByLabelText("Получено, ₽"), { target: { value: "1200,50" } });
     fireEvent.change(screen.getByLabelText("Номер или описание оплаты"), { target: { value: "Перевод 42" } });
     fireEvent.click(screen.getByRole("button", { name: "Подтвердить оплату" }));
@@ -81,6 +91,13 @@ describe("referral bookkeeping", () => {
     await waitFor(() => expect(record).toHaveBeenCalledTimes(2));
     expect(record.mock.calls[1][0]).toEqual(record.mock.calls[0][0]);
     expect(record.mock.calls[0][0]).toMatchObject({ amountKopeks: 120050, accountId: "buyer" });
+  });
+  it("opens the saved recipient chat with the personal link", async () => {
+    mount({ ...empty, partners: [{ ...partner, whatsappPhone: "+79000000000" }] });
+    const link = await screen.findByRole("link", { name: "Отправить в WhatsApp" });
+    const url = new URL(link.getAttribute("href")!);
+    expect(url.origin + url.pathname).toBe("https://wa.me/79000000000");
+    expect(url.searchParams.get("text")).toContain("?ref=blogger");
   });
   it("uses Moscow calendar when deciding whether a month is closed", () => {
     expect(isClosedMonth("2026-01-01", new Date("2026-01-31T21:00:00Z"))).toBe(true);

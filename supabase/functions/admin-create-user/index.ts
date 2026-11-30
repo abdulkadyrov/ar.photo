@@ -11,6 +11,10 @@ type AdminAccess = { isSuperadmin: boolean; mfaVerified: boolean; mfaRequired?: 
 const createAccountSchema = z
   .object({
     email: z.string().email(),
+    whatsappPhone: z
+      .string()
+      .regex(/^\+[1-9]\d{7,14}$/)
+      .optional(),
     fullName: z.string().trim().min(1).max(120),
     accountName: z.string().trim().min(1).max(120),
     accountSlug: z.string().regex(/^[a-z0-9][a-z0-9-]{2,62}$/),
@@ -53,7 +57,7 @@ export default {
 
     const input = payload.data;
     const authResult = await context.supabaseAdmin.auth.admin.inviteUserByEmail(input.email, {
-      data: { full_name: input.fullName },
+      data: { full_name: input.fullName, ...(input.whatsappPhone ? { whatsapp_phone: input.whatsappPhone } : {}) },
     });
 
     if (authResult.error || !authResult.data.user) {

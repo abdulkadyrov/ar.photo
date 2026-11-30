@@ -144,3 +144,80 @@
     gap: 16px;
   }
 }
+
+.referral-editor {
+  width: min(100%, 720px);
+  display: grid;
+  gap: 18px;
+}
+.referral-editor h2,
+.referral-editor .referral-form p {
+  margin: 0;
+}
+.referral-search,
+.referral-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+.referral-fields {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.referral-partners,
+.referral-choices {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+.referral-partners {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+.referral-choices {
+  max-height: 16rem;
+  overflow: auto;
+  padding: 3px;
+  margin: 0;
+}
+.referral-choice {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #ded6c7;
+  border-radius: 12px;
+  background: #fffdf7;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.referral-choice:hover:not(:disabled),
+.referral-choice[aria-pressed="true"] {
+  border-color: #537365;
+  background: #e8eee6;
+}
+.referral-choice small {
+  display: block;
+  color: #57665b;
+}
+.referral-selection,
+.referral-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.referral-form-actions {
+  justify-content: flex-end;
+}
+.referral-share .btn {
+  white-space: normal;
+}
+@media (max-width: 540px) {
+  .referral-search,
+  .referral-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

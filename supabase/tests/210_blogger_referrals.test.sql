@@ -92,5 +92,11 @@ values ('e1000000-0000-4000-8000-000000000006','00000000-0000-0000-0000-00000000
 select is((select count(*) from private.referral_signup_attributions where user_id='e1000000-0000-4000-8000-000000000006'),0::bigint,'paused link does not attribute new signups');
 select is((select count(*) from private.referral_accounts where partner_id=current_setting('test.referral.partner')::uuid),1::bigint,'pausing preserves prior referrals');
 select lives_ok($$select public.admin_record_referral_payment('e2000000-0000-4000-8000-000000000004',10000,(now() at time zone 'Europe/Moscow')::date,'existing-customer-after-pause','e3000000-0000-4000-8000-000000000020')$$,'paused partner still receives accounting for existing referred customers');
+update auth.users set raw_user_meta_data=jsonb_build_object('whatsapp_phone','+79000000000')
+where id='e1000000-0000-4000-8000-000000000002';
+select is(public.admin_get_referrals()->'partners'->0->>'whatsappPhone','+79000000000','partner uses the number supplied during account setup');
+select throws_ok($$select public.admin_save_referral_partner('e2000000-0000-4000-8000-000000000002','Blogger','blogger-test',2000,false,'123')$$,'22023','Invalid WhatsApp phone','reject noninternational contacts');
+select is(public.admin_save_referral_partner('e2000000-0000-4000-8000-000000000002','Blogger','blogger-test',2000,false,'+79000000001')->>'whatsappPhone','+79000000001','admin can update an existing partner contact');
+select ok(not has_function_privilege('anon','public.admin_save_referral_partner(uuid,text,text,integer,boolean,text)','execute'),'anonymous cannot set a partner contact');
 select * from finish();
 rollback;

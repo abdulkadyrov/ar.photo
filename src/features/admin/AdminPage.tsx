@@ -1,3 +1,4 @@
+import { isWhatsAppPhone, normalizeWhatsAppPhone } from "../../shared/lib/whatsappPhone";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
 import { lazy, Suspense, useState, type ReactNode } from "react";
@@ -629,6 +630,8 @@ function CreateAccountModal({
 }) {
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
+  const whatsappPhone = normalizeWhatsAppPhone(whatsapp);
   const [accountName, setAccountName] = useState("");
   const [slug, setSlug] = useState("");
   const [planId, setPlanId] = useState(plans[0]?.id ?? "");
@@ -638,6 +641,7 @@ function CreateAccountModal({
       adminRepository.createAccount({
         email,
         fullName,
+        whatsappPhone: whatsappPhone || undefined,
         accountName,
         accountSlug: slug,
         planId,
@@ -652,13 +656,30 @@ function CreateAccountModal({
       description="Владельцу отправляется Auth invitation. Администратор не создаёт и не видит пароль."
       onClose={onClose}
       actions={
-        <Button disabled={mutation.isPending || !email.trim() || !accountName.trim()} onClick={() => mutation.mutate()}>
+        <Button
+          disabled={
+            mutation.isPending ||
+            !email.trim() ||
+            !accountName.trim() ||
+            (!!whatsappPhone && !isWhatsAppPhone(whatsappPhone))
+          }
+          onClick={() => mutation.mutate()}
+        >
           {mutation.isPending ? "Создаём…" : "Создать и пригласить"}
         </Button>
       }
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <LabeledInput label="Email владельца" type="email" value={email} onChange={setEmail} />
+        <LabeledInput
+          label="WhatsApp владельца (необязательно)"
+          type="tel"
+          autoComplete="tel"
+          placeholder="+7 900 000-00-00"
+          value={whatsapp}
+          onChange={setWhatsapp}
+        />
+        {whatsappPhone && !isWhatsAppPhone(whatsappPhone) && <p role="alert">Укажите номер WhatsApp с кодом страны.</p>}
         <LabeledInput label="Имя владельца" value={fullName} onChange={setFullName} />
         <LabeledInput label="Название аккаунта" value={accountName} onChange={setAccountName} />
         <LabeledInput label="Slug" placeholder="studio-name" value={slug} onChange={setSlug} />

@@ -1,9 +1,10 @@
+import { isWhatsAppPhone, normalizeWhatsAppPhone } from "../../shared/lib/whatsappPhone";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Plus } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Check, Copy, MessageCircle, Plus, Search } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { AppShell } from "../../app/layout/AppShell";
-import { Button, ErrorState, Input, Modal, Panel, Select } from "../../shared/ui";
+import { Button, ErrorState, Input, Modal, Panel } from "../../shared/ui";
 import { useAuth } from "../auth/authContext";
 import {
   formatMoney,
@@ -36,7 +37,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 function Retry({ error, retry }: { error: unknown; retry: () => void }) {
   return <ErrorState text={referralError(error)} action={<Button onClick={retry}>Повторить</Button>} />;
 }
-function ShareLink({ code }: { code: string }) {
+function ShareLink({ code, partner }: { code: string; partner?: ReferralPartner }) {
   const [notice, setNotice] = useState("");
   const url = referralLink(code);
   return (
@@ -60,6 +61,19 @@ function ShareLink({ code }: { code: string }) {
       >
         Скопировать
       </Button>
+      {partner?.whatsappPhone && isWhatsAppPhone(partner.whatsappPhone) && (
+        <a
+          className="btn btn-ghost"
+          target="_blank"
+          rel="noopener noreferrer"
+          href={`https://wa.me/${partner.whatsappPhone.slice(1)}?text=${encodeURIComponent(`Ваша партнёрская ссылка KHANZAMA: ${url}`)}`}
+        >
+          <MessageCircle size={18} aria-hidden="true" /> Отправить в WhatsApp
+        </a>
+      )}
+      {partner && !partner.whatsappPhone && (
+        <p className="referral-muted">Укажите WhatsApp в условиях блогера, чтобы отправить ссылку.</p>
+      )}
       {notice && <p role="status">{notice}</p>}
     </div>
   );
@@ -130,6 +144,7 @@ export function AdminReferralsPanel({ accounts }: { accounts: AccountOption[] })
   const query = useQuery({ queryKey, queryFn: referralRepository.getAdmin });
   const [editing, setEditing] = useState<ReferralPartner | "new" | null>(null);
   const [selectedId, setSelectedId] = useState("");
+  const [partnerSearch, setPartnerSearch] = useState("");
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [settlement, setSettlement] = useState<ReferralMonth | null>(null);
   const [voiding, setVoiding] = useState<ReferralPayment | null>(null);
@@ -138,6 +153,9 @@ export function AdminReferralsPanel({ accounts }: { accounts: AccountOption[] })
   if (query.error || !query.data) return <Retry error={query.error} retry={() => void query.refetch()} />;
   const data = query.data;
   const selected = data.partners.find((partner) => partner.id === selectedId) ?? data.partners[0];
+  const visiblePartners = data.partners.filter((partner) =>
+    `${partner.name} ${partner.accountName}`.toLowerCase().includes(partnerSearch.trim().toLowerCase()),
+  );
   const referrals = data.referrals.filter((row) => row.partnerId === selected?.id);
   const months = data.months.filter((row) => row.partnerId === selected?.id);
   const payments = data.payments.filter((row) => row.partnerId === selected?.id);
@@ -151,30 +169,58 @@ export function AdminReferralsPanel({ accounts }: { accounts: AccountOption[] })
   return (
     <div className="referral-page">
       <div className="referral-toolbar">
-        <p>Личные ссылки, подтверждённые оплаты и ежемесячные выплаты.</p>
-        <Button icon={<Plus size={18} />} onClick={() => setEditing("new")}>
+        <Button icon={<Plus size={18} />} disabled={!!editing} onClick={() => setEditing("new")}>
           Добавить блогера
         </Button>
       </div>
       {notice && <p role="status">{notice}</p>}
-      {data.partners.length === 0 ? (
+      {editing && (
+        <PartnerForm
+          key={editing === "new" ? "new" : editing.id}
+          partner={editing === "new" ? null : editing}
+          accounts={accounts}
+          existing={data.partners}
+          onClose={() => setEditing(null)}
+          onDone={(partnerId) => {
+            setSelectedId(partnerId);
+            setPartnerSearch("");
+            done("Условия блогера сохранены");
+          }}
+        />
+      )}
+      {editing ? null : data.partners.length === 0 ? (
         <Panel>
           <h2>Блогеры ещё не подключены</h2>
-          <p>
-            Выберите существующий аккаунт, задайте код ссылки и согласованный процент. Пакет блогера остаётся отдельным.
-          </p>
+          <p>Выберите аккаунт и укажите процент. Личная ссылка появится после сохранения.</p>
         </Panel>
       ) : (
         <>
-          <Select
-            label="Блогер"
-            value={selected?.id ?? ""}
-            onChange={(event) => setSelectedId(event.target.value)}
-            options={data.partners.map((partner) => ({
-              value: partner.id,
-              label: `${partner.name}${partner.isActive ? "" : " · приостановлен"}`,
-            }))}
-          />
+          {data.partners.length > 1 && (
+            <section aria-label="Блогеры">
+              <Field label="Найти блогера">
+                <Input type="search" value={partnerSearch} onValueChange={setPartnerSearch} />
+              </Field>
+              <ul className="referral-partners">
+                {visiblePartners.map((partner) => (
+                  <li key={partner.id}>
+                    <button
+                      type="button"
+                      className="referral-choice"
+                      aria-pressed={partner.id === selected?.id}
+                      onClick={() => setSelectedId(partner.id)}
+                    >
+                      <span>
+                        <strong>{partner.name}</strong>
+                        <small>{partner.accountName}</small>
+                      </span>
+                      <small>{partner.isActive ? `${partner.rateBps / 100}%` : "На паузе"}</small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {!visiblePartners.length && <p>Блогеры не найдены.</p>}
+            </section>
+          )}
           {selected && (
             <>
               <Panel>
@@ -190,7 +236,7 @@ export function AdminReferralsPanel({ accounts }: { accounts: AccountOption[] })
                     Изменить условия
                   </Button>
                 </div>
-                <ShareLink code={selected.code} />
+                <ShareLink key={selected.id} code={selected.code} partner={selected} />
                 <p>
                   Приглашено аккаунтов: <strong>{selected.referralCount}</strong>
                 </p>
@@ -265,16 +311,6 @@ export function AdminReferralsPanel({ accounts }: { accounts: AccountOption[] })
           )}
         </>
       )}
-      {editing && (
-        <PartnerForm
-          key={editing === "new" ? "new" : editing.id}
-          partner={editing === "new" ? null : editing}
-          accounts={accounts}
-          existing={data.partners}
-          onClose={() => setEditing(null)}
-          onDone={() => done("Условия блогера сохранены")}
-        />
-      )}
       {paymentOpen && selected && (
         <PaymentForm referrals={referrals} onClose={() => setPaymentOpen(false)} onDone={() => done("Оплата учтена")} />
       )}
@@ -345,6 +381,38 @@ function MonthList({ months, onSettle }: { months: ReferralMonth[]; onSettle?: (
   );
 }
 
+function AccountChoices({
+  label,
+  choices,
+  value,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  choices: AccountOption[];
+  value: string;
+  onChange: (id: string) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="referral-choices" role="group" aria-label={label}>
+      {choices.map((account) => (
+        <button
+          key={account.id}
+          type="button"
+          className="referral-choice"
+          disabled={disabled}
+          aria-pressed={account.id === value}
+          onClick={() => onChange(account.id)}
+        >
+          <strong>{account.name}</strong>
+          {account.id === value && <Check size={17} aria-hidden="true" />}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function PartnerForm({
   partner,
   accounts,
@@ -356,134 +424,163 @@ function PartnerForm({
   accounts: AccountOption[];
   existing: ReferralPartner[];
   onClose: () => void;
-  onDone: () => void;
+  onDone: (partnerId: string) => void;
 }) {
   const queryClient = useQueryClient();
-  const [accountId, setAccountId] = useState(partner?.accountId ?? "");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [account, setAccount] = useState<AccountOption | null>(
+    partner ? { id: partner.accountId, name: partner.accountName } : null,
+  );
   const [searchText, setSearchText] = useState("");
-  const [search, setSearch] = useState<string | null>(null);
-  const accountQuery = useQuery({
-    queryKey: ["admin", "referral-account-search", search],
-    queryFn: () => referralRepository.searchAccounts(search ?? ""),
-    enabled: search !== null,
-  });
-  const choices = partner
-    ? [{ id: partner.accountId, name: partner.accountName }]
-    : (accountQuery.data?.items ?? accounts);
+  const [search, setSearch] = useState("");
   const [name, setName] = useState(partner?.name ?? "");
-  const [code, setCode] = useState(partner?.code ?? "");
+  const [code] = useState(() => partner?.code ?? `blog-${crypto.randomUUID().replaceAll("-", "")}`);
   const [rate, setRate] = useState(partner ? String(partner.rateBps / 100) : "");
   const [active, setActive] = useState(partner?.isActive ?? true);
+  const [phone, setPhone] = useState(partner?.whatsappPhone ?? "");
+  const whatsappPhone = normalizeWhatsAppPhone(phone);
+  const phoneValid = !whatsappPhone || isWhatsAppPhone(whatsappPhone);
   const rateBps = parseDecimal(rate);
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
+  const accountQuery = useQuery({
+    queryKey: ["admin", "referral-account-search", search],
+    queryFn: () => referralRepository.searchAccounts(search),
+    enabled: !!search && !account,
+  });
+  const choices = (accountQuery.data?.items ?? accounts)
+    .filter((item) => !existing.some((row) => row.accountId === item.id))
+    .filter((item) => accountQuery.data || item.name.toLowerCase().includes(searchText.trim().toLowerCase()));
   const mutation = useMutation({
-    mutationFn: () => referralRepository.savePartner({ accountId, name, code, rateBps: rateBps!, isActive: active }),
-    onSuccess: async () => {
+    mutationFn: () =>
+      referralRepository.savePartner({
+        accountId: account!.id,
+        name,
+        code,
+        rateBps: rateBps!,
+        isActive: active,
+        whatsappPhone: whatsappPhone || (partner?.whatsappPhone ? "" : null),
+      }),
+    onSuccess: async (saved) => {
       await queryClient.invalidateQueries({ queryKey });
-      onDone();
+      onDone(saved.id);
     },
   });
+  const canSave = !!account && !!name.trim() && rateBps !== null && rateBps <= 10000 && phoneValid;
   return (
-    <Modal
-      open
-      title={partner ? "Условия блогера" : "Добавить блогера"}
-      onClose={() => {
-        if (!mutation.isPending) onClose();
-      }}
-    >
-      <form
-        className="referral-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!mutation.isPending && rateBps !== null && rateBps <= 10000) mutation.mutate();
-        }}
-      >
-        {!partner && (
-          <div className="referral-account-search">
+    <Panel className="referral-editor">
+      <h2 ref={heading} tabIndex={-1}>
+        {partner ? "Условия блогера" : "Добавить блогера"}
+      </h2>
+      {!account ? (
+        <>
+          <form
+            className="referral-search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setSearch(searchText.trim());
+            }}
+          >
             <Field label="Найти аккаунт">
-              <Input value={searchText} onValueChange={setSearchText} />
+              <Input
+                type="search"
+                value={searchText}
+                onValueChange={(value) => {
+                  setSearchText(value);
+                  setSearch("");
+                }}
+              />
             </Field>
             <Button
-              type="button"
+              type="submit"
               variant="ghost"
-              onClick={() => {
-                setAccountId("");
-                setSearch(searchText);
-              }}
+              icon={<Search size={16} />}
+              disabled={!searchText.trim() || accountQuery.isFetching}
             >
               Найти
             </Button>
-            {accountQuery.isFetching && <p role="status">Ищем аккаунты…</p>}
-            {accountQuery.error && <p role="alert">Не удалось найти аккаунты. Повторите поиск.</p>}
-            {accountQuery.data && accountQuery.data.total > 100 && (
-              <p>Показаны первые 100 аккаунтов. Уточните название.</p>
-            )}
-          </div>
-        )}
-        <Select
-          label="Аккаунт блогера"
-          required
-          disabled={!!partner || mutation.isPending}
-          value={accountId}
-          onChange={(event) => setAccountId(event.target.value)}
-          options={[
-            { value: "", label: "Выберите аккаунт" },
-            ...choices
-              .filter(
-                (account) => account.id === partner?.accountId || !existing.some((row) => row.accountId === account.id),
-              )
-              .map((account) => ({ value: account.id, label: account.name })),
-          ]}
-        />
-        <Field label="Имя блогера">
-          <Input required maxLength={120} value={name} onValueChange={setName} disabled={mutation.isPending} />
-        </Field>
-        <Field label="Код личной ссылки">
-          <Input
-            required
-            pattern="[a-z0-9](?:[a-z0-9_]|-){2,39}"
-            minLength={3}
-            maxLength={40}
-            value={code}
-            onValueChange={(value) => setCode(value.toLowerCase())}
-            disabled={!!partner || mutation.isPending}
-            autoCapitalize="none"
-            autoComplete="off"
+          </form>
+          <AccountChoices
+            label="Аккаунты"
+            choices={choices}
+            value=""
+            onChange={(id) => {
+              const next = choices.find((item) => item.id === id);
+              if (next) {
+                setAccount(next);
+                setName(next.name);
+              }
+            }}
           />
-        </Field>
-        <p className="referral-muted">
-          3–40 символов: латинские буквы, цифры, дефис или подчёркивание. После создания код сохраняется.
-        </p>
-        <Field label="Вознаграждение, %">
-          <Input required inputMode="decimal" value={rate} onValueChange={setRate} disabled={mutation.isPending} />
-        </Field>
-        {rate && (rateBps === null || rateBps > 10000) && (
-          <p role="alert">Укажите процент от 0 до 100, до двух знаков после запятой.</p>
-        )}
-        <label className="referral-check">
-          <input
-            type="checkbox"
-            checked={active}
-            onChange={(event) => setActive(event.target.checked)}
-            disabled={mutation.isPending}
-          />
-          Принимать новых приглашённых
-        </label>
-        <p className="referral-muted">
-          Новый процент применяется к следующим учтённым оплатам. Уже начисленные суммы сохраняются.
-        </p>
-        {mutation.error && <p role="alert">{referralError(mutation.error)}</p>}
-        <div className="referral-toolbar">
-          <Button type="button" variant="ghost" onClick={onClose} disabled={mutation.isPending}>
+          {accountQuery.isFetching && <p role="status">Ищем аккаунты…</p>}
+          {accountQuery.error && <p role="alert">Не удалось загрузить результаты. Повторите поиск.</p>}
+          {!choices.length && !accountQuery.isFetching && <p>Подходящих аккаунтов нет.</p>}
+          <Button variant="ghost" onClick={onClose}>
             Отмена
           </Button>
-          <Button type="submit" disabled={mutation.isPending || rateBps === null || rateBps > 10000 || !accountId}>
-            {mutation.isPending ? "Сохраняем…" : "Сохранить"}
-          </Button>
-        </div>
-      </form>
-    </Modal>
+        </>
+      ) : (
+        <form
+          className="referral-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (canSave && !mutation.isPending) mutation.mutate();
+          }}
+        >
+          <div className="referral-selection">
+            <strong>{account.name}</strong>
+            {!partner && (
+              <Button type="button" variant="ghost" disabled={mutation.isPending} onClick={() => setAccount(null)}>
+                Сменить аккаунт
+              </Button>
+            )}
+          </div>
+          <div className="referral-fields">
+            <Field label="Имя блогера">
+              <Input required maxLength={120} value={name} onValueChange={setName} disabled={mutation.isPending} />
+            </Field>
+            <Field label="Вознаграждение, %">
+              <Input required inputMode="decimal" value={rate} onValueChange={setRate} disabled={mutation.isPending} />
+            </Field>
+          </div>
+          {rate && (rateBps === null || rateBps > 10000) && <p role="alert">Укажите процент от 0 до 100.</p>}
+          <Field label={partner ? "WhatsApp" : "WhatsApp (если нужно указать другой номер)"}>
+            <Input
+              type="tel"
+              autoComplete="tel"
+              placeholder="+7 900 000-00-00"
+              value={phone}
+              onValueChange={setPhone}
+              disabled={mutation.isPending}
+              aria-invalid={!phoneValid}
+            />
+          </Field>
+          {!phoneValid && <p role="alert">Укажите номер с кодом страны.</p>}
+          <label className="referral-check">
+            <input
+              type="checkbox"
+              checked={active}
+              onChange={(event) => setActive(event.target.checked)}
+              disabled={mutation.isPending}
+            />
+            Принимать новые приглашения
+          </label>
+          {mutation.error && <p role="alert">{referralError(mutation.error)}</p>}
+          <div className="referral-form-actions">
+            <Button type="button" variant="ghost" onClick={onClose} disabled={mutation.isPending}>
+              Отмена
+            </Button>
+            <Button type="submit" disabled={!canSave || mutation.isPending}>
+              {mutation.isPending ? "Сохраняем…" : "Сохранить"}
+            </Button>
+          </div>
+        </form>
+      )}
+    </Panel>
   );
 }
+
 function PaymentForm({
   referrals,
   onClose,
@@ -520,22 +617,18 @@ function PaymentForm({
         className="referral-form"
         onSubmit={(event) => {
           event.preventDefault();
-          if (mutation.isPending || !amountKopeks) return;
+          if (mutation.isPending || !accountId || !amountKopeks) return;
           const input = submitted ?? { accountId, amountKopeks, paidOn, reference, requestId: crypto.randomUUID() };
           setSubmitted(input);
           mutation.mutate(input);
         }}
       >
-        <Select
-          required
+        <AccountChoices
           label="Приглашённый аккаунт"
           value={accountId}
           disabled={!!submitted}
-          onChange={(event) => setAccountId(event.target.value)}
-          options={[
-            { value: "", label: "Выберите аккаунт" },
-            ...referrals.map((row) => ({ value: row.accountId, label: row.accountName })),
-          ]}
+          onChange={setAccountId}
+          choices={referrals.map((row) => ({ id: row.accountId, name: row.accountName }))}
         />
         <Field label="Получено, ₽">
           <Input required inputMode="decimal" value={amount} onValueChange={setAmount} disabled={!!submitted} />

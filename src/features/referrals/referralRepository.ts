@@ -11,6 +11,7 @@ const partnerSchema = z.object({
   rateBps: z.number().int(),
   isActive: z.boolean(),
   createdAt: z.string(),
+  whatsappPhone: z.string().nullable().optional(),
   referralCount: z.number().int(),
 });
 const monthSchema = z.object({
@@ -53,7 +54,14 @@ export type ReferralMonth = z.infer<typeof monthSchema>;
 export type ReferralPayment = z.infer<typeof paymentSchema>;
 export type AdminReferrals = z.infer<typeof adminSchema>;
 export type OwnReferrals = z.infer<typeof ownSchema>;
-export type PartnerInput = { accountId: string; name: string; code: string; rateBps: number; isActive: boolean };
+export type PartnerInput = {
+  accountId: string;
+  name: string;
+  code: string;
+  rateBps: number;
+  isActive: boolean;
+  whatsappPhone: string | null;
+};
 export type PaymentInput = {
   accountId: string;
   amountKopeks: number;
@@ -84,14 +92,17 @@ export const referralRepository = {
     return ownSchema.parse(unwrap(await client().rpc("get_my_referrals")));
   },
   async savePartner(input: PartnerInput) {
-    unwrap(
-      await client().rpc("admin_upsert_referral_partner", {
-        p_account_id: input.accountId,
-        p_name: input.name.trim(),
-        p_code: input.code.trim().toLowerCase(),
-        p_rate_bps: input.rateBps,
-        p_is_active: input.isActive,
-      }),
+    return partnerSchema.parse(
+      unwrap(
+        await client().rpc("admin_save_referral_partner", {
+          p_account_id: input.accountId,
+          p_name: input.name.trim(),
+          p_code: input.code.trim().toLowerCase(),
+          p_rate_bps: input.rateBps,
+          p_is_active: input.isActive,
+          p_whatsapp_phone: input.whatsappPhone,
+        }),
+      ),
     );
   },
   async recordPayment(input: PaymentInput) {

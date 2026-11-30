@@ -18,6 +18,7 @@ export type AuthSession = {
 export type SignUpInput = {
   returnTo?: "/try";
   fullName?: string;
+  whatsappPhone?: string;
   email: string;
   password: string;
 };
@@ -77,6 +78,7 @@ export class SupabaseAuthAdapter implements AuthAdapter {
         emailRedirectTo,
         data: {
           registration_source: "self_service",
+          ...(input.whatsappPhone ? { whatsapp_phone: input.whatsappPhone } : {}),
           ...(referralCode ? { referral_code: referralCode } : {}),
           ...(input.fullName?.trim() ? { full_name: input.fullName.trim() } : {}),
         },

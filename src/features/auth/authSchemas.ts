@@ -1,3 +1,4 @@
+import { isWhatsAppPhone, normalizeWhatsAppPhone } from "../../shared/lib/whatsappPhone";
 import { z } from "zod";
 
 const strongPasswordSchema = z
@@ -14,6 +15,11 @@ export const loginSchema = z.object({
 
 export const registerSchema = z
   .object({
+    whatsappPhone: z
+      .string()
+      .transform(normalizeWhatsAppPhone)
+      .refine((value) => !value || isWhatsAppPhone(value), "Укажите номер с кодом страны")
+      .optional(),
     fullName: z.string().trim().max(120, "Не более 120 символов").optional(),
     email: z.string().trim().email("Введите корректный email"),
     password: strongPasswordSchema,

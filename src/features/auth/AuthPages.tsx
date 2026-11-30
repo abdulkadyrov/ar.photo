@@ -1,3 +1,4 @@
+import { MessageCircle } from "lucide-react";
 import { BrandLogo } from "../../shared/ui/BrandLogo";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -128,6 +129,7 @@ export function RegisterRoute() {
     resolver: zodResolver(registerSchema),
     defaultValues: {
       fullName: "",
+      whatsappPhone: "",
       email: "",
       password: "",
       confirmPassword: "",
@@ -161,7 +163,8 @@ export function RegisterRoute() {
     >
       {!emailEnabled ? (
         <FormNotice tone="error">
-          Регистрация временно недоступна: подключаем отправку писем подтверждения. Можно посмотреть готовый пример или войти в существующий кабинет.
+          Регистрация временно недоступна: подключаем отправку писем подтверждения. Можно посмотреть готовый пример или
+          войти в существующий кабинет.
         </FormNotice>
       ) : null}
       {confirmationEmail ? (
@@ -192,6 +195,15 @@ export function RegisterRoute() {
             type="email"
             autoComplete="email"
             placeholder="name@example.com"
+          />
+          <AuthField
+            label="WhatsApp (необязательно)"
+            icon={<MessageCircle size={17} />}
+            error={errors.whatsappPhone}
+            inputProps={register("whatsappPhone")}
+            type="tel"
+            autoComplete="tel"
+            placeholder="+7 900 000-00-00"
           />
           <AuthField
             label="Пароль"

@@ -1101,6 +1101,17 @@ export type Database = {
         Args: { p_account_id: string; p_name: string; p_code: string; p_rate_bps: number; p_is_active: boolean };
         Returns: Json;
       };
+      admin_save_referral_partner: {
+        Args: {
+          p_account_id: string;
+          p_name: string;
+          p_code: string;
+          p_rate_bps: number;
+          p_is_active: boolean;
+          p_whatsapp_phone: string | null;
+        };
+        Returns: Json;
+      };
       admin_record_referral_payment: {
         Args: {
           p_account_id: string;
