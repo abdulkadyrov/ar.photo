@@ -96,7 +96,12 @@ export class DemoPostcardRepository implements PostcardRepository {
     const state = this.read();
     const old = state.batches.find((b) => b.account_id === accountId && b.request_id === requestId);
     if (old) {
-      if (old.name !== input.name || old.template_code !== input.templateCode || old.quantity !== input.quantity)
+      if (
+        old.name !== input.name ||
+        old.template_code !== input.templateCode ||
+        old.quantity !== input.quantity ||
+        (old.product_type ?? undefined) !== input.productType
+      )
         throw new Error("Конфликт операции");
       return old;
     }
@@ -105,6 +110,7 @@ export class DemoPostcardRepository implements PostcardRepository {
       account_id: accountId,
       name: input.name,
       template_code: input.templateCode,
+      product_type: input.productType,
       quantity: input.quantity,
       request_id: requestId,
       created_at: new Date().toISOString(),

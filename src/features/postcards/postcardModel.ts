@@ -8,6 +8,7 @@ export const shopInputSchema = z.object({
   address: z.string().trim().max(300),
 });
 export const batchInputSchema = z.object({
+  productType: z.string().trim().min(1).max(64).optional(),
   name: z.string().trim().min(1, "Введите название тиража").max(120),
   templateCode: z.enum(postcardTemplateCodes),
   quantity: z.number().int().min(1).max(500),
@@ -20,6 +21,7 @@ export const shopSchema = z.object({
   created_at: z.string(),
 });
 export const batchSchema = z.object({
+  product_type: z.string().nullish(),
   id: z.string().uuid(),
   account_id: z.string().uuid(),
   template_code: batchInputSchema.shape.templateCode,

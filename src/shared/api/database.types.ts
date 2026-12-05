@@ -1,6 +1,7 @@
 // Keep database row types self-contained: the worker image copies this file without UI features.
 type PostcardShop = { id: string; account_id: string; name: string; address: string; created_at: string };
 type PostcardBatch = {
+  product_type: string | null;
   project_id: string | null;
   group_id: string | null;
   issued_by: string | null;
@@ -1151,6 +1152,17 @@ export type Database = {
         Returns: PostcardShop;
       };
       postcard_get_shop_code: { Args: { p_account_id: string; p_shop_id: string }; Returns: string };
+      gift_create_product_batch: {
+        Args: {
+          p_account_id: string;
+          p_template_code: string;
+          p_name: string;
+          p_quantity: number;
+          p_request_id: string;
+          p_product_type: string;
+        };
+        Returns: PostcardBatch;
+      };
       postcard_create_batch: {
         Args: {
           p_account_id: string;

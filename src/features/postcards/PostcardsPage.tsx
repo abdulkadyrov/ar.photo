@@ -27,6 +27,7 @@ const PostcardPrintPanel = lazy(() => import("./PostcardPrintPanel"));
 const kinds = { assign: "Передать магазину", sell: "Отметить продажу", return: "Вернуть на склад" };
 type CreationKind = "shop" | "batch";
 type CreationDraft = {
+  productType: string;
   name: string;
   address: string;
   template: (typeof postcardTemplates)[number]["code"] | null;
@@ -262,6 +263,7 @@ function PostcardsWorkspace({ accountId, canManage, demo }: { accountId: string;
         <CreateForm
           key={form}
           kind={form}
+          productTypes={(batches.data ?? []).flatMap((b) => (b.product_type ? [b.product_type] : []))}
           accountId={accountId}
           draftKey={`${draftScope}:${form}`}
           onDirtyChange={onDirtyChange}
@@ -394,7 +396,10 @@ function PostcardsWorkspace({ accountId, canManage, demo }: { accountId: string;
                 <Select
                   label="Тираж · последние 100"
                   value={currentBatchId}
-                  options={batches.data.map((b) => ({ value: b.id, label: `${b.name} · ${b.quantity} шт.` }))}
+                  options={batches.data.map((b) => ({
+                    value: b.id,
+                    label: [b.product_type, b.name, `${b.quantity} шт.`].filter(Boolean).join(" · "),
+                  }))}
                   onChange={(e) => {
                     setBatchId(e.target.value);
                     resetSelection();
@@ -609,6 +614,7 @@ function PostcardsWorkspace({ accountId, canManage, demo }: { accountId: string;
 }
 
 function CreateForm({
+  productTypes,
   kind,
   accountId,
   onCancel,
@@ -617,6 +623,7 @@ function CreateForm({
   onDirtyChange,
   onBusyChange,
 }: {
+  productTypes: string[];
   kind: "shop" | "batch";
   accountId: string;
   onCancel: () => void;
@@ -631,18 +638,19 @@ function CreateForm({
   const [template, setTemplate] = useState<(typeof postcardTemplates)[number]["code"] | null>(
     initial?.template ?? null,
   );
+  const [productType, setProductType] = useState(initial?.productType ?? "");
   const [quantity, setQuantity] = useState(initial?.quantity ?? "10");
   useEffect(() => {
-    creationDrafts.set(draftKey, { name, address, template, quantity });
-    onDirtyChange(Boolean(name || address || template !== null || quantity !== "10"));
-  }, [draftKey, name, address, template, quantity, onDirtyChange]);
+    creationDrafts.set(draftKey, { name, address, template, quantity, productType });
+    onDirtyChange(Boolean(productType || name || address || template !== null || quantity !== "10"));
+  }, [draftKey, name, address, template, quantity, productType, onDirtyChange]);
   const request = useRef({ fingerprint: "", id: "" });
   const save = useMutation({
     onMutate: () => onBusyChange(true),
     onSettled: () => onBusyChange(false),
     mutationFn: async () => {
       if (kind === "batch" && !template) throw new Error("Выберите открытку для тиража.");
-      const fingerprint = JSON.stringify({ name, address, template, quantity });
+      const fingerprint = JSON.stringify({ name, address, template, quantity, productType });
       if (request.current.fingerprint !== fingerprint) request.current = { fingerprint, id: crypto.randomUUID() };
       const repository = await getPostcardRepository();
       const result =
@@ -650,7 +658,12 @@ function CreateForm({
           ? await repository.createShop(accountId, { name, address }, request.current.id)
           : await repository.createBatch(
               accountId,
-              { name, templateCode: template!, quantity: Number(quantity) },
+              {
+                name,
+                templateCode: template!,
+                quantity: Number(quantity),
+                productType: productType.trim() || undefined,
+              },
               request.current.id,
             );
       return result.id;
@@ -679,6 +692,24 @@ function CreateForm({
             </label>
           ) : (
             <>
+              <label>
+                Вид именного товара
+                <input
+                  className="field-control"
+                  list="gift-product-types"
+                  maxLength={64}
+                  value={productType}
+                  placeholder="Выберите или введите свой вид"
+                  onChange={(event) => setProductType(event.target.value)}
+                />
+                <datalist id="gift-product-types">
+                  {Array.from(
+                    new Set([...productTypes, "Шоколад", "Коробка конфет", "Подарочная коробка", "Открытка"]),
+                  ).map((value) => (
+                    <option value={value} key={value} />
+                  ))}
+                </datalist>
+              </label>
               <PostcardTemplatePicker value={template} onChange={setTemplate} />
               <label>
                 Количество *
