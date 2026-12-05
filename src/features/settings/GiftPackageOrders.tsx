@@ -9,6 +9,10 @@ export function GiftPackageOrders({ accountId }: { accountId?: string }) {
   const client = getSupabaseBrowserClient();
   const cache = useQueryClient();
   const [confirm, setConfirm] = useState<string>();
+  const [amount, setAmount] = useState("1");
+  const qty = Number(amount);
+  const valid = Number.isInteger(qty) && qty > 0 && qty <= 2147483647;
+  const unit = qty >= 100 ? 90 : qty >= 50 ? 100 : qty >= 20 ? 110 : qty >= 10 ? 120 : 130;
   const orders = useQuery({
     queryKey: ["gift-orders", accountId ?? "administration"],
     enabled: Boolean(client),
@@ -25,7 +29,7 @@ export function GiftPackageOrders({ accountId }: { accountId?: string }) {
     queryFn: async () => {
       const result = await client!
         .from("subscription_plans")
-        .select("id,name,product_kind,ar_item_limit,duration_days,price_kopecks")
+        .select("id,code,name,product_kind,ar_item_limit,duration_days,price_kopecks")
         .eq("is_active", true)
         .gt("ar_item_limit", 0)
         .gt("price_kopecks", 0)
@@ -36,7 +40,11 @@ export function GiftPackageOrders({ accountId }: { accountId?: string }) {
   });
   const action = useMutation({
     mutationFn: async ({ id, paid }: { id: string; paid?: boolean }) => {
-      if (accountId)
+      if (accountId && id === "volume")
+        await client!
+          .rpc("gift_request_volume", { p_account_id: accountId, p_quantity: qty, p_id: crypto.randomUUID() })
+          .throwOnError();
+      else if (accountId)
         await client!
           .rpc("gift_request_package", { p_account_id: accountId, p_plan_id: id, p_id: crypto.randomUUID() })
           .throwOnError();
@@ -99,19 +107,43 @@ export function GiftPackageOrders({ accountId }: { accountId?: string }) {
         {!accountId && orders.data?.length === 0 && <p>Новых заявок нет.</p>}
         {accountId &&
           !pending &&
-          products.data?.map((plan) => (
-            <div key={plan.id}>
-              <strong>{plan.name}</strong>
+          products.data
+            ?.filter((plan) => plan.code !== "gift_volume")
+            .map((plan) => (
+              <div key={plan.id}>
+                <strong>{plan.name}</strong>
+                <p>
+                  {plan.product_kind === "addon" ? "Дополнение" : "Подписка"} · {plan.ar_item_limit} оживлений ·{" "}
+                  {cost(plan.price_kopecks)}
+                  {plan.duration_days ? " · " + plan.duration_days + " дн." : ""}
+                </p>
+                <Button disabled={!orders.isSuccess || action.isPending} onClick={() => action.mutate({ id: plan.id })}>
+                  Запросить пакет
+                </Button>
+              </div>
+            ))}
+        {accountId && !pending && products.data?.some((p) => p.code === "gift_volume") && (
+          <div>
+            <h3>Докупить оживления</h3>
+            <p>1–9 шт. по 130 ₽ · 10–19 по 120 ₽ · 20–49 по 110 ₽ · 50–99 по 100 ₽ · от 100 по 90 ₽.</p>
+            <label>
+              Количество{" "}
+              <input type="number" min="1" step="1" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            </label>
+            {valid && (
               <p>
-                {plan.product_kind === "addon" ? "Дополнение" : "Подписка"} · {plan.ar_item_limit} оживлений ·{" "}
-                {cost(plan.price_kopecks)}
-                {plan.duration_days ? " · " + plan.duration_days + " дн." : ""}
+                {qty} × {unit} ₽ = {cost(qty * unit * 100)}
               </p>
-              <Button disabled={!orders.isSuccess || action.isPending} onClick={() => action.mutate({ id: plan.id })}>
-                Запросить пакет
-              </Button>
-            </div>
-          ))}
+            )}
+            <p>Остаток сохраняется после окончания подписки. Для новых оживлений нужна действующая подписка.</p>
+            <Button
+              disabled={!valid || !orders.isSuccess || action.isPending}
+              onClick={() => action.mutate({ id: "volume" })}
+            >
+              Запросить докупку
+            </Button>
+          </div>
+        )}
         {accountId && products.data?.length === 0 && <p>Администратор пока не добавил платные пакеты с оживлениями.</p>}
       </section>
     </Panel>

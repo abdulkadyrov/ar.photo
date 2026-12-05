@@ -1096,6 +1096,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      gift_request_volume: { Args: { p_account_id: string; p_quantity: number; p_id: string }; Returns: undefined };
       gift_request_package: { Args: { p_account_id: string; p_plan_id: string; p_id: string }; Returns: undefined };
       gift_review_request: { Args: { p_id: string; p_paid: boolean }; Returns: undefined };
       gift_list_requests: {
