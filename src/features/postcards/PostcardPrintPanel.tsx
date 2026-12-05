@@ -68,22 +68,22 @@ export default function PostcardPrintPanel({
   const selected = cards.filter((card) => card.ordinal >= Number(start)).slice(0, Number(count));
   const [portrait, setPortrait] = useState<File>();
   const [background, setBackground] = useState<File>();
-  const [preview, setPreview] = useState("");
+  const [rendered, setRendered] = useState<{ url: string; target: string; portrait: File; background?: File }>();
   const target = selected.length === 1 && !selected[0].print_marker_asset_id ? selected[0].public_token : null;
+  const preview =
+    rendered && rendered.target === target && rendered.portrait === portrait && rendered.background === background
+      ? rendered.url
+      : "";
   useEffect(() => {
-    if (!target || !portrait) {
-      setPreview("");
-      return;
-    }
+    if (!target || !portrait) return;
     let active = true;
     let url = "";
-    setPreview("");
     void import("./postcardPrint")
       .then((printing) => printing.renderPostcard(batch.template_code, target, { portrait, background }))
       .then((blob) => {
         if (active) {
           url = URL.createObjectURL(blob);
-          setPreview(url);
+          setRendered({ url, target, portrait, background });
         }
       })
       .catch(() => {
@@ -320,7 +320,7 @@ export default function PostcardPrintPanel({
                 type="file"
                 accept="image/png,image/jpeg"
                 onChange={(event) => {
-                  setPreview("");
+                  setRendered(undefined);
                   setPortrait(event.target.files?.[0]);
                 }}
               />
@@ -333,7 +333,7 @@ export default function PostcardPrintPanel({
                 type="file"
                 accept="image/png,image/jpeg"
                 onChange={(event) => {
-                  setPreview("");
+                  setRendered(undefined);
                   setBackground(event.target.files?.[0]);
                 }}
               />
