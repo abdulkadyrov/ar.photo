@@ -44,3 +44,14 @@ begin
 end; $$;
 
 notify pgrst,'reload schema';
+create function private.check_gift_subscription() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if exists(select 1 from public.subscriptions s join public.subscription_plans p on p.id=s.plan_id
+   where s.account_id=new.account_id and p.code in ('gift_workshop','gift_showcase','gift_network')
+   and (s.status <> 'active' or s.expires_at is null or s.expires_at <= statement_timestamp())) then
+   raise exception 'Для создания нужна действующая подписка' using errcode='23514';
+ end if;
+ return new;
+end; $$;
+revoke all on function private.check_gift_subscription() from public,anon,authenticated;
+create trigger gift_subscription_before_creation before insert on public.ar_items for each row execute function private.check_gift_subscription();
