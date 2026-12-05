@@ -419,7 +419,7 @@ function PostcardsWorkspace({ accountId, canManage, demo }: { accountId: string;
                     : ""}
                 </p>
                 {!demo && entitlements.data?.limits.arItems != null && (
-                  <Link className="btn btn-ghost" to="/support?request=gift-credits">
+                  <Link className="btn btn-ghost" to="/settings/subscription#gift-packages">
                     Запросить дополнительные оживления
                   </Link>
                 )}
