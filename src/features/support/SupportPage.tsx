@@ -1,4 +1,5 @@
 import { CheckCircle2, ChevronDown, Clipboard, Headphones, Mail, Search, Send } from "lucide-react";
+import { useLocation } from "react-router-dom";
 import { useMemo, useState } from "react";
 import { AppShell } from "../../app/layout/AppShell";
 import { Button, Input, Panel, Toast } from "../../shared/ui";
@@ -41,8 +42,11 @@ const faq = [
 export function SupportRoute() {
   const auth = useAuth();
   const [query, setQuery] = useState("");
-  const [subject, setSubject] = useState("");
-  const [message, setMessage] = useState("");
+  const topUp = new URLSearchParams(useLocation().search).get("request") === "gift-credits";
+  const [subject, setSubject] = useState(topUp ? "Дополнительные оживления для подарков" : "");
+  const [message, setMessage] = useState(
+    topUp ? "Хочу докупить оживления для наклеек на шоколад. Подскажите стоимость и условия оплаты." : "",
+  );
   const [mailto, setMailto] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState<"diagnostic" | "message" | null>(null);

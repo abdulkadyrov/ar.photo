@@ -1,0 +1,90 @@
+// Record both audio sources into the exported movie so the viewer needs one file.
+export async function mixGiftVideo(
+  file: File,
+  music: File | undefined,
+  frame: File | undefined,
+  volume: number,
+  signal: AbortSignal,
+) {
+  const mimeType = ["video/mp4", "video/webm;codecs=vp8,opus"].find(
+    (type) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(type),
+  );
+  if (!mimeType) throw new Error("Этот браузер не поддерживает монтаж видео.");
+  const context = new AudioContext();
+  const video = document.createElement("video");
+  video.playsInline = true;
+  const audio = new Audio();
+  const canvas = document.createElement("canvas");
+  const urls: string[] = [];
+  const local = (value: File) => {
+    const url = URL.createObjectURL(value);
+    urls.push(url);
+    return url;
+  };
+  let stream: MediaStream | undefined;
+  let raf = 0;
+  let recorder: MediaRecorder | undefined;
+  const timeout = AbortSignal.timeout(180000);
+  const stop = AbortSignal.any([signal, timeout]);
+  try {
+    await context.resume();
+    video.src = local(file);
+    await new Promise<void>((resolve, reject) => {
+      video.onloadeddata = () => resolve();
+      video.onerror = () => reject(new Error("Не удалось открыть видео."));
+      stop.addEventListener("abort", () => reject(stop.reason), { once: true });
+      stop.throwIfAborted();
+    });
+    const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.max(2, Math.round((video.videoWidth * scale) / 2) * 2);
+    canvas.height = Math.max(2, Math.round((video.videoHeight * scale) / 2) * 2);
+    const overlay = new Image();
+    if (frame) {
+      overlay.src = local(frame);
+      await overlay.decode();
+    }
+    const draw = canvas.getContext("2d")!;
+    const paint = () => {
+      draw.drawImage(video, 0, 0, canvas.width, canvas.height);
+      if (frame) draw.drawImage(overlay, 0, 0, canvas.width, canvas.height);
+      raf = requestAnimationFrame(paint);
+    };
+    const destination = context.createMediaStreamDestination();
+    context.createMediaElementSource(video).connect(destination);
+    const gain = context.createGain();
+    gain.gain.value = volume;
+    if (music) {
+      audio.src = local(music);
+      audio.loop = true;
+      context.createMediaElementSource(audio).connect(gain).connect(destination);
+    }
+    paint();
+    stream = canvas.captureStream(24);
+    destination.stream.getAudioTracks().forEach((track) => stream!.addTrack(track));
+    const encoder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 600000 });
+    recorder = encoder;
+    const chunks: Blob[] = [];
+    await new Promise<void>((resolve, reject) => {
+      stop.throwIfAborted();
+      stop.addEventListener("abort", () => reject(stop.reason), { once: true });
+      encoder.ondataavailable = (e) => chunks.push(e.data);
+      encoder.onerror = () => reject(new Error("Не удалось сохранить монтаж."));
+      encoder.onstop = () => resolve();
+      video.onended = () => encoder.stop();
+      encoder.start();
+      Promise.all([music ? audio.play() : Promise.resolve(), video.play()]).catch(reject);
+    });
+    return new File(chunks, mimeType.startsWith("video/mp4") ? "gift.mp4" : "gift.webm", {
+      type: mimeType.split(";")[0],
+    });
+  } finally {
+    video.onended = null;
+    if (recorder?.state === "recording") recorder.stop();
+    cancelAnimationFrame(raf);
+    video.pause();
+    audio.pause();
+    stream?.getTracks().forEach((track) => track.stop());
+    urls.forEach((url) => URL.revokeObjectURL(url));
+    await context.close();
+  }
+}

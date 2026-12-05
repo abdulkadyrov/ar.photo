@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Check, Download, Eye, EyeOff, PackagePlus, Plus, Store, ScanLine } from "lucide-react";
 import { AppShell } from "../../app/layout/AppShell";
 import { Button, ErrorState, Input, Panel, Select } from "../../shared/ui";
@@ -418,6 +418,11 @@ function PostcardsWorkspace({ accountId, canManage, demo }: { accountId: string;
                     ? " Недостаточно добавлений — пополните пакет."
                     : ""}
                 </p>
+                {!demo && entitlements.data?.limits.arItems != null && (
+                  <Link className="btn btn-ghost" to="/support?request=gift-credits">
+                    Запросить дополнительные оживления
+                  </Link>
+                )}
                 {cards.isPending ? (
                   <p role="status">Загружаем экземпляры…</p>
                 ) : (

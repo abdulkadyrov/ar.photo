@@ -183,6 +183,9 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
       finish(controller);
     }
   };
+  const [music, setMusic] = useState<File>();
+  const [frame, setFrame] = useState<File>();
+  const [volume, setVolume] = useState(0.25);
   const pickVideo = async (file?: File) => {
     if (!file || !snapshot || snapshot.card.state === "published") return;
     const controller = begin("inspect");
@@ -194,9 +197,13 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
         { ...snapshot.limits, maxVideoBytes: 100 * 1024 * 1024 },
         controller.signal,
       );
+      if (music || frame) {
+        const { mixGiftVideo } = await import("./mixGiftVideo");
+        file = await mixGiftVideo(file, music, frame, volume, controller.signal);
+      }
       const prepared = await compressBuyerVideo(file, original, maxBytes, controller.signal, setCompressionProgress);
       const metadata =
-        prepared === file
+        prepared === file && !music && !frame
           ? original
           : await inspectBuyerVideo(prepared, { ...snapshot.limits, maxVideoBytes: maxBytes }, controller.signal);
       if (controller.signal.aborted) return;
@@ -336,6 +343,38 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
   const videoEditor = snapshot ? (
     <section className="postcard-buyer-panel">
       <h2>Выберите видео</h2>
+      <details>
+        <summary>Музыка и оформление</summary>
+        <fieldset disabled={Boolean(busy) || (processing && !processingFailed)}>
+          <label>
+            Фоновая музыка или звук{" "}
+            <input type="file" accept="audio/*" onChange={(e) => setMusic(e.target.files?.[0])} />
+          </label>
+          {music && (
+            <>
+              <label>
+                Громкость фона {Math.round(volume * 100)}%{" "}
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={volume}
+                  onChange={(e) => setVolume(Number(e.target.value))}
+                />
+              </label>
+            </>
+          )}
+          <label>
+            Рамка поверх видео (прозрачный PNG){" "}
+            <input type="file" accept="image/png" onChange={(e) => setFrame(e.target.files?.[0])} />
+          </label>
+          <p>
+            Выберите оформление, затем видео. Монтаж займёт примерно столько же времени, сколько длится ролик. Держите
+            вкладку открытой.
+          </p>
+        </fieldset>
+      </details>
       <label
         className={`btn ${picked ? "btn-ghost" : "btn-primary"} postcard-buyer-picker ${busy || (processing && !processingFailed) ? "postcard-buyer-picker-disabled" : ""}`}
       >

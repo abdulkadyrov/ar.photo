@@ -66,6 +66,34 @@ export default function PostcardPrintPanel({
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const selected = cards.filter((card) => card.ordinal >= Number(start)).slice(0, Number(count));
+  const [portrait, setPortrait] = useState<File>();
+  const [background, setBackground] = useState<File>();
+  const [preview, setPreview] = useState("");
+  const target = selected.length === 1 && !selected[0].print_marker_asset_id ? selected[0].public_token : null;
+  useEffect(() => {
+    if (!target || !portrait) {
+      setPreview("");
+      return;
+    }
+    let active = true;
+    let url = "";
+    setPreview("");
+    void import("./postcardPrint")
+      .then((printing) => printing.renderPostcard(batch.template_code, target, { portrait, background }))
+      .then((blob) => {
+        if (active) {
+          url = URL.createObjectURL(blob);
+          setPreview(url);
+        }
+      })
+      .catch(() => {
+        if (active) setError("Не удалось открыть фотографию или шаблон. Выберите JPEG или PNG.");
+      });
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [target, portrait, background, batch.template_code]);
   const selection = JSON.stringify([
     accountId,
     batch.id,
@@ -87,7 +115,8 @@ export default function PostcardPrintPanel({
     Number.isInteger(Number(count)) &&
     Number(count) >= 1 &&
     Number(count) <= 20 &&
-    selected.length === Number(count);
+    selected.length === Number(count) &&
+    (!portrait || Boolean(target && preview));
   const exportCards = async (format: "zip" | "photo" | "a4", trigger?: HTMLElement) => {
     const originFocus = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     const originScroll = window.scrollY;
@@ -128,7 +157,11 @@ export default function PostcardPrintPanel({
           if (!response.ok) throw new Error("Не удалось скачать сохранённую открытку.");
           blob = await response.blob();
         } else {
-          blob = await printing.renderPostcard(batch.template_code, card.public_token);
+          blob = await printing.renderPostcard(
+            batch.template_code,
+            card.public_token,
+            portrait ? { portrait, background } : undefined,
+          );
           const file = new File([blob], `postcard-${card.public_token}.png`, { type: "image/png" });
           const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
           const sha256 = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -248,7 +281,7 @@ export default function PostcardPrintPanel({
   return (
     <>
       <Panel className="postcards-print-panel">
-        <h2>Печать открыток 10 × 15 см</h2>
+        <h2>Печать открыток и наклеек на шоколад</h2>
         <fieldset disabled={pending || !canManage} className="postcards-print-options">
           <label>
             Начать с номера
@@ -280,6 +313,48 @@ export default function PostcardPrintPanel({
               }}
             />
           </label>
+          {target && (
+            <label>
+              Фото для наклейки
+              <input
+                type="file"
+                accept="image/png,image/jpeg"
+                onChange={(event) => {
+                  setPreview("");
+                  setPortrait(event.target.files?.[0]);
+                }}
+              />
+            </label>
+          )}
+          {portrait && target && (
+            <label>
+              Свой фон наклейки (по желанию)
+              <input
+                type="file"
+                accept="image/png,image/jpeg"
+                onChange={(event) => {
+                  setPreview("");
+                  setBackground(event.target.files?.[0]);
+                }}
+              />
+            </label>
+          )}
+          {preview && target && <img src={preview} width="160" alt="Предпросмотр наклейки с фото и QR" />}
+          {portrait && (
+            <button
+              type="button"
+              onClick={() => {
+                setPortrait(undefined);
+                setBackground(undefined);
+              }}
+            >
+              Сбросить оформление
+            </button>
+          )}
+          <p>
+            Для персональной наклейки выберите один ещё не выпущенный экземпляр. Фото и QR сохранятся для повторной
+            печати.
+          </p>
           <div className="postcards-actions">
             <Button
               icon={<Printer size={17} />}

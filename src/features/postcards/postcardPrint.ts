@@ -78,7 +78,11 @@ export function paintPostcard(
 }
 
 /** One immutable 1200×1800 PNG; manager uploads these exact bytes as the marker. */
-export async function renderPostcard(templateCode: string, publicToken: string): Promise<Blob> {
+export async function renderPostcard(
+  templateCode: string,
+  publicToken: string,
+  personalization?: { portrait: File; background?: File },
+): Promise<Blob> {
   const template = getPostcardTemplate(templateCode);
   postcardPublicUrl(publicToken);
   const [artwork, qr] = await Promise.all([
@@ -91,7 +95,46 @@ export async function renderPostcard(templateCode: string, publicToken: string):
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Браузер не поддерживает подготовку открыток к печати.");
   try {
-    paintPostcard(context, artwork, qr, template, publicToken);
+    if (personalization) {
+      const loadLocal = async (file: File) => {
+        const url = URL.createObjectURL(file);
+        try {
+          const image = new Image();
+          image.src = url;
+          await image.decode();
+          return image;
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      };
+      const layer = document.createElement("canvas");
+      layer.width = canvas.width;
+      layer.height = canvas.height;
+      const draw = layer.getContext("2d")!;
+      const background = personalization.background ? await loadLocal(personalization.background) : artwork;
+      draw.drawImage(background, 0, 0, layer.width, layer.height);
+      const portrait = await loadLocal(personalization.portrait);
+      const frame = template.frame;
+      const width = frame.width * layer.width;
+      const height = frame.height * layer.height;
+      const scale = Math.max(width / portrait.width, height / portrait.height);
+      const sourceWidth = width / scale;
+      const sourceHeight = height / scale;
+      draw.drawImage(
+        portrait,
+        (portrait.width - sourceWidth) / 2,
+        (portrait.height - sourceHeight) / 2,
+        sourceWidth,
+        sourceHeight,
+        frame.x * layer.width,
+        frame.y * layer.height,
+        width,
+        height,
+      );
+      paintPostcard(context, layer, qr, template, publicToken);
+    } else {
+      paintPostcard(context, artwork, qr, template, publicToken);
+    }
     const png = await new Promise<Blob>((resolve, reject) =>
       canvas.toBlob(
         (blob) => (blob ? resolve(blob) : reject(new Error("Не удалось подготовить файл открытки."))),
@@ -193,7 +236,7 @@ export async function createPostcardPdf(
   templateCode: string,
   cards: readonly RenderedPostcard[],
   pageSize: PostcardPrintPageSize = "photo",
-  options: { signal?: AbortSignal; onProgress?: (done: number, total: number) => void } = {},
+  options: { stickerWidthMm?: number; signal?: AbortSignal; onProgress?: (done: number, total: number) => void } = {},
 ): Promise<Blob> {
   validateRenderedCards(templateCode, cards);
   if (pageSize !== "photo" && pageSize !== "a4" && pageSize !== "a4-four")
@@ -202,6 +245,9 @@ export async function createPostcardPdf(
   const pdf = await PDFDocument.create();
   pdf.setTitle("KHANZAMA postcards");
   pdf.catalog.getOrCreateViewerPreferences().setPrintScaling(PrintScaling.None);
+  const width = options.stickerWidthMm ?? 100;
+  if (!Number.isFinite(width) || width < 50 || width > 100)
+    throw new Error("Ширина наклейки должна быть от 50 до 100 мм.");
   const mm = 72 / 25.4;
   const perPage = pageSize === "a4" ? 2 : pageSize === "a4-four" ? 4 : 1;
   for (const [index, card] of cards.entries()) {
@@ -211,15 +257,15 @@ export async function createPostcardPdf(
       throw new Error("Размер печатного изображения должен быть 1200 × 1800 пикселей.");
     const page =
       index % perPage === 0
-        ? pdf.addPage(pageSize === "photo" ? [100 * mm, 150 * mm] : [210 * mm, 297 * mm])
+        ? pdf.addPage(pageSize === "photo" ? [width * mm, width * 1.5 * mm] : [210 * mm, 297 * mm])
         : pdf.getPage(pdf.getPageCount() - 1);
     const position = index % perPage;
     const fourPerA4 = pageSize === "a4-four";
     page.drawImage(image, {
       x: pageSize === "photo" ? 0 : (fourPerA4 ? 10 + (position % 2) * 95 : 5 + position * 100) * mm,
       y: pageSize === "photo" ? 0 : (fourPerA4 ? 6 + (1 - Math.floor(position / 2)) * 142.5 : 142) * mm,
-      width: (fourPerA4 ? 95 : 100) * mm,
-      height: (fourPerA4 ? 142.5 : 150) * mm,
+      width: (pageSize === "photo" ? width : fourPerA4 ? 95 : 100) * mm,
+      height: (pageSize === "photo" ? width * 1.5 : fourPerA4 ? 142.5 : 150) * mm,
     });
     options.onProgress?.(index + 1, cards.length);
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
