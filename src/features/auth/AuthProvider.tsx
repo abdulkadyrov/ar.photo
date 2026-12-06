@@ -1,3 +1,4 @@
+import { BrandLogo } from "../../shared/ui/BrandLogo";
 import { getSupabaseBrowserClient } from "../../shared/api/supabase";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -122,17 +123,21 @@ function PartnerRights() {
     }
   }
   return (
-    <main className="mx-auto max-w-xl p-6">
-      <h1>Материалы для живых фотографий</h1>
-      <label>
-        <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} /> Подтверждаю, что
-        вправе загружать фото и видео для создания работ и показа по QR-коду. Для чужих материалов у меня есть
-        необходимые разрешения, в том числе законного представителя ребёнка, когда это требуется.
-      </label>
-      <button className="btn btn-primary" disabled={!checked || busy} onClick={() => void accept()}>
-        Принять и продолжить
-      </button>
-      {error && <p role="alert">Не удалось сохранить подтверждение. Попробуйте ещё раз.</p>}
+    <main className="rights-page">
+      <div className="rights-brand"><BrandLogo decorative /><BrandLogo variant="wordmark" /></div>
+      <section className="rights-card" aria-labelledby="rights-title">
+        <h1 id="rights-title">Фото и видео для ваших работ</h1>
+        <p>Перед первой загрузкой подтвердите, что у вас есть разрешение на использование материалов.</p>
+        <label className="rights-choice">
+          <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+          <span>Подтверждаю, что вправе загружать фото и видео для создания работ и показа по QR-коду.
+          Для чужих материалов у меня есть необходимые разрешения, в том числе законного представителя ребёнка, когда это требуется.</span>
+        </label>
+        {error && <p role="alert">Не удалось сохранить подтверждение. Попробуйте ещё раз.</p>}
+        <button className="btn btn-primary" disabled={!checked || busy} onClick={() => void accept()}>
+          {busy ? "Сохраняем…" : "Принять и продолжить"}
+        </button>
+      </section>
     </main>
   );
 }

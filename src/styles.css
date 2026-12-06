@@ -2099,3 +2099,14 @@ a {
     font-size: 28px;
   }
 }
+
+.rights-page { max-width: 34rem; margin: 0 auto; padding: clamp(1rem, 5vw, 3rem) 1rem; color: #193d32; }
+.rights-brand { display: flex; align-items: center; gap: .65rem; margin-bottom: 1.25rem; }
+.rights-brand img:first-child { width: 2rem; }
+.rights-brand img:last-child { width: 7rem; }
+.rights-card { background: #fffcf6; border: 1px solid #ddd6c8; border-radius: 1rem; padding: clamp(1rem, 4vw, 2rem); }
+.rights-card h1 { font: 500 clamp(1.6rem, 5vw, 2.1rem)/1.12 Georgia, serif; }
+.rights-card p { margin: .85rem 0; line-height: 1.5; }
+.rights-choice { display: flex; align-items: flex-start; gap: .75rem; padding: 1rem; margin: 1.25rem 0; background: #f0f2eb; border-radius: .75rem; font-size: .9375rem; line-height: 1.5; cursor: pointer; }
+.rights-choice input { flex: none; width: 1.2rem; height: 1.2rem; margin-top: .12rem; accent-color: #214b3d; }
+.rights-card button { width: 100%; min-height: 3rem; }
