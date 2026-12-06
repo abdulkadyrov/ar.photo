@@ -211,7 +211,8 @@ test("registers with email and password through the explicit signup route", asyn
   await page.getByPlaceholder("name@example.com").fill("new-owner@example.com");
   await page.getByPlaceholder("8+ символов, A–Z, a–z и цифра").fill("Strong-password1");
   await page.getByPlaceholder("Повторите пароль").fill("Strong-password1");
-  await page.getByRole("checkbox").check();
+  await page.getByRole("checkbox", { name: /Подтверждаю, что вправе/ }).check();
+  await expect(page.getByRole("checkbox", { name: /Хочу получать новости/ })).not.toBeChecked();
   await page.getByRole("button", { name: "Создать кабинет" }).click();
 
   await expect(page).toHaveURL(/\/ar\.photo\/dashboard$/);
