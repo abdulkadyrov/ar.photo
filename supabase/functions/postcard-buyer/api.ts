@@ -24,6 +24,7 @@ export const buyerRequestSchema = z.discriminatedUnion("action", [
     .object({
       ...base,
       action: z.literal("upload"),
+      rightsVersion: z.literal("postcard-rights-v1"),
       editToken: edit,
       requestId: z.string().uuid(),
       mode: z.enum(["frame", "full"]),
@@ -46,7 +47,12 @@ export function buyerRpc(input: BuyerRequest, editHash: string | null) {
     case "upload":
       return {
         name: "postcard_buyer_start_upload",
-        args: { ...common, p_request_id: input.requestId, p_mode: input.mode, p_video: input.video },
+        args: {
+          ...common,
+          p_request_id: input.requestId,
+          p_mode: input.mode,
+          p_video: { ...input.video, rightsVersion: input.rightsVersion },
+        },
       };
     case "completeUpload":
       return { name: "postcard_buyer_complete_upload", args: { ...common, p_upload_id: input.uploadId } };

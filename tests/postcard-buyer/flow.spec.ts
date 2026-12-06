@@ -116,6 +116,7 @@ for (const width of [319, 390, 430, 1440]) {
     await page.getByRole("button", { name: "Активировать открытку", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Добавьте своё видео" })).toBeVisible();
     if (width === 319) await page.screenshot({ path: "artifacts/buyer-easy-20261127/choose-319.png", fullPage: true });
+    await page.getByLabel("Подтверждаю право добавить материалы в эту открытку").check();
     await page.getByLabel("Выбрать видео для открытки").setInputFiles("test-assets/fixtures/h264-aac.mp4");
     await page.getByRole("radio", { name: /На всю открытку/ }).check();
     await page.getByRole("radio", { name: /Внутри рамки/ }).check();
@@ -175,6 +176,7 @@ test("cancelled browser Back preserves the exact buyer entry, File and placement
   await page.getByLabel("Код с вкладыша").fill("0042");
   await page.getByRole("button", { name: "Активировать открытку", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Добавьте своё видео" })).toBeVisible();
+  await page.getByLabel("Подтверждаю право добавить материалы в эту открытку").check();
   const picker = page.getByLabel("Выбрать видео для открытки");
   await picker.setInputFiles("test-assets/fixtures/h264-aac.mp4");
   await expect(page.getByRole("button", { name: "Загрузить видео", exact: true })).toBeEnabled();

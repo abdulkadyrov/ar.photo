@@ -228,8 +228,9 @@ export function RegisterRoute() {
           <label className="flex cursor-pointer items-start gap-3 text-sm leading-5 text-muted">
             <input className="mt-1 h-4 w-4 accent-primary" type="checkbox" {...register("termsAccepted")} />
             <span>
-              Я подтверждаю право использовать загружаемые фотографии и видео.{" "}
-              <Link to="/privacy">Конфиденциальность</Link>
+              Подтверждаю, что вправе загружать фото и видео для создания работ и показа по QR-коду. Для чужих
+              материалов у меня есть необходимые разрешения, в том числе законного представителя ребёнка, когда это
+              требуется. <Link to="/privacy">Конфиденциальность</Link>
             </span>
           </label>
           <label className="flex cursor-pointer items-start gap-3 text-sm leading-5 text-muted">

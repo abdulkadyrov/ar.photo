@@ -1,3 +1,4 @@
+import { getSupabaseBrowserClient } from "../../shared/api/supabase";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, useLocation } from "react-router-dom";
@@ -86,7 +87,52 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
     return <Navigate replace to="/login" state={{ from: `${location.pathname}${location.search}` }} />;
   }
 
+  if (
+    auth.mode === "supabase" &&
+    auth.session.user.materialRightsVersion !== "rights-v1" &&
+    !["/mfa", "/recover-access", "/update-password"].includes(location.pathname)
+  ) {
+    return <PartnerRights key={auth.session.user.id} />;
+  }
+
   // Only protected screens own private query observers. Reset those on an
   // identity replacement while preserving the router and its pending returnTo.
   return <Fragment key={auth.session.user.id}>{children}</Fragment>;
+}
+
+function PartnerRights() {
+  const [checked, setChecked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  async function accept() {
+    if (!checked || busy) return;
+    setBusy(true);
+    setError(false);
+    try {
+      const client = getSupabaseBrowserClient();
+      if (!client) throw new Error();
+      const result = await client.auth.updateUser({
+        data: { material_rights_version: "rights-v1", material_rights_at: new Date().toISOString() },
+      });
+      if (result.error) throw result.error;
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <main className="mx-auto max-w-xl p-6">
+      <h1>Материалы для живых фотографий</h1>
+      <label>
+        <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} /> Подтверждаю, что
+        вправе загружать фото и видео для создания работ и показа по QR-коду. Для чужих материалов у меня есть
+        необходимые разрешения, в том числе законного представителя ребёнка, когда это требуется.
+      </label>
+      <button className="btn btn-primary" disabled={!checked || busy} onClick={() => void accept()}>
+        Принять и продолжить
+      </button>
+      {error && <p role="alert">Не удалось сохранить подтверждение. Попробуйте ещё раз.</p>}
+    </main>
+  );
 }

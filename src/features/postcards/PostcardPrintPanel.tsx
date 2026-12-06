@@ -66,6 +66,7 @@ export default function PostcardPrintPanel({
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const selected = cards.filter((card) => card.ordinal >= Number(start)).slice(0, Number(count));
+  const [acceptedTarget, setAcceptedTarget] = useState<string | null>(null);
   const [portrait, setPortrait] = useState<File>();
   const [background, setBackground] = useState<File>();
   const [rendered, setRendered] = useState<{ url: string; target: string; portrait: File; background?: File }>();
@@ -116,7 +117,7 @@ export default function PostcardPrintPanel({
     Number(count) >= 1 &&
     Number(count) <= 20 &&
     selected.length === Number(count) &&
-    (!portrait || Boolean(target && preview));
+    (!portrait || Boolean(target && acceptedTarget === target && preview));
   const exportCards = async (format: "zip" | "photo" | "a4", trigger?: HTMLElement) => {
     const originFocus = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     const originScroll = window.scrollY;
@@ -292,6 +293,9 @@ export default function PostcardPrintPanel({
               value={start}
               onValueChange={(value) => {
                 setStart(value);
+                setAcceptedTarget(null);
+                setPortrait(undefined);
+                setBackground(undefined);
                 setArchive(null);
                 setReview(null);
                 setProgress("");
@@ -307,6 +311,9 @@ export default function PostcardPrintPanel({
               value={count}
               onValueChange={(value) => {
                 setCount(value);
+                setAcceptedTarget(null);
+                setPortrait(undefined);
+                setBackground(undefined);
                 setArchive(null);
                 setReview(null);
                 setProgress("");
@@ -315,9 +322,25 @@ export default function PostcardPrintPanel({
           </label>
           {target && (
             <label>
+              <input
+                type="checkbox"
+                checked={acceptedTarget === target}
+                onChange={(e) => {
+                  setAcceptedTarget(e.target.checked ? target : null);
+                  setPortrait(undefined);
+                  setBackground(undefined);
+                }}
+              />{" "}
+              Подтверждаю право добавить материалы в эту открытку. Получатель сможет открыть работу по QR-коду и
+              передать ссылку. Если в кадре другие люди, у меня есть необходимые разрешения на такой показ.
+            </label>
+          )}
+          {target && (
+            <label>
               Фото для наклейки
               <input
                 type="file"
+                disabled={acceptedTarget !== target}
                 accept="image/png,image/jpeg"
                 onChange={(event) => {
                   setRendered(undefined);
@@ -331,6 +354,7 @@ export default function PostcardPrintPanel({
               Свой фон наклейки (по желанию)
               <input
                 type="file"
+                disabled={acceptedTarget !== target}
                 accept="image/png,image/jpeg"
                 onChange={(event) => {
                   setRendered(undefined);

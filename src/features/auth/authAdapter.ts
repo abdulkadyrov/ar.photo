@@ -8,6 +8,7 @@ type SupabaseBrowserClient = NonNullable<ReturnType<typeof getSupabaseBrowserCli
 export type AuthUser = {
   id: string;
   email: string;
+  materialRightsVersion?: string;
   isAnonymous: boolean;
 };
 
@@ -19,6 +20,7 @@ export type SignUpInput = {
   returnTo?: "/try";
   fullName?: string;
   whatsappPhone?: string;
+  termsAccepted?: boolean;
   newsletterConsent?: boolean;
   email: string;
   password: string;
@@ -79,6 +81,9 @@ export class SupabaseAuthAdapter implements AuthAdapter {
         emailRedirectTo,
         data: {
           ...(input.newsletterConsent ? { newsletter_consent: "news-v1" } : {}),
+          ...(input.termsAccepted
+            ? { material_rights_version: "rights-v1", material_rights_at: new Date().toISOString() }
+            : {}),
           registration_source: "self_service",
           ...(input.whatsappPhone ? { whatsapp_phone: input.whatsappPhone } : {}),
           ...(referralCode ? { referral_code: referralCode } : {}),
@@ -271,6 +276,9 @@ function mapSession(session: Session | null): AuthSession | null {
   if (!session) return null;
   return {
     user: {
+      ...(session.user.user_metadata?.material_rights_version
+        ? { materialRightsVersion: session.user.user_metadata.material_rights_version }
+        : {}),
       id: session.user.id,
       email: session.user.email ?? "Гостевой режим",
       isAnonymous: session.user.is_anonymous === true,
