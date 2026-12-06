@@ -73,11 +73,21 @@ export class SupabaseCatalogRepository implements CatalogRepository {
       .maybeSingle();
 
     if (profileError) throw mapCatalogError(profileError);
-    if (!profile?.is_active || !profile.account_id) {
+    let accountId = profile?.account_id;
+    if (profile?.is_active && !accountId) {
+      const { data } = await this.client.auth.getSession();
+      const user = data.session?.user;
+      if (user?.id === userId && user.email_confirmed_at && user.user_metadata.registration_source === "self_service") {
+        const result = await this.client.rpc("bootstrap_self_service_account");
+        if (result.error) throw mapCatalogError(result.error);
+        accountId = result.data?.id;
+      }
+    }
+    if (!profile?.is_active || !accountId) {
       throw new CatalogError("workspace_unavailable", "Аккаунт пользователя не активирован");
     }
 
-    const accountId = profile.account_id;
+
     const { data, error } = await this.client.rpc("get_account_entitlements", { p_target_account_id: accountId });
     if (error) throw mapCatalogError(error);
     const entitlement = workspaceEntitlementSchema.safeParse(data);

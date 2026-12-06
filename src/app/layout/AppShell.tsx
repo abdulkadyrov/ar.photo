@@ -121,6 +121,7 @@ export function AppShell({
     queryKey: ["catalog", "workspace", auth.session?.user.id],
     queryFn: () => catalogRepository.getWorkspace(auth.session!.user.id),
     enabled: Boolean(auth.session) && !admin,
+    retryOnMount: false,
   });
   const access = useQuery({
     queryKey: ["admin", "navigation-access", auth.session?.user.id],
