@@ -50,6 +50,7 @@ const tabTitles = {
   analytics: "Аналитика платформы",
   activity: "Входы и активность",
   items: "Контент платформы",
+  gifts: "Именные подарки",
   errors: "Обработка и ошибки",
   storage: "Хранилище и ресурсы",
   settings: "Настройки платформы",
@@ -469,8 +470,8 @@ function AdminWorkspaceRoute() {
             onRefresh={() => void snapshotQuery.refetch()}
           />
         ) : null}
-        {tab === "settings" && (
-          <Suspense fallback={<p>Загружаем каталог…</p>}>
+        {tab === "gifts" && (
+          <Suspense fallback={<p role="status">Загружаем каталог…</p>}>
             <AdminGiftCatalog />
           </Suspense>
         )}

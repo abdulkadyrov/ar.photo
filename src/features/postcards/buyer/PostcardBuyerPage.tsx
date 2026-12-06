@@ -1,41 +1,24 @@
 import { GiftClipPicker, GiftRecipientEditor } from "./GiftRecipientEditor";
 import { GiftMediaCatalog } from "./GiftMediaCatalog";
-import { collection, loadGiftMedia, recordGiftUse, type GiftClip, type GiftSound } from "./giftMedia";
+import { collection, recordGiftUse, type GiftClip, type GiftSound } from "./giftMedia";
 import { ConsentDetails } from "../../../shared/ui/ConsentDetails";
 import { BrandLogo } from "../../../shared/ui/BrandLogo";
 import { getPostcardTemplate } from "../postcardTemplates";
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type FormEvent,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { Check, Copy, Download, Film, LockKeyhole, RefreshCw, Upload } from "lucide-react";
-import { Link, UNSAFE_NavigationContext, useNavigate, useParams, type Navigator } from "react-router-dom";
+import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
 import { Button } from "../../../shared/ui";
-import {
-  createEditToken,
-  postcardEditLink,
-  readEditToken,
-  readPendingUploadId,
-  rememberPendingUploadId,
-  clearPendingUploadId,
-} from "./postcardBuyerAccess";
-import { registerBuyerHistoryGuard } from "./postcardBuyerHistory";
-import { compressBuyerVideo, inspectBuyerVideo, postcardVideoMaxBytes } from "./postcardBuyerMedia";
+import { createEditToken, postcardEditLink, readEditToken } from "./postcardBuyerAccess";
+import { useBuyerDepartureGuard } from "./useBuyerDepartureGuard";
+import { postcardVideoMaxBytes } from "./postcardBuyerMedia";
+import { prepareGiftVideo } from "./prepareGiftVideo";
+import { uploadGiftVideo, type PendingUpload } from "./uploadGiftVideo";
 import {
   PostcardBuyerApi,
   PostcardBuyerError,
   publicCardTokenPattern,
-  uploadSignedBlob,
   type BuyerMode,
   type BuyerSnapshot,
-  type BuyerUpload,
   type BuyerVideoMetadata,
 } from "./postcardBuyerApi";
 import "./PostcardBuyerPage.css";
@@ -48,7 +31,6 @@ const stageNames: Record<string, string> = {
   thumbnail_generation: "Создаём предпросмотр",
 };
 type PickedVideo = { source: File; file: File; metadata: BuyerVideoMetadata; url: string; key: string };
-type PendingUpload = { inputKey: string; requestId: string; registration?: BuyerUpload; uploaded: boolean };
 
 export function PostcardBuyerRoute() {
   const { publicToken = "" } = useParams();
@@ -59,6 +41,8 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
   const validToken = publicCardTokenPattern.test(publicToken);
   const api = useMemo(() => new PostcardBuyerApi(), []);
   const navigate = useNavigate();
+  const location = useLocation();
+  const partnerOrder = location.state?.fromGiftOrder;
   const initialAccess = useMemo(() => {
     if (!publicCardTokenPattern.test(publicToken))
       return { token: null, error: "Ссылка открытки повреждена. Отсканируйте QR на открытке заново." };
@@ -205,8 +189,6 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
     const controller = begin("inspect");
     setCompressionProgress(null);
     try {
-      const selected = input instanceof File ? input : await loadGiftMedia(input, "mp4", controller.signal);
-      let file = selected;
       if (keepCurrentAudio) {
         let track = picked?.file;
         if (!track && owned && snapshot.videoPreviewUrl) {
@@ -218,38 +200,15 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
         if (!track) throw new Error("Сначала выберите видео со звуком.");
         soundtrack = { file: track, title: "Звук предыдущего видео" };
       }
-      const music = soundtrack
-        ? "file" in soundtrack
-          ? soundtrack.file
-          : await loadGiftMedia(soundtrack.clip, "m4a", controller.signal)
-        : undefined;
-      const maxBytes = Math.min(snapshot.limits.maxVideoBytes, postcardVideoMaxBytes);
-      const original = await inspectBuyerVideo(
-        file,
-        { ...snapshot.limits, maxVideoBytes: 100 * 1024 * 1024 },
-        controller.signal,
-      );
-      if (music || frame) {
-        const { mixGiftVideo } = await import("./mixGiftVideo");
-        file = await mixGiftVideo(
-          file,
-          music,
-          frame,
-          keepCurrentAudio ? 1 : volume,
-          controller.signal,
-          !keepCurrentAudio && mixOriginal,
-        );
-      }
-      const edited =
-        file === selected
-          ? original
-          : await inspectBuyerVideo(file, { ...snapshot.limits, maxVideoBytes: 100 * 1024 * 1024 }, controller.signal);
-      const prepared = await compressBuyerVideo(file, edited, maxBytes, controller.signal, setCompressionProgress);
-      const metadata =
-        prepared === file
-          ? edited
-          : await inspectBuyerVideo(prepared, { ...snapshot.limits, maxVideoBytes: maxBytes }, controller.signal);
-      if (controller.signal.aborted) return false;
+      const {
+        source: selected,
+        file: prepared,
+        metadata,
+      } = await prepareGiftVideo(input, soundtrack, snapshot.limits, controller.signal, setCompressionProgress, {
+        frame,
+        volume: keepCurrentAudio ? 1 : volume,
+        mixOriginal: !keepCurrentAudio && mixOriginal,
+      });
       if (keepCurrentAudio) {
         setMixOriginal(false);
         setVolume(1);
@@ -294,51 +253,21 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
     const controller = begin("upload");
     setUploadProgress(null);
     try {
-      let pending = pendingUpload.current;
-      if (!pending || pending.inputKey !== inputKey) {
-        pending = {
-          inputKey,
-          requestId: readPendingUploadId(publicToken, inputKey) ?? crypto.randomUUID(),
-          uploaded: false,
-        };
-        rememberPendingUploadId(publicToken, inputKey, pending.requestId);
-        pendingUpload.current = pending;
-      }
-      if (!pending.uploaded) {
-        pending.registration = await api.upload(
-          publicToken,
-          editToken,
-          pending.requestId,
-          mode,
-          picked.metadata,
-          controller.signal,
-        );
-        setUploadProgress(0);
-        // The marker is the publisher's immutable printed PNG. The buyer sends only video.
-        await uploadSignedBlob(
-          pending.registration.video.signedUrl,
-          new Blob([picked.file], { type: picked.metadata.mimeType }),
-          setUploadProgress,
-          controller.signal,
-          pending.registration.video.headers,
-        );
-        pending.uploaded = true;
-      }
-      if (!pending.registration) throw new PostcardBuyerError("upload_incomplete");
-      const data = await api.completeUpload(publicToken, editToken, pending.registration.uploadId, controller.signal);
+      const data = await uploadGiftVideo(
+        api,
+        publicToken,
+        editToken,
+        mode,
+        picked,
+        inputKey,
+        pendingUpload,
+        controller.signal,
+        setUploadProgress,
+      );
       setSnapshot(data);
       setCompletedInput(inputKey);
-      clearPendingUploadId(publicToken);
-      pendingUpload.current = null;
       setUploadInterrupted(false);
     } catch (problem) {
-      if (
-        problem instanceof PostcardBuyerError &&
-        ["upload_expired", "request_conflict", "upload_superseded"].includes(problem.code)
-      ) {
-        clearPendingUploadId(publicToken);
-        pendingUpload.current = null;
-      }
       if (!controller.signal.aborted) {
         setError(readableError(problem));
         setUploadInterrupted(true);
@@ -641,7 +570,21 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
         <Link to="/" className="postcard-buyer-brand">
           <BrandLogo />
         </Link>
-        <span>{giftFormat ? "Оживите свой подарок" : "Открытка с вашим видео"}</span>
+        {typeof partnerOrder === "string" && /^[a-f0-9-]{36}$/i.test(partnerOrder) ? (
+          <Link
+            to={{ pathname: "/gifts", search: new URLSearchParams({ order: partnerOrder }).toString() }}
+            onClick={(event) => {
+              if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+                event.preventDefault();
+                navigate(-1);
+              }
+            }}
+          >
+            Вернуться к наклейке
+          </Link>
+        ) : (
+          <span>{giftFormat ? "Оживите свой подарок" : "Открытка с вашим видео"}</span>
+        )}
       </header>
       <main className="postcard-buyer-main">
         {loading || (snapshot?.card.state === "published" && snapshot.card.publicSlug) ? (
@@ -997,91 +940,4 @@ function readableError(error: unknown) {
   if (error instanceof PostcardBuyerError && error.retryAfterSeconds)
     return `${error.message} Повторите через ${Math.ceil(error.retryAfterSeconds)} с.`;
   return error instanceof Error ? error.message : "Не удалось выполнить действие. Повторите немного позже.";
-}
-
-/** Keep a selected File and its upload controller mounted until navigation is confirmed. */
-function useBuyerDepartureGuard(active: boolean, uploading: boolean) {
-  const { navigator } = useContext(UNSAFE_NavigationContext);
-  const guard = useRef({ active, uploading });
-  useLayoutEffect(() => {
-    guard.current = { active, uploading };
-  }, [active, uploading]);
-  useEffect(() => installBuyerDepartureGuard(navigator, guard), [navigator]);
-}
-
-/** BrowserRouter has no blocker API: wrap only this mounted buyer lifetime and restore on cleanup. */
-function installBuyerDepartureGuard(navigator: Navigator, guard: { current: { active: boolean; uploading: boolean } }) {
-  const readIndex = (state: unknown): number | null =>
-    state && typeof state === "object" && "idx" in state && typeof state.idx === "number" ? state.idx : null;
-  let currentIndex = readIndex(window.history.state);
-  let restoring: { originalIndex: number; delta: number } | null = null;
-  let allowedPopIndex: number | null = null;
-  const confirm = () =>
-    !guard.current.active ||
-    window.confirm(
-      guard.current.uploading
-        ? "Прервать подготовку или загрузку и уйти? Несохранённое видео не будет опубликовано."
-        : "Уйти без загрузки? Выбранное видео и изменения области показа пока не сохранены.",
-    );
-  const originalPush = navigator.push;
-  const originalReplace = navigator.replace;
-  const push: typeof navigator.push = (...args) => {
-    if (confirm()) {
-      originalPush.apply(navigator, args);
-      currentIndex = readIndex(window.history.state);
-    }
-  };
-  const replace: typeof navigator.replace = (...args) => {
-    if (confirm()) {
-      originalReplace.apply(navigator, args);
-      currentIndex = readIndex(window.history.state);
-    }
-  };
-  navigator.push = push;
-  navigator.replace = replace;
-  const pop = (event: PopStateEvent) => {
-    const targetIndex = readIndex(event.state);
-    if (allowedPopIndex !== null && targetIndex === allowedPopIndex) {
-      allowedPopIndex = null;
-      currentIndex = targetIndex;
-      return;
-    }
-    if (restoring) {
-      // Suppress both the attempted POP and its restoration before BrowserRouter sees them.
-      event.stopImmediatePropagation();
-      if (targetIndex !== restoring.originalIndex) {
-        if (targetIndex !== null) window.history.go(restoring.originalIndex - targetIndex);
-        return;
-      }
-      const { delta, originalIndex } = restoring;
-      restoring = null;
-      if (confirm()) {
-        allowedPopIndex = originalIndex - delta;
-        window.history.go(-delta);
-      }
-      return;
-    }
-    if (!guard.current.active || currentIndex === null || targetIndex === null || currentIndex === targetIndex) {
-      currentIndex = targetIndex;
-      return;
-    }
-    event.stopImmediatePropagation();
-    restoring = { originalIndex: currentIndex, delta: currentIndex - targetIndex };
-    // Restore the exact history entry before asking; cancel never unmounts the File/upload state.
-    window.history.go(restoring.delta);
-  };
-  const unload = (event: BeforeUnloadEvent) => {
-    if (guard.current.active) {
-      event.preventDefault();
-      event.returnValue = "";
-    }
-  };
-  const unregisterPop = registerBuyerHistoryGuard(pop);
-  window.addEventListener("beforeunload", unload);
-  return () => {
-    if (navigator.push === push) navigator.push = originalPush;
-    if (navigator.replace === replace) navigator.replace = originalReplace;
-    unregisterPop();
-    window.removeEventListener("beforeunload", unload);
-  };
 }

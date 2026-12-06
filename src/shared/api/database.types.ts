@@ -1098,6 +1098,7 @@ export type Database = {
     Functions: {
       gift_catalog_list: { Args: Record<PropertyKey, never>; Returns: Json };
       gift_catalog_materials: { Args: { p_format: string }; Returns: Json };
+      admin_delete_gift_catalog: { Args: { p_format: string; p_version: number }; Returns: boolean };
       admin_save_gift_catalog: {
         Args: {
           p_format: string;
@@ -1105,6 +1106,7 @@ export type Database = {
           p_category: string;
           p_featured: boolean;
           p_cover: string;
+          p_category_cover?: string | null;
           p_reference: string;
           p_mockup: string;
           p_prompt: string;

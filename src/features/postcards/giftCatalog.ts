@@ -12,22 +12,13 @@ const productSchema = z.object({
   category: z.string(),
   title: z.string(),
   cover: asset,
+  categoryCover: asset.nullish(),
   featured: z.boolean(),
   version: z.number().int(),
 });
 const materialsSchema = z.object({ reference: asset, mockup: asset, prompt: z.string(), version: z.number().int() });
-const categories = new Map([
-  ["Kinder", "kinder"],
-  ["Coca-Cola", "cola"],
-  ["Alpen Gold", "alpen"],
-  ["Алёнка", "alenka"],
-]);
 function withCategoryCover(item: z.infer<typeof productSchema>) {
-  const slug = categories.get(item.format);
-  return {
-    ...item,
-    categoryCover: slug ? import.meta.env.BASE_URL + "gift-catalog/" + slug + "-category.webp" : item.cover,
-  };
+  return { ...item, categoryCover: item.categoryCover ?? item.cover };
 }
 export type GiftProduct = ReturnType<typeof withCategoryCover>;
 export type GiftMaterials = z.infer<typeof materialsSchema>;
@@ -53,6 +44,7 @@ export function useGiftProducts() {
               category,
               title,
               cover: "gift-catalog/" + slug + "-cover.webp",
+              categoryCover: "gift-catalog/" + slug + "-category.webp",
               featured: true,
               version: 1,
             }),

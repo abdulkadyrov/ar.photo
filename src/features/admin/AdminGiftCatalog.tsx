@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getSupabaseBrowserClient } from "../../shared/api/supabase";
-import { Button, Panel } from "../../shared/ui";
+import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
+import { useAdminNavigation } from "./useAdminNavigation";
+import { Button } from "../../shared/ui";
 import { useGiftProducts, useGiftMaterials, type GiftMaterials, type GiftProduct } from "../postcards/giftCatalog";
 
 async function readArtwork(file: File, edge: number, limit: number) {
@@ -29,60 +31,190 @@ function storedImage(url: string) {
   return url.startsWith(import.meta.env.BASE_URL) ? url.slice(import.meta.env.BASE_URL.length) : url;
 }
 export default function AdminGiftCatalog() {
+  const navigation = useAdminNavigation();
+  const cache = useQueryClient();
   const list = useGiftProducts();
-  const [selected, setSelected] = useState<string | null>(null);
+  const editor = navigation.params.get("giftEditor");
+  const format = navigation.params.get("giftFormat");
+  const product = list.data?.find((item) => item.format === format);
+  const materials = useGiftMaterials(editor === "edit" ? format : null);
+  const closeEditor = () => navigation.back({ giftEditor: null, giftFormat: null });
   const [notice, setNotice] = useState("");
-  const current = list.data?.find((p) => p.format === selected);
-  const materials = useGiftMaterials(selected || null);
+  const [search, setSearch] = useState("");
+  const [removing, setRemoving] = useState<GiftProduct | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (removing) dialog.current?.showModal();
+  }, [removing]);
+  function closeDelete() {
+    dialog.current?.close();
+    setRemoving(null);
+    setDeleteError("");
+  }
+  async function remove() {
+    if (!removing || deleting) return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      const client = getSupabaseBrowserClient();
+      if (!client) throw new Error("Для удаления нужен рабочий кабинет администратора.");
+      const { data, error } = await client.rpc("admin_delete_gift_catalog", {
+        p_format: removing.format,
+        p_version: removing.version,
+      });
+      if (error || !data)
+        throw new Error(
+          error?.code === "40001" || !error
+            ? "Карточка изменилась. Закройте окно и обновите список."
+            : "Не удалось удалить карточку. Проверьте доступ и повторите попытку.",
+        );
+      await cache.invalidateQueries({ queryKey: ["gift-catalog"] });
+      setNotice("Карточка удалена из каталога партнёров.");
+      closeDelete();
+    } catch (e) {
+      setDeleteError(e instanceof Error ? e.message : "Не удалось удалить карточку.");
+      void list.refetch();
+    } finally {
+      setDeleting(false);
+    }
+  }
+  function openEditor(item?: GiftProduct) {
+    setNotice("");
+    navigation.open({ giftEditor: item ? "edit" : "new", giftFormat: item?.format ?? null });
+  }
+  if (editor === "new" || editor === "edit")
+    return (
+      <section className="admin-page admin-gift-page">
+        <header className="admin-section-heading admin-page-heading">
+          <div>
+            <button className="admin-gift-back" onClick={closeEditor}>
+              <ArrowLeft size={16} /> Именные подарки
+            </button>
+            <h1>{editor === "new" ? "Новая карточка" : "Редактирование карточки"}</h1>
+          </div>
+        </header>
+        {editor === "new" || (product && materials.data) ? (
+          <CatalogForm
+            key={editor === "new" ? "new" : "edit:" + format}
+            product={editor === "edit" ? product : undefined}
+            materials={editor === "edit" ? materials.data : undefined}
+            onSaved={() => {
+              setNotice("Карточка сохранена в каталоге партнёров.");
+              closeEditor();
+            }}
+          />
+        ) : list.isError || materials.isError ? (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              void list.refetch();
+              if (format) void materials.refetch();
+            }}
+          >
+            Повторить загрузку материалов
+          </Button>
+        ) : list.isPending || (product && materials.isPending) ? (
+          <p role="status">Загружаем материалы…</p>
+        ) : (
+          <p role="alert">Карточка отсутствует в каталоге.</p>
+        )}
+      </section>
+    );
+  const query = search.trim().toLocaleLowerCase("ru");
+  const filtered = list.data?.filter((item) =>
+    [item.title, item.category, item.format].some((field) => field.toLocaleLowerCase("ru").includes(query)),
+  );
   return (
-    <Panel>
-      <h2>Каталог именных подарков</h2>
-      <p>Партнёры скачивают эти изображения и промпт для подготовки наклейки.</p>
+    <section className="admin-page admin-gift-page">
+      <header className="admin-section-heading admin-page-heading">
+        <h1>Именные подарки</h1>
+        <Button icon={<Plus size={17} />} data-admin-focus="create-gift" onClick={() => openEditor()}>
+          Добавить карточку
+        </Button>
+      </header>
+      {notice && <p role="status">{notice}</p>}
+      <label className="admin-gift-search">
+        Поиск по каталогу
+        <input
+          type="search"
+          placeholder="Название, формат, категория"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+      </label>
       {list.isPending ? (
         <p role="status">Загружаем каталог…</p>
       ) : list.isError ? (
-        <Button onClick={() => void list.refetch()}>Повторить загрузку каталога</Button>
+        <div role="alert">
+          Не удалось загрузить каталог.{" "}
+          <Button variant="ghost" onClick={() => void list.refetch()}>
+            Повторить
+          </Button>
+        </div>
+      ) : !filtered?.length ? (
+        <p>{query ? "Карточки не найдены." : "Пока нет карточек подарков."}</p>
       ) : (
-        <label>
-          Формат подарка{" "}
-          <select
-            value={selected ?? "choose"}
-            onChange={(e) => {
-              setSelected(e.target.value === "choose" ? null : e.target.value);
-              setNotice("");
-            }}
-          >
-            <option value="choose">Выберите карточку</option>
-            <option value="">Новая карточка</option>
-            {list.data?.map((p) => (
-              <option key={p.format}>{p.format}</option>
-            ))}
-          </select>
-        </label>
+        <div className="admin-gift-cards">
+          {filtered.map((item) => (
+            <article key={item.format} className="admin-gift-card">
+              <img src={item.cover} alt="" loading="lazy" width="240" height="160" />
+              <div className="admin-gift-card-body">
+                <p>
+                  {item.category}
+                  {item.featured && " · В популярном"}
+                </p>
+                <h2>{item.title}</h2>
+                <div className="admin-gift-card-actions">
+                  <Button
+                    variant="ghost"
+                    icon={<Pencil size={16} />}
+                    data-admin-focus={"gift-" + item.format}
+                    aria-label={"Редактировать " + item.title}
+                    onClick={() => openEditor(item)}
+                  >
+                    Изменить
+                  </Button>
+                  <button
+                    className="admin-gift-delete"
+                    aria-label={"Удалить " + item.title}
+                    onClick={() => setRemoving(item)}
+                  >
+                    <Trash2 size={17} />
+                  </button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
       )}
-      {selected !== null && (!selected || (current && materials.data)) ? (
-        <CatalogForm
-          key={selected + ":" + (materials.data?.version ?? 0)}
-          product={current}
-          materials={selected ? materials.data : undefined}
-          onSaved={(format) => {
-            setSelected(format);
-            setNotice("Карточка сохранена в каталоге партнёров.");
+      {removing && (
+        <dialog
+          ref={dialog}
+          className="admin-gift-dialog"
+          aria-labelledby="gift-delete-heading"
+          onCancel={(event) => {
+            event.preventDefault();
+            if (!deleting) closeDelete();
           }}
-        />
-      ) : (
-        selected && (
-          <p role="status">
-            {materials.isError ? (
-              <button onClick={() => void materials.refetch()}>Повторить загрузку материалов</button>
-            ) : (
-              "Загружаем материалы…"
-            )}
+        >
+          <h2 id="gift-delete-heading">Удалить «{removing.title}»?</h2>
+          <p>
+            Партнёры больше не смогут выбрать этот подарок для нового заказа. Ранее выданные QR-коды продолжат работать.
           </p>
-        )
+          {deleteError && <p role="alert">{deleteError}</p>}
+          <div>
+            <Button autoFocus variant="ghost" disabled={deleting} onClick={closeDelete}>
+              Отмена
+            </Button>
+            <Button variant="danger" disabled={deleting} onClick={() => void remove()}>
+              {deleting ? "Удаляем…" : "Удалить карточку"}
+            </Button>
+          </div>
+        </dialog>
       )}
-      {notice && <p role="status">{notice}</p>}
-    </Panel>
+    </section>
   );
 }
 function CatalogForm({
@@ -92,7 +224,7 @@ function CatalogForm({
 }: {
   product?: GiftProduct;
   materials?: GiftMaterials;
-  onSaved: (format: string) => void;
+  onSaved: () => void;
 }) {
   const cache = useQueryClient();
   const [format, setFormat] = useState(product?.format ?? ""),
@@ -103,19 +235,29 @@ function CatalogForm({
   const [reference, setReference] = useState(materials?.reference ?? ""),
     [mockup, setMockup] = useState(materials?.mockup ?? ""),
     [cover, setCover] = useState(product?.cover ?? "");
+  const [categoryCover, setCategoryCover] = useState(
+    product?.categoryCover !== product?.cover ? (product?.categoryCover ?? "") : "",
+  );
+  const [version] = useState(product && materials ? Math.min(product.version, materials.version) : 0);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  async function upload(file: File | undefined, isMockup: boolean) {
+  async function upload(file: File | undefined, kind: "reference" | "mockup" | "cover" | "categoryCover") {
     if (!file) return;
     setError("");
     setBusy(true);
     try {
-      const image = await readArtwork(file, 1920, 2000000);
-      if (isMockup) {
-        const thumb = await readArtwork(file, 240, 70000);
-        setCover(thumb);
-        setMockup(image);
-      } else setReference(image);
+      if (kind === "cover" || kind === "categoryCover") {
+        const thumb = await readArtwork(file, 420, 70000);
+        if (kind === "cover") setCover(thumb);
+        else setCategoryCover(thumb);
+      } else {
+        const image = await readArtwork(file, 1920, 2000000);
+        if (kind === "reference") setReference(image);
+        else {
+          if (!cover) setCover(await readArtwork(file, 420, 70000));
+          setMockup(image);
+        }
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Не удалось прочитать изображение.");
     } finally {
@@ -137,16 +279,19 @@ function CatalogForm({
         p_cover: storedImage(cover),
         p_reference: storedImage(reference),
         p_mockup: storedImage(mockup),
-        p_version: materials?.version ?? 0,
+        p_version: version,
+        p_category_cover: categoryCover ? storedImage(categoryCover) : null,
       });
-      if (error)
+      if (error) {
+        if (error.code === "40001") await cache.invalidateQueries({ queryKey: ["gift-catalog"] });
         throw new Error(
           error.code === "40001"
             ? "Карточка с таким форматом уже существует или была изменена. Откройте её заново."
             : "Не удалось сохранить карточку. Проверьте доступ администратора и размер изображений.",
         );
+      }
       await cache.invalidateQueries({ queryKey: ["gift-catalog"] });
-      onSaved(format.trim());
+      onSaved();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Не удалось сохранить карточку.");
     } finally {
@@ -155,7 +300,7 @@ function CatalogForm({
   }
   return (
     <form
-      className="admin-gift-form"
+      className="admin-gift-form admin-surface"
       onSubmit={(e) => {
         e.preventDefault();
         void save();
@@ -184,22 +329,34 @@ function CatalogForm({
           <input type="checkbox" checked={featured} onChange={(e) => setFeatured(e.target.checked)} /> Показать в
           «Популярном»
         </label>
-        {(
-          [
-            ["Референс наклейки", reference, false],
-            ["Мокап готового подарка", mockup, true],
-          ] as const
-        ).map(([label, image, isMockup]) => (
-          <label key={label}>
-            {label}
-            {image && <img height={90} src={image} alt={label} />}
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => void upload(e.target.files?.[0], isMockup)}
-            />
-          </label>
-        ))}
+        <div className="admin-gift-images">
+          {(
+            [
+              ["Референс наклейки", reference, "reference"],
+              ["Мокап готового подарка", mockup, "mockup"],
+              ["Обложка товара", cover, "cover"],
+              ["Обложка категории", categoryCover || cover, "categoryCover"],
+            ] as const
+          ).map(([label, image, kind]) => (
+            <label key={label}>
+              <span>{label}</span>
+              {image && <img height={90} src={image} alt="" />}
+              <span className="admin-gift-upload">
+                {image ? "Заменить изображение" : "Загрузить изображение"}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  aria-label={label}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    void upload(file, kind);
+                  }}
+                />
+              </span>
+            </label>
+          ))}
+        </div>
         <label>
           Промпт для партнёра
           <textarea required rows={5} maxLength={8000} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
