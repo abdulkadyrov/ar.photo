@@ -70,6 +70,6 @@ Deno.serve(async (req) => {
       })
     });
     await record(payment,ord.id,body.sandbox);
-    return reply({state:payment.status,url:payment.confirmation?.confirmation_url});
+    return reply({state:payment.status,total:ord.total,url:payment.confirmation?.confirmation_url});
   } catch { return reply({error:"Не удалось оформить или проверить платёж"},503); }
 });
