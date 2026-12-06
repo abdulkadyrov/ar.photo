@@ -1,4 +1,72 @@
-html { color: #18382e; background: #f9f5ed; font: 1.08rem/1.6 system-ui, sans-serif; }
-main { max-width: 44rem; margin: auto; padding: 2rem clamp(1rem, 4vw, 3rem) 4rem; }
-h1, h2 { line-height: 1.15; } h1 { font-size: clamp(2rem, 6vw, 3.2rem); } h2 { margin-top: 2rem; }
-dt { font-weight: 650; } dd { margin: 0 0 1.2rem; } a { color: #195343; } li + li { margin-top: .5rem; }
+* {
+  box-sizing: border-box;
+}
+html {
+  color: #18352b;
+  background: #f7f2e8;
+  font:
+    1rem/1.65 system-ui,
+    sans-serif;
+}
+body {
+  margin: 0;
+}
+main {
+  width: min(100% - 1.5rem, 48rem);
+  margin: clamp(0.75rem, 4vw, 3rem) auto;
+  padding: clamp(1rem, 5vw, 3.5rem);
+  background: #fffdf7;
+  border: 1px solid #ded6c7;
+  border-radius: 14px;
+}
+nav {
+  border-bottom: 1px solid #ded6c7;
+  padding-bottom: 0.85rem;
+}
+h1,
+h2 {
+  color: #073f30;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+h1 {
+  font:
+    600 clamp(2rem, 6vw, 3.3rem)/1.07 Georgia,
+    serif;
+  margin: 1.5rem 0 0.75rem;
+}
+h2 {
+  font-size: 1.22rem;
+  margin: 2rem 0 0.6rem;
+}
+p,
+ul,
+ol {
+  margin: 0 0 1rem;
+}
+ul,
+ol {
+  padding-left: 1.35rem;
+}
+li + li {
+  margin-top: 0.55rem;
+}
+dt {
+  color: #57665b;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+dd {
+  padding-bottom: 0.8rem;
+  margin: 0.2rem 0 0.8rem;
+  border-bottom: 1px solid #ded6c7;
+}
+a {
+  color: #073f30;
+  text-underline-offset: 0.22em;
+  overflow-wrap: anywhere;
+}
+a:focus-visible {
+  outline: 2px solid #073f30;
+  outline-offset: 3px;
+}

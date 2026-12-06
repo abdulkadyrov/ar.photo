@@ -513,3 +513,38 @@
     height: auto;
   }
 }
+
+.create-menu nav a {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.9rem 0.25rem;
+  border-bottom: 1px solid #ded6c7;
+  color: #18352b;
+}
+.create-menu nav a:last-child {
+  border-bottom: 0;
+}
+.create-menu nav a:hover {
+  background: #f7f2e8;
+}
+.creation-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #e9eee4;
+  color: #073f30;
+}
+.create-menu nav strong,
+.create-menu nav small {
+  display: block;
+}
+.create-menu nav small {
+  margin-top: 0.2rem;
+  color: #57665b;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}

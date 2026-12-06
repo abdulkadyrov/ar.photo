@@ -1,3 +1,4 @@
+import { ConsentDetails } from "../../shared/ui/ConsentDetails";
 import { MessageCircle } from "lucide-react";
 import { BrandLogo } from "../../shared/ui/BrandLogo";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -225,18 +226,24 @@ export function RegisterRoute() {
             placeholder="Повторите пароль"
           />
           <PasswordRequirements />
-          <label className="flex cursor-pointer items-start gap-3 text-sm leading-5 text-muted">
-            <input className="mt-1 h-4 w-4 accent-primary" type="checkbox" {...register("termsAccepted")} />
-            <span>
-              Подтверждаю, что вправе загружать фото и видео для создания работ и показа по QR-коду. Для чужих
-              материалов у меня есть необходимые разрешения, в том числе законного представителя ребёнка, когда это
-              требуется. <Link to="/privacy">Конфиденциальность</Link>
-            </span>
-          </label>
-          <label className="flex cursor-pointer items-start gap-3 text-sm leading-5 text-muted">
-            <input className="mt-1 h-4 w-4 accent-primary" type="checkbox" {...register("newsletterConsent")} />
-            <span>Хочу получать новости и предложения «Хан Зама» по email. Отписаться можно в каждом письме.</span>
-          </label>
+          <fieldset className="auth-permissions">
+            <legend>Согласия</legend>
+            <label>
+              <input type="checkbox" {...register("termsAccepted")} />
+              <span>Подтверждаю, что вправе загружать фото и видео для создания работ и показа по QR-коду.</span>
+            </label>
+            <ConsentDetails>
+              Для чужих материалов у меня есть необходимые разрешения, в том числе законного представителя ребёнка,
+              когда это требуется.
+            </ConsentDetails>
+            <label>
+              <input type="checkbox" {...register("newsletterConsent")} />
+              <span>
+                Хочу получать новости и предложения «Хан Зама» по email.
+                <small>По желанию. Отписаться можно в каждом письме.</small>
+              </span>
+            </label>
+          </fieldset>
           {errors.termsAccepted ? (
             <p className="text-xs font-medium text-rose-700">{errors.termsAccepted.message}</p>
           ) : null}

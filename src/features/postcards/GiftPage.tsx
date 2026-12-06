@@ -1,4 +1,6 @@
+import { ConsentDetails } from "../../shared/ui/ConsentDetails";
 import "./gift.css";
+import { ImagePlus } from "lucide-react";
 import { useEffect, useState, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -14,6 +16,12 @@ import { giftStyles, renderGift, type GiftStyle } from "./giftArtwork";
 import { createPostcardPdf } from "./postcardPrint";
 import { savePrintMarker } from "./savePrintMarker";
 
+const thumbnail: Record<GiftStyle, string> = {
+  Kinder: "kinder",
+  "Coca-Cola": "cola",
+  Алёнка: "alenka",
+  "Готовый макет": "custom",
+};
 const prefix = "Именной подарок · ";
 export default function GiftPage() {
   const auth = useAuth();
@@ -57,7 +65,7 @@ function GiftOrders({ account, writable }: { account: string; writable: boolean 
   return (
     <>
       {balance.data && (
-        <p role="status">
+        <p className="gift-balance" role="status">
           Остаток пакета:{" "}
           {balance.data.limits.arItems === null
             ? "без ограничений"
@@ -81,9 +89,11 @@ function GiftOrders({ account, writable }: { account: string; writable: boolean 
           setParams({ order: id });
         }}
       />
-      <Panel>
+      <Panel className="gift-list">
         <h2>Ваши подарки</h2>
         {id && <Button onClick={() => setParams({})}>Новый подарок</Button>}
+        {orders.isPending && <p role="status">Загружаем подарки…</p>}
+        {orders.data?.length === 0 && <p>Здесь появятся сохранённые наклейки.</p>}
         {orders.isError ? (
           <p role="alert">Не удалось загрузить список заказов</p>
         ) : (
@@ -246,9 +256,9 @@ function GiftEditor({
     );
   const ready = saved.data?.blob;
   return (
-    <Panel>
+    <Panel className="gift-editor">
       <h2>{ready ? "Готовая наклейка" : "Создать именной подарок"}</h2>
-      {preview && (
+      {ready && preview && (
         <img
           src={preview}
           width="220"
@@ -318,7 +328,7 @@ function GiftEditor({
           </Button>
         </>
       ) : (
-        <fieldset disabled={busy || !writable} className="gift-order-fields">
+        <fieldset disabled={busy || (!writable && !!order)} className="gift-order-fields">
           {!order && (
             <label>
               Название заказа
@@ -330,27 +340,49 @@ function GiftEditor({
               />
             </label>
           )}
-          <label>
-            Оформление
-            <select
-              value={style}
-              disabled={!!order}
-              onChange={(e) => {
-                setPreview("");
-                setStyle(e.target.value as GiftStyle);
-              }}
-            >
-              {Object.keys(giftStyles).map((k) => (
-                <option key={k}>{k}</option>
+          <fieldset className="gift-styles" disabled={!!order}>
+            <legend>Оформление наклейки</legend>
+            <div className="gift-style-grid">
+              {(Object.keys(giftStyles) as GiftStyle[]).map((option) => (
+                <label key={option} className="gift-style-option">
+                  <img
+                    alt=""
+                    width={192}
+                    height={288}
+                    src={import.meta.env.BASE_URL + "postcards/previews/gift-" + thumbnail[option] + ".webp"}
+                  />
+                  <span>
+                    <input
+                      type="radio"
+                      name="gift-style"
+                      value={option}
+                      checked={style === option}
+                      onChange={() => {
+                        setPreview("");
+                        setStyle(option);
+                      }}
+                    />
+                    {option}
+                  </span>
+                </label>
               ))}
-            </select>
-          </label>
-          <label>
-            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> Подтверждаю право
-            использовать материалы этого подарка и показывать их по QR-коду.
-          </label>
-          <label>
-            {style === "Готовый макет" ? "Ваш готовый макет" : "Фотография для рамки"}
+            </div>
+          </fieldset>
+          <div className="gift-permission">
+            <label>
+              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+              <span>Подтверждаю право использовать материалы этого подарка и показывать их по QR-коду.</span>
+            </label>
+            <ConsentDetails>
+              Заказчик загружает фотографии, видео и звук, которые вправе использовать, и получает необходимые согласия
+              изображённых людей или их законных представителей.
+            </ConsentDetails>
+          </div>
+          <label className="gift-upload">
+            <ImagePlus aria-hidden="true" size={26} />
+            <strong>{style === "Готовый макет" ? "Ваш готовый макет" : "Фотография для рамки"}</strong>
+            <small>{!consent ? "Сначала подтвердите право на материалы" : file?.name || "JPEG, PNG или WebP"}</small>
+            <span>{file ? "Заменить изображение" : "Выбрать изображение"}</span>
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
@@ -363,6 +395,12 @@ function GiftEditor({
               }}
             />
           </label>
+          {file && preview && (
+            <figure className="gift-proof">
+              <img src={preview} alt="Предпросмотр вашей наклейки" />
+              <figcaption>Предпросмотр наклейки</figcaption>
+            </figure>
+          )}
           {file &&
             (["zoom", "x", "y"] as const).map((k) => (
               <label key={k}>
@@ -380,13 +418,16 @@ function GiftEditor({
                 />
               </label>
             ))}
-          <p>Сохранение наклейки расходует одну работу из пакета, даже без видео.</p>
-          <Button disabled={!preview || !file || !consent || (!order && !name.trim())} onClick={() => void save()}>
+          <p className="gift-cost">Сохранение наклейки расходует одну работу из пакета, даже без видео.</p>
+          <Button
+            disabled={!writable || !preview || !file || !consent || (!order && !name.trim())}
+            onClick={() => void save()}
+          >
             {busy ? "Сохраняем…" : "Сохранить наклейку с QR"}
           </Button>
         </fieldset>
       )}
-      {!writable && !ready && <p>Создание доступно в рабочем кабинете с правом записи.</p>}
+      {!writable && !ready && <p>Для сохранения нужен рабочий кабинет с правом записи.</p>}
       {error && <p role="alert">{error}</p>}
     </Panel>
   );

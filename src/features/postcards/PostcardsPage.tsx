@@ -35,9 +35,10 @@ type CreationDraft = {
 };
 // Scoped to account + browser history entry. No activation codes or media are retained.
 const creationDrafts = new Map<string, CreationDraft>();
-const activeCreationForms = new Map<string, CreationKind>();
+const activeCreationForms = new Map<string, CreationKind | null>();
 
 export function PostcardsRoute() {
+  const location = useLocation();
   const auth = useAuth();
   const workspace = useQuery({
     queryKey: ["catalog", "workspace", auth.session!.user.id],
@@ -54,7 +55,7 @@ export function PostcardsRoute() {
         />
       ) : (
         <PostcardsWorkspace
-          key={workspace.data.accountId}
+          key={workspace.data.accountId + location.key}
           accountId={workspace.data.accountId}
           canManage={workspace.data.canWrite && ["owner", "manager", "superadmin"].includes(workspace.data.memberRole)}
           demo={auth.mode === "demo"}
@@ -76,7 +77,13 @@ function PostcardsWorkspace({ accountId, canManage, demo }: { accountId: string;
   const draftScope = `${accountId}:${location.key}`;
   const [batchId, setBatchId] = useState("");
   const [shopId, setShopId] = useState("");
-  const [form, setForm] = useState<CreationKind | null>(() => activeCreationForms.get(draftScope) ?? null);
+  const [form, setForm] = useState<CreationKind | null>(() =>
+    activeCreationForms.has(draftScope)
+      ? (activeCreationForms.get(draftScope) ?? null)
+      : canManage && new URLSearchParams(location.search).get("new") === "batch"
+        ? "batch"
+        : null,
+  );
   const [formBusy, setFormBusy] = useState(false);
   const formDirty = useRef(false);
   const onDirtyChange = useCallback((dirty: boolean) => {
@@ -87,8 +94,7 @@ function PostcardsWorkspace({ accountId, canManage, demo }: { accountId: string;
     if (formDirty.current && !window.confirm("Закрыть форму и удалить несохранённые изменения?")) return;
     if (form) creationDrafts.delete(`${draftScope}:${form}`);
     formDirty.current = false;
-    if (next) activeCreationForms.set(draftScope, next);
-    else activeCreationForms.delete(draftScope);
+    activeCreationForms.set(draftScope, next);
     setForm(next);
   };
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { ConsentDetails } from "../../../shared/ui/ConsentDetails";
 import { BrandLogo } from "../../../shared/ui/BrandLogo";
 import { getPostcardTemplate } from "../postcardTemplates";
 import {
@@ -354,10 +355,10 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
         />{" "}
         Подтверждаю право добавить материалы в эту открытку
       </label>
-      <p>
+      <ConsentDetails>
         Получатель сможет открыть работу по QR-коду и передать ссылку. Если в кадре другие люди, у меня есть необходимые
         разрешения на такой показ.
-      </p>
+      </ConsentDetails>
       <details>
         <summary>Музыка и оформление</summary>
         <fieldset disabled={!rightsAccepted || Boolean(busy) || (processing && !processingFailed)}>

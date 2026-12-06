@@ -1,0 +1,31 @@
+details.consent-details {
+  margin: 0.45rem 0 0;
+  padding: 0;
+  border: 0;
+  color: #40594e;
+  background: transparent;
+  font-size: 0.9rem;
+}
+.consent-details summary {
+  padding: 0.65rem 0.15rem;
+  font-weight: 650;
+  color: #073f30;
+  cursor: pointer;
+}
+.consent-details > div {
+  background: #f5f1e7;
+  border-radius: 10px;
+  padding: 0.9rem;
+  line-height: 1.55;
+}
+.consent-details nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  margin-top: 0.5rem;
+}
+.consent-details a {
+  padding-block: 0.35rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
