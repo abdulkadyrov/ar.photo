@@ -59,11 +59,13 @@ Deno.serve(async (req) => {
     }
     const token=req.headers.get("authorization");
     if (!token?.startsWith("Bearer ") || !uuid.test(body.account) || !uuid.test(body.order) || typeof body.sandbox!=="boolean") return reply({},403);
+    if (body.method !== undefined && !["sbp","bank_card","tinkoff_bank"].includes(body.method)) return reply({},400);
     const ord=await rpc("online_work_order",{p_account:body.account,p_order:body.order,p_sku:body.sku,p_quantity:body.quantity,p_sandbox:body.sandbox},token);
     if (ord.state!=="pending") return reply({state:ord.state});
     const title=body.sku==="single"?"Одна работа без подписки":body.sku==="monthly"?"25 работ на 30 дней":"Дополнительные работы × "+body.quantity;
     const payment=ord.payment?await provider(body.sandbox,"/"+ord.payment):await provider(body.sandbox,"",{
       method:"POST",headers:{"Idempotence-Key":ord.id},body:JSON.stringify({
+        ...(body.method ? {payment_method_data:{type:body.method}} : {}),
         amount:{value:(ord.total/100).toFixed(2),currency:"RUB"},capture:true,
         confirmation:{type:"redirect",return_url:origin+"/ar.photo/settings/subscription"},
         description:"Хан Зама · "+title,metadata:{khz_work_order:ord.id}

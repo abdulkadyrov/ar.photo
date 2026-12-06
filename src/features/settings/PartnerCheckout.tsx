@@ -6,7 +6,8 @@ import { getSupabaseBrowserClient } from "../../shared/api/supabase";
 import { Button } from "../../shared/ui";
 
 type Product = "single" | "monthly" | "extra";
-type Order = { order: string; sku: Product; quantity: number; price?: number };
+type PaymentMethod = "sbp" | "bank_card" | "tinkoff_bank";
+type Order = { order: string; sku: Product; quantity: number; price?: number; method?: PaymentMethod };
 export function PartnerCheckout({ account }: { account: string }) {
   const client = getSupabaseBrowserClient()!;
   const cache = useQueryClient();
@@ -19,6 +20,7 @@ export function PartnerCheckout({ account }: { account: string }) {
     }
   });
 
+  const [method, setMethod] = useState<PaymentMethod>("sbp");
   const [quantity, setQuantity] = useState("1");
   const mode = useQuery({
     queryKey: ["payment-mode", account],
@@ -81,12 +83,23 @@ export function PartnerCheckout({ account }: { account: string }) {
   });
   const disabled = checkout.isPending || !mode.isSuccess;
   const buy = (sku: Product, qty = 1) => {
-    checkout.mutate({ order: crypto.randomUUID(), sku, quantity: qty });
+    checkout.mutate({ order: crypto.randomUUID(), sku, quantity: qty, method });
   };
   const qty = Number(quantity);
   return (
     <section className="partner-pay">
       <h3>{mode.data ? "Онлайн-оплата тестовыми средствами" : "Онлайн-оплата"}</h3>
+      {!pending || finished ? (
+        <fieldset className="pay-methods" disabled={checkout.isPending}>
+          <legend>Способ оплаты</legend>
+          {([["sbp", "СБП"], ["bank_card", "Банковская карта"], ["tinkoff_bank", "T-Pay"]] as const).map(([value, label]) => (
+            <label key={value}>
+              <input type="radio" name="payment-method" value={value} checked={method === value} onChange={() => setMethod(value)} />
+              <span>{label}</span>
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
       {pending && !finished ? (
         <div className="pay-pending">
           <span className="pay-status">
@@ -127,7 +140,7 @@ export function PartnerCheckout({ account }: { account: string }) {
             <article>
               <h4>Ваш заказ на одну работу</h4>
               <p>За вами сохранена цена 10 ₽.</p>
-              <Button disabled={disabled} onClick={() => checkout.mutate({ order: reserved.data!, sku: "single", quantity: 1, price: 10 })}>
+              <Button disabled={disabled} onClick={() => checkout.mutate({ order: reserved.data!, sku: "single", quantity: 1, price: 10, method })}>
                 Продолжить оплату 10 ₽
               </Button>
             </article>
