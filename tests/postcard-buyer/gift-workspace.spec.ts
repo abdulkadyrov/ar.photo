@@ -1,0 +1,387 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { createCanvas } from "canvas";
+
+const api = "https://postcard-api.test";
+const uuid = (n: number) => "11111111-1111-4111-8111-" + String(n).padStart(12, "0");
+const account = uuid(1),
+  cardId = uuid(2),
+  order = uuid(3),
+  marker = uuid(4),
+  shop = uuid(5);
+const token = "ab".repeat(16);
+const now = "2026-12-01T12:00:00Z";
+const kinder = {
+  format: "Kinder",
+  title: "Именной Kinder",
+  category: "Шоколад",
+  featured: true,
+  cover: "gift-catalog/kinder-cover.webp",
+  version: 1,
+};
+const materials = {
+  reference: "gift-catalog/kinder-reference.webp",
+  mockup: "gift-catalog/kinder-mockup.webp",
+  prompt: "Подготовьте наклейку",
+  version: 1,
+};
+
+async function authenticated(page: Page) {
+  const user = {
+    id: uuid(8),
+    aud: "authenticated",
+    role: "authenticated",
+    email: "studio@example.test",
+    user_metadata: { material_rights_version: "rights-v1" },
+    app_metadata: {},
+    created_at: now,
+  };
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const jwt =
+    [
+      { alg: "HS256", typ: "JWT" },
+      { sub: user.id, role: "authenticated", exp },
+    ]
+      .map((v) => Buffer.from(JSON.stringify(v)).toString("base64url"))
+      .join(".") + ".fixture";
+  await page.addInitScript((session) => localStorage.setItem("sb-postcard-api-auth-token", JSON.stringify(session)), {
+    access_token: jwt,
+    refresh_token: "fixture",
+    expires_in: 3600,
+    expires_at: exp,
+    token_type: "bearer",
+    user,
+  });
+}
+
+function entitlements(used: number) {
+  return {
+    accountId: account,
+    accountName: "Студия",
+    accountStatus: "active",
+    memberRole: "owner",
+    canWrite: true,
+    permissions: Object.fromEntries(
+      ["upload", "edit", "publish", "delete", "analytics", "manage_groups", "manage_team"].map((k) => [k, true]),
+    ),
+    plan: { id: uuid(9), code: "gift", name: "Подарки", description: null },
+    subscription: { status: "active", startsAt: now, expiresAt: null, gracePeriodEndsAt: null },
+    limits: {
+      arItems: 3,
+      groups: null,
+      projects: null,
+      videoDurationSeconds: 120,
+      maxVideoBytes: 104857600,
+      storageBytes: null,
+      teamMembers: null,
+    },
+    usage: { arItems: used, groups: 0, projects: 0, storageBytes: 0, teamMembers: 1, pendingInvitations: 0 },
+  };
+}
+
+async function partnerApi(page: Page, alreadyPrinted: boolean) {
+  await authenticated(page);
+  const state = { batches: Number(alreadyPrinted), attachments: Number(alreadyPrinted), puts: 0 };
+  let videoState = "available";
+  const uploadBodies: Buffer[] = [];
+  const batch = {
+    account_id: account,
+    id: order,
+    template_code: "milka-gift",
+    name: "Именной Kinder",
+    product_type: "Именной подарок · Kinder",
+    quantity: 1,
+    request_id: uuid(10),
+    created_at: now,
+  };
+  const canonical = createCanvas(1200, 1800).toBuffer("image/png");
+  const writes: string[] = [];
+  await page.route(api + "/**", async (route) => {
+    const req = route.request(),
+      url = new URL(req.url()),
+      name = url.pathname.split("/").pop();
+    const json = (body: unknown) => route.fulfill({ json: body });
+    if (req.method() === "OPTIONS")
+      return route.fulfill({
+        status: 204,
+        headers: {
+          "access-control-allow-origin": "*",
+          "access-control-allow-headers": "*",
+          "access-control-allow-methods": "GET,POST,PUT,OPTIONS",
+        },
+      });
+    if (url.pathname.includes("/functions/v1/postcard-buyer")) {
+      if (req.method() === "PUT") {
+        state.puts++;
+        const body = req.postDataBuffer();
+        expect(body).not.toBeNull();
+        uploadBodies.push(body!);
+        return route.fulfill({ status: !alreadyPrinted && state.puts === 1 ? 503 : 200, json: {} });
+      }
+      const data = req.postDataJSON();
+      writes.push(data.action);
+      expect(data.publicToken).toBe(token);
+      if (data.action === "claim") {
+        expect(data.shopCode).toBe("0042");
+        videoState = "claimed";
+      }
+      if (data.action === "upload") {
+        expect(data.mode).toBe("full");
+        return json({
+          uploadId: uuid(7),
+          video: { signedUrl: api + "/functions/v1/postcard-buyer/upload/" + token + "/" + uuid(7) },
+        });
+      }
+      if (data.action === "completeUpload") videoState = "processing";
+      return json({
+        card: {
+          publicToken: token,
+          giftFormat: "Kinder",
+          templateCode: "milka-gift",
+          title: "Kinder",
+          state: videoState,
+          mode: "full",
+          frame: { x: 0, y: 0, width: 1, height: 1 },
+        },
+        limits: { maxVideoBytes: 104857600, maxVideoSeconds: 120 },
+        owned: videoState !== "available",
+        jobs: [],
+      });
+    }
+    if (url.pathname.includes("/storage/v1/object/sign/")) {
+      if (req.method() === "POST") return json({ signedURL: "/object/sign/markers-private/final.png?token=fixture" });
+      return route.fulfill({ contentType: "image/png", body: canonical });
+    }
+    switch (name) {
+      case "profiles":
+        return json({ account_id: account, is_active: true });
+      case "get_admin_access":
+        return json({ isSuperadmin: false, mfaVerified: false });
+      case "get_account_entitlements":
+        return json(entitlements(state.attachments));
+      case "gift_catalog_list":
+        return json([kinder]);
+      case "gift_catalog_materials":
+        return json(materials);
+      case "postcard_batches":
+        return json(url.searchParams.has("id") ? batch : state.batches ? [batch] : []);
+      case "postcard_create_shop":
+        return json({ id: shop, account_id: account, name: "Подарки", address: "", created_at: now });
+      case "gift_create_product_batch":
+        state.batches++;
+        return json(batch);
+      case "postcard_cards":
+        return json([
+          {
+            id: cardId,
+            account_id: account,
+            batch_id: order,
+            ordinal: 1,
+            public_token: token,
+            shop_id: shop,
+            print_marker_asset_id: state.attachments ? marker : null,
+            sold_at: null,
+            activated_at: videoState === "available" ? null : now,
+            ar_item_id: null,
+            created_at: now,
+          },
+        ]);
+      case "postcard_prepare_batch":
+        return json({ project_id: uuid(6), group_id: uuid(12) });
+      // Simulate a deduplicated marker upload; the credit-bearing attach call still runs.
+      case "begin_media_upload":
+        return json({ status: "finalized", asset_id: marker });
+      case "media_assets":
+        return json({ id: marker, storage_bucket: "markers-private", storage_path: "final.png" });
+      case "postcard_attach_print_marker":
+        state.attachments++;
+        return json({});
+      case "postcard_get_shop_code":
+        return json("0042");
+      default:
+        return route.fulfill({ status: 404, json: { error: "Unhandled endpoint " + name } });
+    }
+  });
+  return { state, uploadBodies, writes };
+}
+
+test("partner keeps the selected soundtrack and retries video on the same printed gift", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 319, height: 760 });
+  const { state, uploadBodies, writes } = await partnerApi(page, false);
+  await page.goto("./gifts");
+  await page.getByRole("searchbox", { name: "Найти подарок" }).fill("Kinder");
+  await page.getByRole("link", { name: kinder.title, exact: true }).click();
+  await page.getByRole("checkbox", { name: /Подтверждаю право/ }).check();
+  await page.locator('input[type=file][accept*="image"]').setInputFiles("public/gift-catalog/kinder-reference.webp");
+  await page.getByText("Добавить видео сейчас", { exact: true }).click();
+  await page.getByRole("button", { name: "Тёплые пожелания", exact: true }).click();
+  const file = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Моё видео с этим звуком" }).click();
+  await (await file).setFiles("test-assets/fixtures/h264-aac.mp4");
+  const tracks = page.locator(".gift-recipient-track");
+  await expect(tracks.nth(0)).toContainText("h264-aac.mp4");
+  await expect(tracks.nth(1)).toContainText("Тёплые пожелания");
+  await page.getByText("Получатель добавит позже", { exact: true }).click();
+  await page.getByText("Добавить видео сейчас", { exact: true }).click();
+  await expect(tracks.nth(0)).toContainText("h264-aac.mp4");
+  await expect(tracks.nth(1)).toContainText("Тёплые пожелания");
+  expect(state.batches).toBe(0);
+  expect(state.attachments).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath("partner-editor-319.png"), fullPage: true });
+  await page.getByRole("button", { name: "Сохранить наклейку и видео" }).click();
+  await page.getByRole("button", { name: "Повторить загрузку видео" }).click();
+  await expect(page.getByRole("heading", { name: "Готовая наклейка" })).toBeVisible();
+  await expect(page.getByText("Остаток пакета: 2")).toBeVisible();
+  expect(state.batches).toBe(1);
+  expect(state.attachments).toBe(1);
+  expect(state.puts).toBe(2);
+  expect(uploadBodies[1].equals(uploadBodies[0])).toBe(true);
+  expect(uploadBodies[1].equals(readFileSync("test-assets/fixtures/h264-aac.mp4"))).toBe(false);
+  expect(writes.filter((action) => action === "completeUpload")).toHaveLength(1);
+  await reviewAndReturn(page);
+  await page.getByRole("link", { name: "Вернуться в каталог" }).click();
+  await expect(page.getByRole("searchbox", { name: "Найти подарок" })).toHaveValue("Kinder");
+});
+
+test("partner adds a whole catalog video to a previously printed gift", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { state, uploadBodies } = await partnerApi(page, true);
+  await page.goto("./gifts?order=" + order);
+  await expect(page.getByRole("heading", { name: "Готовая наклейка" })).toBeVisible();
+  await page.getByRole("button", { name: "Добавить видео сейчас" }).click();
+  await page.getByRole("checkbox", { name: /Подтверждаю право/ }).check();
+  await page.getByRole("button", { name: "Под луной", exact: true }).click();
+  await page.getByRole("button", { name: "Взять ролик целиком" }).click();
+  await expect(page.locator(".gift-recipient-track").nth(1)).toContainText("Под луной");
+  await page.getByRole("button", { name: "Загрузить видео", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Проверить видео и опубликовать" })).toBeVisible();
+  await expect(page.getByText("Остаток пакета: 2")).toBeVisible();
+  expect(state).toEqual({ batches: 1, attachments: 1, puts: 1 });
+  expect(uploadBodies[0].equals(readFileSync("public/gift-media/moon.mp4"))).toBe(true);
+  await reviewAndReturn(page);
+});
+
+async function reviewAndReturn(page: Page) {
+  const original = page.url();
+  await page.getByRole("button", { name: "Проверить видео и опубликовать" }).click();
+  await expect(page).toHaveURL(new RegExp("/card/" + token + "$"));
+  const back = page.getByRole("link", { name: "Вернуться к наклейке" });
+  await expect(back).toHaveAttribute("href", new RegExp("order=" + order));
+  await back.click();
+  await expect(page).toHaveURL(original);
+  await expect(page.getByRole("heading", { name: "Готовая наклейка" })).toBeVisible();
+}
+
+test("administrator adds four images, edits, cancels deletion and removes one catalog entry", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await authenticated(page);
+  type Product = typeof kinder & { categoryCover?: string };
+  const products: Product[] = [kinder];
+  const files: Map<string, typeof materials> = new Map([[kinder.format, materials]]);
+  test.setTimeout(60_000);
+  let deletes = 0;
+  await page.route(api + "/**", async (route) => {
+    const req = route.request(),
+      name = new URL(req.url()).pathname.split("/").pop();
+    const json = (data: unknown) => route.fulfill({ json: data });
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204 });
+    switch (name) {
+      case "get_admin_access":
+        return json({ isSuperadmin: true, mfaVerified: true });
+      case "admin_get_overview":
+        return json({
+          accounts: { total: 1, active: 1, suspended: 0 },
+          users: { total: 1, active: 1 },
+          subscriptions: { active: 1, attention: 0 },
+          storageBytes: 0,
+          arItems: 0,
+          publishedItems: 0,
+          failedJobs: 0,
+        });
+      case "admin_list_accounts":
+      case "admin_get_processing_errors":
+      case "admin_get_audit_logs":
+        return json({ total: 0, items: [] });
+      case "admin_get_system_settings":
+      case "admin_list_plans":
+        return json([]);
+      case "gift_catalog_list":
+        return json(products);
+      case "gift_catalog_materials":
+        return json(files.get(req.postDataJSON().p_format));
+      case "admin_save_gift_catalog": {
+        const d = req.postDataJSON(),
+          index = products.findIndex((p) => p.format === d.p_format);
+        expect(d.p_version).toBe(index === -1 ? 0 : products[index].version);
+        for (const field of ["p_reference", "p_mockup", "p_cover", "p_category_cover"])
+          expect(d[field]).toMatch(/^data:image\/webp;base64,/);
+        const version = d.p_version + 1;
+        const next = {
+          format: d.p_format,
+          category: d.p_category,
+          title: d.p_title,
+          featured: d.p_featured,
+          cover: d.p_cover,
+          categoryCover: d.p_category_cover,
+          version,
+        };
+        if (index < 0) products.push(next);
+        else products[index] = next;
+        files.set(d.p_format, { reference: d.p_reference, mockup: d.p_mockup, prompt: d.p_prompt, version });
+        return json(true);
+      }
+      case "admin_delete_gift_catalog": {
+        const data = req.postDataJSON();
+        expect(data).toEqual({ p_format: "Тестовый формат", p_version: 2 });
+        products.splice(
+          products.findIndex((p) => p.format === data.p_format),
+          1,
+        );
+        deletes++;
+        return json(true);
+      }
+      default:
+        return route.fulfill({ status: 404, json: { error: "Unhandled endpoint " + name } });
+    }
+  });
+  await page.goto("./admin?section=gifts");
+  await page.getByRole("button", { name: "Добавить карточку" }).click();
+  await page.getByLabel("Формат для QR").fill("Тестовый формат");
+  await page.getByLabel("Название товара").fill("Подарочная плитка");
+  await page.getByLabel("Категория", { exact: true }).fill("Шоколад");
+  await page.getByLabel("Промпт для партнёра").fill("Сохраните формат наклейки");
+  for (const [label, asset] of [
+    ["Референс наклейки", "reference"],
+    ["Мокап готового подарка", "mockup"],
+    ["Обложка товара", "cover"],
+    ["Обложка категории", "category"],
+  ]) {
+    await page.getByLabel(label, { exact: true }).setInputFiles("public/gift-catalog/kinder-" + asset + ".webp");
+    await expect(page.locator(".admin-gift-form fieldset")).toBeEnabled();
+  }
+  await page.getByRole("button", { name: "Сохранить карточку" }).click();
+  await page.getByRole("button", { name: "Редактировать Подарочная плитка" }).click();
+  await expect(page.getByLabel("Формат для QR")).toBeDisabled();
+  await expect(page.getByLabel("Промпт для партнёра")).toHaveValue("Сохраните формат наклейки");
+  await page.getByLabel("Название товара").fill("Плитка с именем");
+  await page.getByRole("button", { name: "Сохранить карточку" }).click();
+  await page.getByLabel("Поиск по каталогу").fill("Плитка");
+  await expect(page.getByRole("heading", { name: kinder.title })).toHaveCount(0);
+  const remove = page.getByRole("button", { name: "Удалить Плитка с именем" });
+  await remove.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Отмена" }).click();
+  expect(deletes).toBe(0);
+  await remove.click();
+  await expect(dialog).toContainText("QR");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath("admin-confirm-390.png") });
+  await dialog.getByRole("button", { name: "Удалить карточку" }).click();
+  await expect(remove).toHaveCount(0);
+  expect(deletes).toBe(1);
+  await page.getByLabel("Поиск по каталогу").fill("");
+  await expect(page.getByRole("heading", { name: kinder.title })).toBeVisible();
+});

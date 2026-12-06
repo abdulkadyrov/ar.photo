@@ -1,6 +1,6 @@
 import { ArrowDownToLine, ArrowLeft, Copy, ExternalLink, Search } from "lucide-react";
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams, useLocation, useNavigate } from "react-router-dom";
 import { useGiftMaterials, type GiftProduct } from "./giftCatalog";
 
 import { giftLink } from "./giftLink";
@@ -29,6 +29,7 @@ export function GiftCatalogView({ products }: { products: GiftProduct[] }) {
         {items.map((product) => (
           <Link
             className="gift-tile"
+            state={{ fromGiftCatalog: true }}
             key={product.format}
             to={giftLink(params, { product: product.format, order: null })}
           >
@@ -129,9 +130,21 @@ export function GiftCatalogView({ products }: { products: GiftProduct[] }) {
 }
 
 export function GiftDetailHeader({ title, back }: { title: string; back: ReturnType<typeof giftLink> }) {
+  const location = useLocation();
+  const navigate = useNavigate();
   return (
     <header className="gift-detail-header">
-      <Link to={back} aria-label="Вернуться в каталог">
+      <Link
+        to={back}
+        replace
+        aria-label="Вернуться в каталог"
+        onClick={(event) => {
+          if (location.state?.fromGiftCatalog && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+            event.preventDefault();
+            navigate(-1);
+          }
+        }}
+      >
         <ArrowLeft size={20} />
         Каталог
       </Link>

@@ -23,9 +23,11 @@
   margin-top: 1rem;
   min-width: 0;
 }
-.gift-order-fields > label {
+.gift-upload {
   display: grid;
-  gap: 0.4rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  gap: 0.5rem;
   font-weight: 650;
 }
 .gift-order-fields input:not([type]),
@@ -501,4 +503,22 @@
   .workspace-shell:has(.gift-workspace) .mobile-create-icon {
     background: var(--gift-accent);
   }
+}
+
+.gift-artwork-inputs,
+.gift-partner-video {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.gift-artwork-inputs {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.gift-partner-video .gift-filters {
+  flex-wrap: wrap;
+}
+.gift-partner-video [hidden] {
+  display: none;
 }

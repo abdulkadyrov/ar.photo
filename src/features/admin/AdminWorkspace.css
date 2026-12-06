@@ -2523,3 +2523,209 @@
 .admin-gift-form label:has(input[type="checkbox"]) {
   display: flex;
 }
+.admin-gift-page :is(h1, h2, label, p) {
+  overflow-wrap: anywhere;
+}
+.admin-gift-page .admin-page-heading {
+  flex-wrap: wrap;
+}
+.admin-gift-page .admin-gift-search,
+.admin-gift-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.admin-gift-search {
+  max-width: 32rem;
+}
+.admin-gift-search input,
+.admin-gift-form :is(input:not([type="checkbox"]), textarea) {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--admin-line);
+  border-radius: 8px;
+  background: #fffefa;
+  padding: 10px;
+  font-size: 16px;
+  font-weight: 400;
+}
+.admin-gift-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 14px;
+}
+.admin-gift-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+  border: 1px solid var(--admin-line);
+  background: #fffdf7;
+  border-radius: 12px;
+}
+.admin-gift-card > img {
+  width: 100%;
+  aspect-ratio: 1.6;
+  height: auto;
+  object-fit: cover;
+  background: #f3eee2;
+}
+.admin-gift-card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+}
+.admin-gift-card-body > p {
+  font-size: 13px;
+  color: var(--admin-muted);
+}
+.admin-gift-card-body > h2 {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.admin-gift-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+.admin-gift-delete,
+.admin-gift-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: 6px;
+  color: var(--admin-accent);
+}
+.admin-gift-delete {
+  width: 44px;
+  color: #963e36;
+  border-radius: 8px;
+}
+.admin-gift-delete:hover,
+.admin-gift-delete:focus-visible {
+  background: #fbeee9;
+}
+.admin-gift-images {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.admin-gift-images > label {
+  align-content: start;
+  grid-template-rows: auto 1fr auto;
+  background: #f8f5ec;
+  padding: 10px;
+  border-radius: 8px;
+}
+.admin-gift-upload {
+  position: relative;
+  grid-row: 3;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border: 1px solid var(--admin-line);
+  border-radius: 8px;
+  color: var(--admin-accent);
+  background: #fffefa;
+  text-align: center;
+}
+.admin-gift-upload:focus-within {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 2px;
+}
+.admin-gift-upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.admin-gift-images img {
+  height: 104px;
+  width: 100%;
+  object-fit: contain;
+}
+.admin-gift-form {
+  max-width: 54rem;
+}
+.admin-gift-form fieldset {
+  margin: 0;
+  max-width: none;
+}
+.admin-gift-form label:has(input[type="checkbox"]) {
+  align-items: center;
+  gap: 8px;
+}
+.admin-gift-form fieldset > .btn {
+  justify-self: start;
+}
+.admin-gift-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(calc(100% - 30px), 26rem);
+  padding: 22px;
+  max-height: 85dvh;
+  overflow: auto;
+  border: 1px solid var(--admin-line);
+  border-radius: 12px;
+  background: #fffdf7;
+  color: inherit;
+}
+.admin-gift-dialog::backdrop {
+  background: #14271fcc;
+}
+.admin-gift-dialog h2 {
+  font-size: 20px;
+  font-weight: 700;
+}
+.admin-gift-dialog p {
+  margin: 12px 0;
+  line-height: 1.5;
+}
+.admin-gift-dialog > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+@media (max-width: 650px) {
+  .admin-gift-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .admin-gift-card-body {
+    padding: 8px;
+    gap: 4px;
+  }
+  .admin-gift-card-body h2 {
+    font-size: 15px;
+  }
+  .admin-gift-card-actions {
+    gap: 2px;
+    flex-wrap: wrap;
+  }
+  .admin-gift-card-actions > .btn {
+    padding-inline: 5px;
+    font-size: 12px;
+    gap: 3px;
+  }
+  .admin-gift-card-actions > .btn svg {
+    display: none;
+  }
+  .admin-gift-card-body > p {
+    font-size: 11px;
+  }
+  .admin-gift-images {
+    grid-template-columns: 1fr;
+  }
+}

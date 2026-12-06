@@ -70,6 +70,7 @@ const adminNavigation = [
   { id: "analytics", label: "Аналитика", icon: BarChart3 },
   { id: "activity", label: "Активность", icon: Activity },
   { id: "items", label: "Контент", icon: Images },
+  { id: "gifts", label: "Именные подарки", icon: PackagePlus },
   { id: "errors", label: "Обработка", icon: Layers3 },
   { id: "storage", label: "Хранилище", icon: Database },
   { id: "settings", label: "Настройки", icon: Settings },
@@ -108,6 +109,10 @@ export function AppShell({
   const adminTo = (id: string) => {
     const next = new URLSearchParams(location.search);
     next.set("section", id);
+    if (id !== section) {
+      next.delete("giftEditor");
+      next.delete("giftFormat");
+    }
     return `/admin?${next}`;
   };
   const createMenu = useRef<HTMLDialogElement>(null);

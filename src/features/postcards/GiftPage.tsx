@@ -1,9 +1,9 @@
 import { ConsentDetails } from "../../shared/ui/ConsentDetails";
 import "./gift.css";
 import { Crown, ImagePlus } from "lucide-react";
-import { useEffect, useState, useRef } from "react";
+import { lazy, Suspense, useEffect, useState, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { AppShell } from "../../app/layout/AppShell";
 import { Button, Panel } from "../../shared/ui";
 import { getSupabaseBrowserClient } from "../../shared/api/supabase";
@@ -21,6 +21,13 @@ import { batchSchema } from "./postcardModel";
 import { readPrintPngSize, createPostcardPdf } from "./postcardPrint";
 import { savePrintMarker } from "./savePrintMarker";
 
+import type { PreparedGiftVideo } from "./PartnerGiftVideo";
+import { useBuyerDepartureGuard } from "./buyer/useBuyerDepartureGuard";
+import type { PendingUpload } from "./buyer/uploadGiftVideo";
+import type { PostcardCard } from "./postcardModel";
+import { postcardVideoMaxBytes } from "./buyer/postcardBuyerMedia";
+
+const PartnerGiftVideo = lazy(() => import("./PartnerGiftVideo"));
 const prefix = "Именной подарок · ";
 export default function GiftPage() {
   const auth = useAuth();
@@ -34,6 +41,7 @@ export default function GiftPage() {
         <GiftOrders
           key={workspace.data.accountId}
           account={workspace.data.accountId}
+          canManage={auth.mode !== "demo" && ["owner", "manager", "superadmin"].includes(workspace.data.memberRole)}
           writable={
             auth.mode !== "demo" &&
             workspace.data.canWrite &&
@@ -54,8 +62,9 @@ export default function GiftPage() {
     </AppShell>
   );
 }
-function GiftOrders({ account, writable }: { account: string; writable: boolean }) {
+function GiftOrders({ account, writable, canManage }: { account: string; writable: boolean; canManage: boolean }) {
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
   const id = params.get("order");
   const orders = useQuery({
     queryKey: ["gift-orders", account],
@@ -124,9 +133,17 @@ function GiftOrders({ account, writable }: { account: string; writable: boolean 
               product={product}
               format={selected}
               writable={writable}
-              onSaved={async (savedId) => {
+              canManage={canManage}
+              limits={{
+                maxVideoBytes: Math.min(
+                  balance.data?.limits.maxVideoBytes ?? postcardVideoMaxBytes,
+                  postcardVideoMaxBytes,
+                ),
+                maxVideoSeconds: Math.min(balance.data?.limits.videoDurationSeconds ?? 120, 120),
+              }}
+              onSaved={async (savedId, videoAttached) => {
                 const next = giftLink(params, { order: savedId, product: null, draft: null });
-                setParams(next.search, { replace: true });
+                setParams(next.search, { replace: true, state: { ...location.state, videoAttached } });
                 await Promise.all([
                   orders.refetch(),
                   cache.invalidateQueries({ queryKey: ["gift-marker", account, savedId] }),
@@ -164,8 +181,10 @@ function GiftOrders({ account, writable }: { account: string; writable: boolean 
           ) : (
             orders.data?.map((o) => (
               <p key={o.id}>
-                <Link to={giftLink(params, { order: o.id, product: null })}>{o.name}</Link> ·{" "}
-                {o.product_type?.slice(prefix.length)}
+                <Link state={{ fromGiftCatalog: true }} to={giftLink(params, { order: o.id, product: null })}>
+                  {o.name}
+                </Link>{" "}
+                · {o.product_type?.slice(prefix.length)}
               </p>
             ))
           )}
@@ -180,17 +199,22 @@ function GiftEditor({
   format,
   product,
   writable,
+  canManage,
   onSaved,
+  limits,
 }: {
   account: string;
   order: string | null;
   format: string;
   product?: GiftProduct;
   writable: boolean;
-  onSaved: (id: string) => Promise<void>;
+  canManage: boolean;
+  limits: { maxVideoBytes: number; maxVideoSeconds: number };
+  onSaved: (id: string, videoAttached: boolean) => Promise<void>;
 }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
   const [request] = useState(() => {
     const draft = params.get("draft");
     return draft && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(draft) ? draft : crypto.randomUUID();
@@ -202,11 +226,23 @@ function GiftEditor({
   const [readable, setReadable] = useState(false);
   const draftId = useRef<string | null>(order);
   const uploadId = useRef<string | null>(null);
+  const [videoNow, setVideoNow] = useState(false);
+  const [video, setVideo] = useState<PreparedGiftVideo>();
+  const [preparing, setPreparing] = useState(false);
+  const [markerSaved, setMarkerSaved] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const pendingUpload = useRef<PendingUpload | null>(null);
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), []);
   const [pdf, setPdf] = useState("");
   const [width, setWidth] = useState(80);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const lock = useRef(false);
+  const allowInternalNavigation = useBuyerDepartureGuard(
+    Boolean((videoNow && video) || busy || preparing),
+    busy || preparing,
+  );
   const saved = useQuery({
     queryKey: ["gift-marker", account, order],
     enabled: !!order,
@@ -232,7 +268,7 @@ function GiftEditor({
   });
   const code = useQuery({
     queryKey: ["gift-activation", account, order],
-    enabled: !!saved.data?.blob && !saved.data.card.activated_at,
+    enabled: canManage && !!saved.data?.blob && !saved.data.card.activated_at,
     queryFn: async () => (await getPostcardRepository()).getShopCode(account, saved.data!.card.shop_id ?? account),
   });
   useEffect(() => {
@@ -277,14 +313,67 @@ function GiftEditor({
       if (url) URL.revokeObjectURL(url);
     };
   }, [saved.data, width]);
+  async function sendVideo(card: PostcardCard, shopId: string, signal: AbortSignal) {
+    if (!video) throw new Error("Выберите ролик.");
+    const [{ PostcardBuyerApi }, { readEditToken, createEditToken }, { uploadGiftVideo }] = await Promise.all([
+      import("./buyer/postcardBuyerApi"),
+      import("./buyer/postcardBuyerAccess"),
+      import("./buyer/uploadGiftVideo"),
+    ]);
+    const api = new PostcardBuyerApi();
+    let token = readEditToken(card.public_token);
+    if (!card.activated_at) {
+      const shopCode = code.data ?? (await (await getPostcardRepository()).getShopCode(account, shopId));
+      token ??= createEditToken(card.public_token);
+      await api.claim(card.public_token, shopCode, token, signal);
+    }
+    if (!token) throw new Error("Подарок уже активирован. Откройте сохранённую личную ссылку управления.");
+    await uploadGiftVideo(
+      api,
+      card.public_token,
+      token,
+      "full",
+      video,
+      video.metadata.sha256 + ":full",
+      pendingUpload,
+      signal,
+      setUploadProgress,
+    );
+  }
   async function save() {
-    if (!writable || !file || !consent || lock.current) return;
+    const existing = saved.data?.blob && saved.data.card;
+    if (
+      !canManage ||
+      (!existing && (!writable || !file)) ||
+      !consent ||
+      lock.current ||
+      preparing ||
+      (videoNow && !video)
+    )
+      return;
+    const operation = new AbortController();
+    controller.current = operation;
     lock.current = true;
     setBusy(true);
     setError("");
     try {
+      if (existing && order) {
+        setMarkerSaved(true);
+        await sendVideo(existing, existing.shop_id ?? account, operation.signal);
+        await allowInternalNavigation(() => onSaved(order, true));
+        setMarkerSaved(false);
+        setVideoNow(false);
+        setVideo(undefined);
+        return;
+      }
       if (!order && params.get("draft") !== request)
-        setParams(giftLink(params, { draft: request }).search, { replace: true, preventScrollReset: true });
+        allowInternalNavigation(() =>
+          setParams(giftLink(params, { draft: request }).search, {
+            replace: true,
+            preventScrollReset: true,
+            state: location.state,
+          }),
+        );
       const repo = await getPostcardRepository();
       const shop = await repo.createShop(account, { name: "Именные подарки", address: "" }, account);
       const id =
@@ -318,20 +407,25 @@ function GiftEditor({
           data.project_id,
           data.group_id,
           card,
-          await renderGift(file, placement, card.public_token),
-          new AbortController().signal,
+          await renderGift(file!, placement, card.public_token),
+          operation.signal,
           undefined,
           (uploadId.current ??= crypto.randomUUID()),
         );
       }
+      setMarkerSaved(true);
+      if (videoNow) await sendVideo(card, card.shop_id ?? shop.id, operation.signal);
       if (order) await saved.refetch();
-      await onSaved(id);
+      operation.signal.throwIfAborted();
+      await allowInternalNavigation(() => onSaved(id, videoNow));
     } catch (e) {
       if (e instanceof MediaRepositoryError && e.code === "expired") uploadId.current = null;
       setError(e instanceof Error ? e.message : "Не удалось сохранить заказ. Повторите попытку.");
     } finally {
+      controller.current = null;
       lock.current = false;
       setBusy(false);
+      setUploadProgress(null);
     }
   }
   if (order && saved.isPending) return <p role="status">Открываем заказ…</p>;
@@ -342,6 +436,64 @@ function GiftEditor({
       </p>
     );
   const ready = saved.data?.blob;
+  const videoPicker = (
+    <section className="gift-partner-video gift-recipient" aria-label="Видео для оживления">
+      <h2>Видео для оживления</h2>
+      <div className="gift-filters" role="group" aria-label="Когда добавить видео">
+        <button
+          type="button"
+          aria-pressed={!videoNow}
+          disabled={busy || preparing || markerSaved}
+          onClick={() => setVideoNow(false)}
+        >
+          Получатель добавит позже
+        </button>
+        <button type="button" aria-pressed={videoNow} disabled={busy || preparing} onClick={() => setVideoNow(true)}>
+          Добавить видео сейчас
+        </button>
+      </div>
+      {(videoNow || video) && (
+        <div hidden={!videoNow}>
+          {!consent && <p>Подтвердите право на материалы, чтобы выбрать своё видео или ролик из каталога.</p>}
+          <Suspense fallback={<p role="status">Открываем редактор видео…</p>}>
+            <PartnerGiftVideo
+              consent={consent}
+              disabled={busy}
+              limits={limits}
+              onPreparing={setPreparing}
+              onPrepared={setVideo}
+            />
+          </Suspense>
+        </div>
+      )}
+    </section>
+  );
+  const consentField = (
+    <div className="gift-permission">
+      <label>
+        <input
+          type="checkbox"
+          checked={consent}
+          onChange={(e) => {
+            setConsent(e.target.checked);
+            if (!e.target.checked) {
+              if (!saved.data?.blob) setPreview("");
+              setFile(undefined);
+              setReadable(false);
+              setVideo(undefined);
+              setVideoNow(false);
+              setPreparing(false);
+            }
+          }}
+        />
+        <span>Подтверждаю право использовать материалы этого подарка и показывать их по QR-коду.</span>
+      </label>
+      <ConsentDetails>
+        Заказчик загружает фотографии, видео и звук, которые вправе использовать, и получает необходимые согласия
+        изображённых людей или их законных представителей.
+      </ConsentDetails>
+    </div>
+  );
   return (
     <Panel className="gift-editor">
       {ready ? <h2>Готовая наклейка</h2> : product ? <GiftMaterialsPanel product={product} /> : null}
@@ -380,109 +532,102 @@ function GiftEditor({
           )}
           <p>Ролик можно добавить сейчас или после печати. QR на наклейке останется тем же.</p>
           {saved.data.card.ar_item_id && <p>Работа уже учтена в пакете. Добавление видео не меняет остаток.</p>}
-          {code.data && (
+          {code.data && !saved.data.card.activated_at && (
             <p>
               Код для первой загрузки: <strong>{code.data}</strong>. Передайте его покупателю отдельно.
             </p>
           )}
           {code.isError && <button onClick={() => void code.refetch()}>Повторить получение кода</button>}
-          <Button
-            disabled={busy || (!saved.data.card.activated_at && !code.data)}
-            onClick={async () => {
-              const card = saved.data!.card;
-              if (lock.current) return;
-              lock.current = true;
-              setBusy(true);
-              setError("");
-              try {
-                if (!card.activated_at) {
-                  const { readEditToken, createEditToken } = await import("./buyer/postcardBuyerAccess");
-                  const { PostcardBuyerApi } = await import("./buyer/postcardBuyerApi");
-                  await new PostcardBuyerApi().claim(
-                    card.public_token,
-                    code.data!,
-                    readEditToken(card.public_token) ?? createEditToken(card.public_token),
-                  );
-                }
-                navigate("/card/" + card.public_token);
-              } catch {
-                setError("Не удалось открыть загрузку. Проверьте подписку и остаток оживлений.");
-              } finally {
-                lock.current = false;
-                setBusy(false);
-              }
-            }}
-          >
-            {saved.data.card.activated_at ? "Открыть подарок" : "Добавить видео сейчас"}
-          </Button>
+          {saved.data.card.activated_at && !(markerSaved && videoNow) ? (
+            <>
+              {location.state?.videoAttached && (
+                <p role="status">
+                  Видео отправлено на обработку. Проверьте предпросмотр и нажмите «Сохранить открытку», чтобы
+                  опубликовать подарок.
+                </p>
+              )}
+              <Button
+                onClick={() => navigate("/card/" + saved.data!.card.public_token, { state: { fromGiftOrder: order } })}
+              >
+                {location.state?.videoAttached ? "Проверить видео и опубликовать" : "Открыть подарок"}
+              </Button>
+            </>
+          ) : (
+            <>
+              {canManage && (code.data || markerSaved) && videoPicker}
+              {canManage && videoNow && (
+                <>
+                  {consentField}
+                  <Button disabled={busy || preparing || !consent || !video} onClick={() => void save()}>
+                    {busy ? "Загружаем…" : error ? "Повторить загрузку видео" : "Загрузить видео"}
+                  </Button>
+                  {uploadProgress !== null && <p role="status">Загружаем видео: {uploadProgress}%</p>}
+                </>
+              )}
+            </>
+          )}
         </>
       ) : (
         <fieldset disabled={busy || (!writable && !!order)} className="gift-order-fields">
           <h2>Загрузите результат из ChatGPT</h2>
           <p>Поместите QR на готовый макет. По нему получатель добавит видео и сможет оживить напечатанный подарок.</p>
-          <div className="gift-permission">
-            <label>
+          <fieldset className="gift-artwork-inputs" disabled={markerSaved}>
+            {consentField}
+            <label className="gift-upload">
+              <ImagePlus aria-hidden="true" size={26} />
+              <strong>Готовое изображение</strong>
+              <small>{!consent ? "Сначала подтвердите право на материалы" : file?.name || "JPEG, PNG или WebP"}</small>
+              <span>{file ? "Заменить изображение" : "Выбрать изображение"}</span>
               <input
-                type="checkbox"
-                checked={consent}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={!consent}
                 onChange={(e) => {
-                  setConsent(e.target.checked);
-                  if (!e.target.checked) {
-                    setPreview("");
+                  setError("");
+                  setPreview("");
+                  const selected = e.target.files?.[0];
+                  e.target.value = "";
+                  uploadId.current = null;
+                  setReadable(false);
+                  setPlacement(defaultQr);
+                  if (selected && !["image/jpeg", "image/png", "image/webp"].includes(selected.type)) {
+                    setError("Выберите изображение JPEG, PNG или WebP.");
                     setFile(undefined);
-                    setReadable(false);
-                  }
+                  } else setFile(selected);
                 }}
               />
-              <span>Подтверждаю право использовать материалы этого подарка и показывать их по QR-коду.</span>
             </label>
-            <ConsentDetails>
-              Заказчик загружает фотографии, видео и звук, которые вправе использовать, и получает необходимые согласия
-              изображённых людей или их законных представителей.
-            </ConsentDetails>
-          </div>
-          <label className="gift-upload">
-            <ImagePlus aria-hidden="true" size={26} />
-            <strong>Готовое изображение</strong>
-            <small>{!consent ? "Сначала подтвердите право на материалы" : file?.name || "JPEG, PNG или WebP"}</small>
-            <span>{file ? "Заменить изображение" : "Выбрать изображение"}</span>
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              disabled={!consent}
-              onChange={(e) => {
-                setError("");
-                setPreview("");
-                const selected = e.target.files?.[0];
-                e.target.value = "";
-                uploadId.current = null;
-                setReadable(false);
-                setPlacement(defaultQr);
-                if (selected && !["image/jpeg", "image/png", "image/webp"].includes(selected.type)) {
-                  setError("Выберите изображение JPEG, PNG или WebP.");
-                  setFile(undefined);
-                } else setFile(selected);
-              }}
-            />
-          </label>
-          {file && preview && (
-            <GiftQrEditor
-              url={preview}
-              qr={placement}
-              onChange={(next) => {
-                uploadId.current = null;
-                setPlacement(next);
-              }}
-              onLoad={() => setReadable(true)}
-              onError={(message) => {
-                setReadable(false);
-                setError(message);
-              }}
-            />
-          )}
+            {file && preview && (
+              <GiftQrEditor
+                url={preview}
+                qr={placement}
+                onChange={(next) => {
+                  uploadId.current = null;
+                  setPlacement(next);
+                }}
+                onLoad={() => setReadable(true)}
+                onError={(message) => {
+                  setReadable(false);
+                  setError(message);
+                }}
+              />
+            )}
+          </fieldset>
+          {videoPicker}
+          {uploadProgress !== null && <p role="status">Загружаем видео: {uploadProgress}%</p>}
+          {markerSaved && error && <p>Наклейка сохранена. Повторная загрузка видео не расходует работу.</p>}
           <p className="gift-cost">Сохранение наклейки расходует одну работу из пакета, даже без видео.</p>
-          <Button disabled={!writable || !preview || !file || !readable || !consent} onClick={() => void save()}>
-            {busy ? "Сохраняем…" : "Сохранить наклейку с QR"}
+          <Button
+            disabled={!writable || !preview || !file || !readable || !consent || preparing || (videoNow && !video)}
+            onClick={() => void save()}
+          >
+            {busy
+              ? "Сохраняем…"
+              : videoNow
+                ? markerSaved
+                  ? "Повторить загрузку видео"
+                  : "Сохранить наклейку и видео"
+                : "Сохранить наклейку с QR"}
           </Button>
         </fieldset>
       )}
