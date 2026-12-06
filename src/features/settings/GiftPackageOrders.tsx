@@ -60,101 +60,110 @@ export function GiftPackageOrders({ accountId }: { accountId?: string }) {
   });
   if (!client) return null;
   const pending = orders.data?.some((order) => order.state === "pending");
+  const Manual = accountId ? "details" : "div";
   return (
     <Panel>
       <section id="gift-packages">
-        <h2>{accountId ? "Подписка и дополнительные оживления" : "Заявки продавцов на оплату"}</h2>
+        {!accountId && <h2>Заявки продавцов на оплату</h2>}
         {accountId && <PartnerCheckout key={accountId} account={accountId} />}
-        {accountId && (
-          <p>
-            Для оплаты вручную выберите пакет ниже. Администратор согласует оплату и активирует его после получения
-            денег.
-          </p>
-        )}
-        {accountId && <YooTestCheckout account={accountId} />}
-        {orders.isPending && <p role="status">Загружаем заявки…</p>}
-        {(orders.isError || products.isError || action.isError) && (
-          <p role="alert">Не удалось обработать запрос. Проверьте доступ и актуальность пакета.</p>
-        )}
-        {orders.data?.map((order) => (
-          <div key={order.id}>
-            <strong>{accountId ? order.plan_name : order.account_name + " · " + order.plan_name}</strong>
+        <Manual className={accountId ? "pay-manual" : undefined}>
+          {accountId && <summary>Оплата через администратора</summary>}
+          {accountId && (
             <p>
-              {order.credits} оживлений · {cost(order.price)} ·{" "}
-              {order.state === "pending" ? "Ожидает оплаты" : order.state === "applied" ? "Начислено" : "Отклонено"}
+              Для оплаты вручную выберите пакет ниже. Администратор согласует оплату и активирует его после получения
+              денег.
             </p>
-            {!accountId &&
-              (confirm === order.id ? (
-                <>
-                  <p>
-                    Вы получили {cost(order.price)} от продавца «{order.account_name}»?
-                  </p>
-                  <Button disabled={action.isPending} onClick={() => action.mutate({ id: order.id, paid: true })}>
-                    Да, начислить пакет
-                  </Button>
-                  <Button variant="quiet" onClick={() => setConfirm(undefined)}>
-                    Назад
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Button disabled={action.isPending} onClick={() => setConfirm(order.id)}>
-                    Подтвердить оплату
-                  </Button>
-                  <Button
-                    variant="quiet"
-                    disabled={action.isPending}
-                    onClick={() => {
-                      if (window.confirm("Отклонить эту заявку?")) action.mutate({ id: order.id, paid: false });
-                    }}
-                  >
-                    Отклонить
-                  </Button>
-                </>
-              ))}
-          </div>
-        ))}
-        {!accountId && orders.data?.length === 0 && <p>Новых заявок нет.</p>}
-        {accountId &&
-          !pending &&
-          products.data
-            ?.filter((plan) => plan.code === "gift_monthly_25")
-            .map((plan) => (
-              <div key={plan.id}>
-                <strong>{plan.name}</strong>
-                <p>
-                  {plan.product_kind === "addon" ? "Дополнение" : "Подписка"} · {plan.ar_item_limit} оживлений ·{" "}
-                  {cost(plan.price_kopecks)}
-                  {plan.duration_days ? " · " + plan.duration_days + " дн." : ""}
-                </p>
-                <Button disabled={!orders.isSuccess || action.isPending} onClick={() => action.mutate({ id: plan.id })}>
-                  Запросить пакет
-                </Button>
-              </div>
-            ))}
-        {accountId && !pending && extra && (
-          <div>
-            <h3>Докупить оживления</h3>
-            <p>Каждое дополнительное фото — {cost(extra.price_kopecks)}.</p>
-            <label>
-              Количество{" "}
-              <input type="number" min="1" step="1" value={amount} onChange={(e) => setAmount(e.target.value)} />
-            </label>
-            {valid && (
+          )}
+          {accountId && <YooTestCheckout account={accountId} />}
+          {orders.isPending && <p role="status">Загружаем заявки…</p>}
+          {(orders.isError || products.isError || action.isError) && (
+            <p role="alert">Не удалось обработать запрос. Проверьте доступ и актуальность пакета.</p>
+          )}
+          {orders.data?.map((order) => (
+            <div key={order.id}>
+              <strong>{accountId ? order.plan_name : order.account_name + " · " + order.plan_name}</strong>
               <p>
-                {qty} × {cost(extra.price_kopecks)} = {cost(qty * extra.price_kopecks)}
+                {order.credits} оживлений · {cost(order.price)} ·{" "}
+                {order.state === "pending" ? "Ожидает оплаты" : order.state === "applied" ? "Начислено" : "Отклонено"}
               </p>
-            )}
-            <p>Остаток сохраняется после окончания подписки. Для новых оживлений нужна действующая подписка.</p>
-            <Button
-              disabled={!valid || !orders.isSuccess || action.isPending}
-              onClick={() => action.mutate({ id: "volume" })}
-            >
-              Запросить докупку
-            </Button>
-          </div>
-        )}
-        {accountId && products.data?.length === 0 && <p>Администратор пока не добавил платные пакеты с оживлениями.</p>}
+              {!accountId &&
+                (confirm === order.id ? (
+                  <>
+                    <p>
+                      Вы получили {cost(order.price)} от продавца «{order.account_name}»?
+                    </p>
+                    <Button disabled={action.isPending} onClick={() => action.mutate({ id: order.id, paid: true })}>
+                      Да, начислить пакет
+                    </Button>
+                    <Button variant="quiet" onClick={() => setConfirm(undefined)}>
+                      Назад
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button disabled={action.isPending} onClick={() => setConfirm(order.id)}>
+                      Подтвердить оплату
+                    </Button>
+                    <Button
+                      variant="quiet"
+                      disabled={action.isPending}
+                      onClick={() => {
+                        if (window.confirm("Отклонить эту заявку?")) action.mutate({ id: order.id, paid: false });
+                      }}
+                    >
+                      Отклонить
+                    </Button>
+                  </>
+                ))}
+            </div>
+          ))}
+          {!accountId && orders.data?.length === 0 && <p>Новых заявок нет.</p>}
+          {accountId &&
+            !pending &&
+            products.data
+              ?.filter((plan) => plan.code === "gift_monthly_25")
+              .map((plan) => (
+                <div key={plan.id}>
+                  <strong>{plan.name}</strong>
+                  <p>
+                    {plan.product_kind === "addon" ? "Дополнение" : "Подписка"} · {plan.ar_item_limit} оживлений ·{" "}
+                    {cost(plan.price_kopecks)}
+                    {plan.duration_days ? " · " + plan.duration_days + " дн." : ""}
+                  </p>
+                  <Button
+                    disabled={!orders.isSuccess || action.isPending}
+                    onClick={() => action.mutate({ id: plan.id })}
+                  >
+                    Запросить пакет
+                  </Button>
+                </div>
+              ))}
+          {accountId && !pending && extra && (
+            <div>
+              <h3>Докупить оживления</h3>
+              <p>Каждое дополнительное фото — {cost(extra.price_kopecks)}.</p>
+              <label>
+                Количество{" "}
+                <input type="number" min="1" step="1" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              </label>
+              {valid && (
+                <p>
+                  {qty} × {cost(extra.price_kopecks)} = {cost(qty * extra.price_kopecks)}
+                </p>
+              )}
+              <p>Остаток сохраняется после окончания подписки. Для новых оживлений нужна действующая подписка.</p>
+              <Button
+                disabled={!valid || !orders.isSuccess || action.isPending}
+                onClick={() => action.mutate({ id: "volume" })}
+              >
+                Запросить докупку
+              </Button>
+            </div>
+          )}
+          {accountId && products.data?.length === 0 && (
+            <p>Администратор пока не добавил платные пакеты с оживлениями.</p>
+          )}
+        </Manual>
       </section>
     </Panel>
   );
