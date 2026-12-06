@@ -98,3 +98,9 @@
   display: grid;
   gap: 8px;
 }
+
+.pay-methods { display: grid; gap: 8px; border: 0; padding: 0; margin: 8px 0; }
+.pay-methods legend { font-weight: 650; margin-bottom: 10px; }
+.pay-methods label { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border: 1px solid #c9d4c9; border-radius: 12px; cursor: pointer; min-height: 52px; }
+.pay-methods label:has(input:checked) { border-color: #214b3d; background: #edf3ed; }
+.pay-methods input { accent-color: #214b3d; width: 18px; height: 18px; }
