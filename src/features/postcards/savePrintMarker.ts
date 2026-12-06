@@ -55,6 +55,8 @@ export async function savePrintMarker(
     p_card_id: card.id,
     p_asset_id: asset.id,
   });
+  if (attached.error?.details === "photo_credits_exhausted")
+    throw new Error("Работы в пакете закончились. Пополните остаток и повторите сохранение.");
   if (attached.error)
     throw new Error("Не удалось закрепить печатное изображение за открыткой. Обновите список и повторите.");
 }

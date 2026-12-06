@@ -1,12 +1,13 @@
 import "./gift.css";
 import { useEffect, useState, useRef } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AppShell } from "../../app/layout/AppShell";
 import { Button, Panel } from "../../shared/ui";
 import { getSupabaseBrowserClient } from "../../shared/api/supabase";
 import { useAuth } from "../auth/authContext";
 import { getCatalogRepository } from "../catalog/catalogRepository";
+import { getSettingsRepository } from "../settings/settingsRepository";
 import { getMediaRepository } from "../media/mediaRepository";
 import { getPostcardRepository } from "./postcardRepository";
 import { giftStyles, renderGift, type GiftStyle } from "./giftArtwork";
@@ -46,9 +47,23 @@ function GiftOrders({ account, writable }: { account: string; writable: boolean 
     queryFn: async () =>
       (await (await getPostcardRepository()).listBatches(account)).filter((b) => b.product_type?.startsWith(prefix)),
   });
+  const cache = useQueryClient();
+  const balance = useQuery({
+    queryKey: ["settings", "entitlements", account],
+    queryFn: () => getSettingsRepository().getEntitlements(account),
+    enabled: writable,
+  });
   const current = orders.data?.find((o) => o.id === id);
   return (
     <>
+      {balance.data && (
+        <p role="status">
+          Остаток пакета:{" "}
+          {balance.data.limits.arItems === null
+            ? "без ограничений"
+            : Math.max(0, balance.data.limits.arItems - balance.data.usage.arItems)}
+        </p>
+      )}
       <GiftEditor
         key={id || "new"}
         account={account}
@@ -56,7 +71,13 @@ function GiftOrders({ account, writable }: { account: string; writable: boolean 
         initialStyle={current?.product_type?.slice(prefix.length)}
         writable={writable}
         onSaved={async (id) => {
-          await orders.refetch();
+          await Promise.all([
+            orders.refetch(),
+            cache.invalidateQueries({ queryKey: ["settings", "entitlements", account] }),
+            cache.invalidateQueries({ queryKey: ["ar-items", account] }),
+            cache.invalidateQueries({ queryKey: ["dashboard", "projects", account] }),
+            cache.invalidateQueries({ queryKey: ["catalog"] }),
+          ]);
           setParams({ order: id });
         }}
       />
@@ -259,9 +280,7 @@ function GiftEditor({
             </a>
           )}
           <p>Ролик можно добавить сейчас или после печати. QR на наклейке останется тем же.</p>
-          {!saved.data.card.activated_at && (
-            <p>При вводе кода или нажатии «Добавить видео сейчас» списывается одно оживление.</p>
-          )}
+          {saved.data.card.ar_item_id && <p>Работа уже учтена в пакете. Добавление видео не меняет остаток.</p>}
           {code.data && (
             <p>
               Код для первой загрузки: <strong>{code.data}</strong>. Передайте его покупателю отдельно.
@@ -361,6 +380,7 @@ function GiftEditor({
                 />
               </label>
             ))}
+          <p>Сохранение наклейки расходует одну работу из пакета, даже без видео.</p>
           <Button disabled={!preview || !file || !consent || (!order && !name.trim())} onClick={() => void save()}>
             {busy ? "Сохраняем…" : "Сохранить наклейку с QR"}
           </Button>
