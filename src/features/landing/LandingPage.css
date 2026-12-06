@@ -743,3 +743,6 @@
     line-height: 1.4;
   }
 }
+
+.public-site-footer > div { flex-wrap: wrap; }
+.public-trial-details p a { color: inherit; text-decoration: underline; }

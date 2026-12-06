@@ -54,6 +54,8 @@ export function PublicSiteFooter() {
     <footer className="public-site-footer">
       <span>KHANZAMA · фотографии с продолжением</span>
       <div>
+        <a href={base + "offer.html"}>Тарифы и оферта</a>
+        <a href={base + "details.html"}>Реквизиты и контакты</a>
         <LandingLink to="/privacy">Конфиденциальность</LandingLink>
         <LandingLink to="/login">Личный кабинет</LandingLink>
       </div>
@@ -205,8 +207,8 @@ export function LandingPage() {
               Создать бесплатное демо <ArrowRight size={18} aria-hidden="true" />
             </LandingLink>
             <p>
-              После демо доступны платные пакеты. Условия и доступные варианты — в личном кабинете. Автоматического
-              списания нет.
+              25 оживлений на 30 дней — 2 500 ₽. Дополнительные оживления — по 100 ₽ за фото.{" "}
+              <a href={base + "offer.html"}>Как получить пакет</a>
             </p>
           </div>
         </section>
