@@ -12,7 +12,6 @@ export function GiftPackageOrders({ accountId }: { accountId?: string }) {
   const [amount, setAmount] = useState("1");
   const qty = Number(amount);
   const valid = Number.isInteger(qty) && qty > 0 && qty <= 2147483647;
-  const unit = qty >= 100 ? 90 : qty >= 50 ? 100 : qty >= 20 ? 110 : qty >= 10 ? 120 : 130;
   const orders = useQuery({
     queryKey: ["gift-orders", accountId ?? "administration"],
     enabled: Boolean(client),
@@ -31,6 +30,7 @@ export function GiftPackageOrders({ accountId }: { accountId?: string }) {
         .from("subscription_plans")
         .select("id,code,name,product_kind,ar_item_limit,duration_days,price_kopecks")
         .eq("is_active", true)
+        .in("code", ["gift_monthly_25", "gift_extra_photo"])
         .gt("ar_item_limit", 0)
         .gt("price_kopecks", 0)
         .order("price_kopecks")
@@ -38,6 +38,7 @@ export function GiftPackageOrders({ accountId }: { accountId?: string }) {
       return result.data ?? [];
     },
   });
+  const extra = products.data?.find((plan) => plan.code === "gift_extra_photo");
   const action = useMutation({
     mutationFn: async ({ id, paid }: { id: string; paid?: boolean }) => {
       if (accountId && id === "volume")
@@ -108,7 +109,7 @@ export function GiftPackageOrders({ accountId }: { accountId?: string }) {
         {accountId &&
           !pending &&
           products.data
-            ?.filter((plan) => plan.code !== "gift_volume")
+            ?.filter((plan) => plan.code === "gift_monthly_25")
             .map((plan) => (
               <div key={plan.id}>
                 <strong>{plan.name}</strong>
@@ -122,17 +123,17 @@ export function GiftPackageOrders({ accountId }: { accountId?: string }) {
                 </Button>
               </div>
             ))}
-        {accountId && !pending && products.data?.some((p) => p.code === "gift_volume") && (
+        {accountId && !pending && extra && (
           <div>
             <h3>Докупить оживления</h3>
-            <p>1–9 шт. по 130 ₽ · 10–19 по 120 ₽ · 20–49 по 110 ₽ · 50–99 по 100 ₽ · от 100 по 90 ₽.</p>
+            <p>Каждое дополнительное фото — {cost(extra.price_kopecks)}.</p>
             <label>
               Количество{" "}
               <input type="number" min="1" step="1" value={amount} onChange={(e) => setAmount(e.target.value)} />
             </label>
             {valid && (
               <p>
-                {qty} × {unit} ₽ = {cost(qty * unit * 100)}
+                {qty} × {cost(extra.price_kopecks)} = {cost(qty * extra.price_kopecks)}
               </p>
             )}
             <p>Остаток сохраняется после окончания подписки. Для новых оживлений нужна действующая подписка.</p>
