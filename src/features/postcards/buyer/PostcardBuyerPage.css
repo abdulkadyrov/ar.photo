@@ -458,3 +458,11 @@
   width: 100%;
   min-width: 0;
 }
+.postcard-buyer-panel details fieldset {
+  min-inline-size: 0;
+}
+.postcard-buyer-panel details input[type="file"] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
