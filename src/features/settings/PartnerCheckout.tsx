@@ -6,7 +6,7 @@ import { getSupabaseBrowserClient } from "../../shared/api/supabase";
 import { Button } from "../../shared/ui";
 
 type Product = "single" | "monthly" | "extra";
-type Order = { order: string; sku: Product; quantity: number };
+type Order = { order: string; sku: Product; quantity: number; price?: number };
 export function PartnerCheckout({ account }: { account: string }) {
   const client = getSupabaseBrowserClient()!;
   const cache = useQueryClient();
@@ -26,6 +26,17 @@ export function PartnerCheckout({ account }: { account: string }) {
       const { data } = await client.rpc("yookassa_test_status", { p_account: account }).throwOnError();
       return Boolean(data && typeof data === "object" && "enabled" in data && data.enabled);
     },
+  });
+  const singlePrice = useQuery({
+    queryKey: ["single-work-price", account],
+    queryFn: async () => (await client.rpc("single_work_price", { p_account: account }).throwOnError()).data,
+    refetchInterval: 10000,
+  });
+  const reserved = useQuery({
+    queryKey: ["pending-single-offer", account],
+    queryFn: async () => (await client.rpc("pending_single_work_offer", { p_account: account }).throwOnError()).data,
+    enabled: !pending,
+    staleTime: 0,
   });
   async function request(order: Order) {
     const { data, error } = await client.functions.invoke("yookassa", {
@@ -58,8 +69,8 @@ export function PartnerCheckout({ account }: { account: string }) {
   const checkout = useMutation({
     mutationFn: async (order: Order) => {
       const data = await request(order);
-      localStorage.setItem(storageKey, JSON.stringify(order));
-      setPending(order);
+      localStorage.setItem(storageKey, JSON.stringify({ ...order, price: data.total ? data.total / 100 : order.price }));
+      setPending({ ...order, price: data.total ? data.total / 100 : order.price });
       if (data.state === "pending" && data.url) {
         const url = new URL(data.url);
         if (url.protocol !== "https:" || !["yoomoney.ru", "yookassa.ru"].includes(url.hostname))
@@ -85,7 +96,7 @@ export function PartnerCheckout({ account }: { account: string }) {
             {(pending.sku === "monthly"
               ? 2500
               : pending.sku === "single"
-                ? 200
+                ? (pending.price ?? 200)
                 : pending.quantity * 100
             ).toLocaleString("ru-RU")}{" "}
             ₽
@@ -112,11 +123,20 @@ export function PartnerCheckout({ account }: { account: string }) {
         </div>
       ) : (
         <div className="pay-options">
+          {reserved.data && !finished && (
+            <article>
+              <h4>Ваш заказ на одну работу</h4>
+              <p>За вами сохранена цена 10 ₽.</p>
+              <Button disabled={disabled} onClick={() => checkout.mutate({ order: reserved.data!, sku: "single", quantity: 1, price: 10 })}>
+                Продолжить оплату 10 ₽
+              </Button>
+            </article>
+          )}
           <article>
             <h4>Разовая работа</h4>
             <p>Один подарок с QR без подписки.</p>
-            <Button disabled={disabled} onClick={() => buy("single")}>
-              Купить одну работу за 200 ₽
+            <Button disabled={disabled || !singlePrice.isSuccess || (!finished && !!reserved.data)} onClick={() => buy("single")}>
+              Купить одну работу за {singlePrice.data ?? 200} ₽
             </Button>
           </article>
           <article>

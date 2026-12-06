@@ -1118,6 +1118,8 @@ export type Database = {
       gift_request_volume: { Args: { p_account_id: string; p_quantity: number; p_id: string }; Returns: undefined };
       gift_request_package: { Args: { p_account_id: string; p_plan_id: string; p_id: string }; Returns: undefined };
       gift_review_request: { Args: { p_id: string; p_paid: boolean }; Returns: undefined };
+      pending_single_work_offer: { Args: { p_account: string }; Returns: string | null };
+      single_work_price: { Args: { p_account: string }; Returns: number };
       yookassa_test_status: { Args: { p_account: string }; Returns: Json };
       gift_list_requests: {
         Args: { p_account_id?: string };
