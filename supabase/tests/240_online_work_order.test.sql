@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(2);
+select plan(3);
 select ok(not has_function_privilege('authenticated','public.online_work_record(uuid,uuid,text,bigint,boolean)','execute'),'only the server can confirm a payment');
 do $$
 declare
@@ -35,5 +35,30 @@ begin
  then raise exception 'Wrong standalone credit or subscription state'; end if;
 end; $$;
 select pass('One settled 200 RUB payment unlocks one work while subscription credits remain frozen');
+-- Paid works on an existing trial must never be classified as its one free work.
+insert into auth.users(id,instance_id,aud,role,email,encrypted_password,email_confirmed_at)
+values ('d42f0000-0000-4000-8000-000000000001','00000000-0000-0000-0000-000000000000','authenticated','authenticated','trial-purchases@example.test','',now());
+set local role authenticated;
+select set_config('request.jwt.claim.sub','d42f0000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('test.paid_workspace',public.bootstrap_quick_start_workspace()::text,true);
+reset role;
+do $$
+declare
+ workspace jsonb:=current_setting('test.paid_workspace')::jsonb;
+ a uuid:=(workspace->>'accountId')::uuid; ord uuid; work public.ar_items;
+begin
+ update public.subscriptions set status='expired' where account_id=a;
+ for n in 1..2 loop
+   ord:=gen_random_uuid();
+   insert into private.online_work_orders(id,account_id,sandbox,sku,quantity,total) values(ord,a,false,'single',1,20000);
+   perform public.online_work_record(ord,gen_random_uuid(),'succeeded',20000,false);
+   work:=public.create_ar_item_draft(a,(workspace->>'projectId')::uuid,(workspace->>'groupId')::uuid,'Paid work',null,gen_random_uuid());
+   if not private.work_allows_video(a,work.id) or private.subscription_allows_write(a)
+      or (select ar_item_id from private.public_demo_trials where account_id=a) is not null then
+     raise exception 'Demo and standalone entitlements overlapped'; end if;
+ end loop;
+end; $$;
+select pass('Two independent purchases on an expired demo create exactly two paid works');
 select * from finish();
 rollback;
