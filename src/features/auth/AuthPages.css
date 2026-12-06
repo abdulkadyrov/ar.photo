@@ -655,3 +655,34 @@
     font-size: 14px;
   }
 }
+
+.auth-permissions {
+  min-width: 0;
+  padding: 0.8rem 1rem;
+  border: 1px solid #ded6c7;
+  border-radius: 12px;
+}
+.auth-permissions legend {
+  padding-inline: 0.35rem;
+  font-weight: 700;
+}
+.auth-permissions label {
+  display: flex;
+  gap: 0.65rem;
+  align-items: baseline;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.auth-permissions label:last-child {
+  padding-top: 0.85rem;
+  border-top: 1px solid #ded6c7;
+}
+.auth-permissions input {
+  accent-color: #073f30;
+}
+.auth-permissions small {
+  display: block;
+  margin-top: 0.25rem;
+  color: #57665b;
+}

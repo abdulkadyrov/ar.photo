@@ -4,7 +4,7 @@ import PostcardPrintReview, { type PostcardReview } from "./PostcardPrintReview"
 import { Download, Printer } from "lucide-react";
 import { getSupabaseBrowserClient } from "../../shared/api/supabase";
 import { Button, Input, Panel } from "../../shared/ui";
-import type { PreparedMedia } from "../../entities/media/model";
+import { savePrintMarker } from "./savePrintMarker";
 import { getMediaRepository } from "../media/mediaRepository";
 import type { PostcardBatch, PostcardCard, PostcardShop } from "./postcardModel";
 import { getPostcardRepository } from "./postcardRepository";
@@ -66,6 +66,35 @@ export default function PostcardPrintPanel({
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const selected = cards.filter((card) => card.ordinal >= Number(start)).slice(0, Number(count));
+  const [acceptedTarget, setAcceptedTarget] = useState<string | null>(null);
+  const [portrait, setPortrait] = useState<File>();
+  const [background, setBackground] = useState<File>();
+  const [rendered, setRendered] = useState<{ url: string; target: string; portrait: File; background?: File }>();
+  const target = selected.length === 1 && !selected[0].print_marker_asset_id ? selected[0].public_token : null;
+  const preview =
+    rendered && rendered.target === target && rendered.portrait === portrait && rendered.background === background
+      ? rendered.url
+      : "";
+  useEffect(() => {
+    if (!target || !portrait) return;
+    let active = true;
+    let url = "";
+    void import("./postcardPrint")
+      .then((printing) => printing.renderPostcard(batch.template_code, target, { portrait, background }))
+      .then((blob) => {
+        if (active) {
+          url = URL.createObjectURL(blob);
+          setRendered({ url, target, portrait, background });
+        }
+      })
+      .catch(() => {
+        if (active) setError("Не удалось открыть фотографию или шаблон. Выберите JPEG или PNG.");
+      });
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [target, portrait, background, batch.template_code]);
   const selection = JSON.stringify([
     accountId,
     batch.id,
@@ -87,7 +116,8 @@ export default function PostcardPrintPanel({
     Number.isInteger(Number(count)) &&
     Number(count) >= 1 &&
     Number(count) <= 20 &&
-    selected.length === Number(count);
+    selected.length === Number(count) &&
+    (!portrait || Boolean(target && acceptedTarget === target && preview));
   const exportCards = async (format: "zip" | "photo" | "a4", trigger?: HTMLElement) => {
     const originFocus = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     const originScroll = window.scrollY;
@@ -111,7 +141,7 @@ export default function PostcardPrintPanel({
       for (const [index, card] of selected.entries()) {
         if (controller.current.signal.aborted) throw new DOMException("Aborted", "AbortError");
         setProgress(`Готовим открытку ${index + 1} из ${selected.length}`);
-        let assetId = card.print_marker_asset_id;
+        const assetId = card.print_marker_asset_id;
         let blob: Blob;
         if (assetId) {
           const asset = await client
@@ -128,54 +158,20 @@ export default function PostcardPrintPanel({
           if (!response.ok) throw new Error("Не удалось скачать сохранённую открытку.");
           blob = await response.blob();
         } else {
-          blob = await printing.renderPostcard(batch.template_code, card.public_token);
-          const file = new File([blob], `postcard-${card.public_token}.png`, { type: "image/png" });
-          const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
-          const sha256 = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-          const prepared: PreparedMedia = {
-            file,
-            kind: "marker",
-            sha256,
-            metadata: {
-              width: 1200,
-              height: 1800,
-              exifStripped: true,
-              optimization: {
-                strategy: "adaptive-image",
-                originalWidth: 1200,
-                originalHeight: 1800,
-                originalBytes: file.size,
-                uploadBytes: file.size,
-                savedBytes: 0,
-                reductionPercent: 0,
-                optimized: false,
-              },
-            },
-          };
-          const asset = await getMediaRepository().upload(
-            {
-              accountId,
-              projectId: preparedBatch.project_id,
-              groupId: preparedBatch.group_id,
-              kind: "marker",
-              file,
-              requestId: card.id,
-            },
-            prepared,
-            ({ uploadedBytes, totalBytes }) =>
-              setProgress(
-                `Сохраняем открытку ${index + 1} из ${selected.length}: ${Math.round((uploadedBytes / totalBytes) * 100)}%`,
-              ),
-            controller.current.signal,
+          blob = await printing.renderPostcard(
+            batch.template_code,
+            card.public_token,
+            portrait ? { portrait, background } : undefined,
           );
-          assetId = asset.id;
-          const attached = await client.rpc("postcard_attach_print_marker", {
-            p_account_id: accountId,
-            p_card_id: card.id,
-            p_asset_id: assetId,
-          });
-          if (attached.error)
-            throw new Error("Не удалось закрепить печатное изображение за открыткой. Обновите список и повторите.");
+          await savePrintMarker(
+            accountId,
+            preparedBatch.project_id,
+            preparedBatch.group_id,
+            card,
+            blob,
+            controller.current.signal,
+            (percent) => setProgress(`Сохраняем открытку ${index + 1} из ${selected.length}: ${percent}%`),
+          );
         }
         canonical.push({ publicToken: card.public_token, ordinal: card.ordinal, blob });
       }
@@ -248,7 +244,7 @@ export default function PostcardPrintPanel({
   return (
     <>
       <Panel className="postcards-print-panel">
-        <h2>Печать открыток 10 × 15 см</h2>
+        <h2>Печать открыток и наклеек на шоколад</h2>
         <fieldset disabled={pending || !canManage} className="postcards-print-options">
           <label>
             Начать с номера
@@ -259,6 +255,9 @@ export default function PostcardPrintPanel({
               value={start}
               onValueChange={(value) => {
                 setStart(value);
+                setAcceptedTarget(null);
+                setPortrait(undefined);
+                setBackground(undefined);
                 setArchive(null);
                 setReview(null);
                 setProgress("");
@@ -274,12 +273,74 @@ export default function PostcardPrintPanel({
               value={count}
               onValueChange={(value) => {
                 setCount(value);
+                setAcceptedTarget(null);
+                setPortrait(undefined);
+                setBackground(undefined);
                 setArchive(null);
                 setReview(null);
                 setProgress("");
               }}
             />
           </label>
+          {target && (
+            <label>
+              <input
+                type="checkbox"
+                checked={acceptedTarget === target}
+                onChange={(e) => {
+                  setAcceptedTarget(e.target.checked ? target : null);
+                  setPortrait(undefined);
+                  setBackground(undefined);
+                }}
+              />{" "}
+              Подтверждаю право добавить материалы в эту открытку. Получатель сможет открыть работу по QR-коду и
+              передать ссылку. Если в кадре другие люди, у меня есть необходимые разрешения на такой показ.
+            </label>
+          )}
+          {target && (
+            <label>
+              Фото для наклейки
+              <input
+                type="file"
+                disabled={acceptedTarget !== target}
+                accept="image/png,image/jpeg"
+                onChange={(event) => {
+                  setRendered(undefined);
+                  setPortrait(event.target.files?.[0]);
+                }}
+              />
+            </label>
+          )}
+          {portrait && target && (
+            <label>
+              Свой фон наклейки (по желанию)
+              <input
+                type="file"
+                disabled={acceptedTarget !== target}
+                accept="image/png,image/jpeg"
+                onChange={(event) => {
+                  setRendered(undefined);
+                  setBackground(event.target.files?.[0]);
+                }}
+              />
+            </label>
+          )}
+          {preview && target && <img src={preview} width="160" alt="Предпросмотр наклейки с фото и QR" />}
+          {portrait && (
+            <button
+              type="button"
+              onClick={() => {
+                setPortrait(undefined);
+                setBackground(undefined);
+              }}
+            >
+              Сбросить оформление
+            </button>
+          )}
+          <p>
+            Для персональной наклейки выберите один ещё не выпущенный экземпляр. Фото и QR сохранятся для повторной
+            печати.
+          </p>
           <div className="postcards-actions">
             <Button
               icon={<Printer size={17} />}

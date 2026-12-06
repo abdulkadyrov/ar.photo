@@ -1,3 +1,4 @@
+import { GiftPackageOrders } from "../settings/GiftPackageOrders";
 import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   Activity,
@@ -452,6 +453,7 @@ export function AccountsSection({
   return (
     <div className="admin-page admin-accounts-page">
       <PageHeading title="Управление аккаунтами" description="Аккаунты студий и организаций на платформе KHANZAMA." />
+      <GiftPackageOrders />
       <form
         className="admin-toolbar admin-account-toolbar"
         onSubmit={(e) => {

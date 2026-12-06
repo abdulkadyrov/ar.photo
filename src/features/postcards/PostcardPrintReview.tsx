@@ -32,6 +32,7 @@ export default function PostcardPrintReview({
   const dialog = useRef<HTMLDialogElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const title = useId();
+  const [stickerWidth, setStickerWidth] = useState("100");
   const [included, setIncluded] = useState(() => review.cards.map((card) => card.publicToken));
   const [pageSize, setPageSize] = useState(review.pageSize);
   const [pending, setPending] = useState(false);
@@ -44,7 +45,7 @@ export default function PostcardPrintReview({
     () => review.cards.filter((card) => included.includes(card.publicToken)),
     [included, review.cards],
   );
-  const selectionKey = JSON.stringify([pageSize, selected.map((card) => card.publicToken)]);
+  const selectionKey = JSON.stringify([stickerWidth, pageSize, selected.map((card) => card.publicToken)]);
   const printHtml = useMemo(
     () => (selected.length ? createPostcardPrintFrameHtml(selected, pageSize) : ""),
     [pageSize, selected],
@@ -88,12 +89,20 @@ export default function PostcardPrintReview({
     controller.current = abort;
     try {
       const blob = await createPostcardPdf(templateCode, selected, pageSize, {
+        stickerWidthMm: pageSize === "photo" ? Number(stickerWidth) : undefined,
         signal: abort.signal,
         onProgress: (done, total) => setProgress(`Готовим PDF: ${done} из ${total}`),
       });
       abort.signal.throwIfAborted();
       const url = URL.createObjectURL(blob);
-      const format = pageSize === "photo" ? "10x15" : pageSize === "a4" ? "A4-2up" : "A4-4up";
+      const format =
+        pageSize === "photo"
+          ? Number(stickerWidth) === 100
+            ? "10x15"
+            : `${stickerWidth}mm`
+          : pageSize === "a4"
+            ? "A4-2up"
+            : "A4-4up";
       const name = `postcards-${batchId}-${format}-${selected.length}.pdf`;
       setPdf({ url, name, key: selectionKey });
       setProgress("PDF готов к скачиванию.");
@@ -153,6 +162,22 @@ export default function PostcardPrintReview({
             Выбрано {selected.length} из {review.cards.length}
           </span>
         </div>
+        {pageSize === "photo" && (
+          <label>
+            Ширина наклейки в PDF, мм (50–100)
+            <input
+              type="number"
+              min="50"
+              max="100"
+              value={stickerWidth}
+              disabled={pending}
+              onChange={(e) => setStickerWidth(e.target.value)}
+            />
+            {Number(stickerWidth) >= 50 && Number(stickerWidth) <= 100 && (
+              <small>Высота {Number(stickerWidth) * 1.5} мм. Печатайте скачанный PDF в масштабе 100%.</small>
+            )}
+          </label>
+        )}
         <Select
           label="Формат печати"
           value={pageSize}

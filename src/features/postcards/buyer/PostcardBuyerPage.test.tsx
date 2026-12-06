@@ -210,6 +210,7 @@ describe("public postcard buyer journey", () => {
     mocks.state.mockResolvedValue(withState("ready"));
     mocks.publish.mockResolvedValue(withState("published"));
     open();
+    fireEvent.click(await screen.findByLabelText("Подтверждаю право добавить материалы в эту открытку"));
     const input = await screen.findByLabelText("Выбрать видео для открытки");
     fireEvent.change(input, { target: { files: [new File(["test"], "gift.mp4", { type: "video/mp4" })] } });
     await screen.findByText("gift.mp4");
@@ -241,6 +242,7 @@ describe("public postcard buyer journey", () => {
     mocks.lookup.mockResolvedValue(withState("claimed"));
     mocks.put.mockRejectedValueOnce(new Error("Загрузка прервана")).mockResolvedValueOnce(undefined);
     open();
+    fireEvent.click(await screen.findByLabelText("Подтверждаю право добавить материалы в эту открытку"));
     fireEvent.change(await screen.findByLabelText("Выбрать видео для открытки"), {
       target: { files: [new File(["test"], "gift.mp4", { type: "video/mp4" })] },
     });
@@ -259,6 +261,7 @@ describe("public postcard buyer journey", () => {
       .mockRejectedValueOnce(new Error("Ответ не получен"))
       .mockResolvedValueOnce(withState("processing"));
     open();
+    fireEvent.click(await screen.findByLabelText("Подтверждаю право добавить материалы в эту открытку"));
     fireEvent.change(await screen.findByLabelText("Выбрать видео для открытки"), {
       target: { files: [new File(["test"], "gift.mp4", { type: "video/mp4" })] },
     });
@@ -285,6 +288,7 @@ describe("public postcard buyer journey", () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     openInBrowserHistory();
     const file = new File(["test"], "gift.mp4", { type: "video/mp4" });
+    fireEvent.click(await screen.findByLabelText("Подтверждаю право добавить материалы в эту открытку"));
     fireEvent.change(await screen.findByLabelText("Выбрать видео для открытки"), { target: { files: [file] } });
     await screen.findByText("gift.mp4");
     fireEvent.click(screen.getByRole("radio", { name: /На всю открытку/ }));
@@ -313,6 +317,7 @@ describe("public postcard buyer journey", () => {
         ),
     );
     openInBrowserHistory();
+    fireEvent.click(await screen.findByLabelText("Подтверждаю право добавить материалы в эту открытку"));
     fireEvent.change(await screen.findByLabelText("Выбрать видео для открытки"), {
       target: { files: [new File(["test"], "gift.mp4", { type: "video/mp4" })] },
     });
@@ -343,6 +348,7 @@ describe("public postcard buyer journey", () => {
     await act(async () => history.back());
     await waitFor(() => expect(location.pathname).toBe(`/card/${publicToken}`));
     renderBrowserHistory();
+    fireEvent.click(await screen.findByLabelText("Подтверждаю право добавить материалы в эту открытку"));
     fireEvent.change(await screen.findByLabelText("Выбрать видео для открытки"), {
       target: { files: [new File(["test"], "gift.mp4", { type: "video/mp4" })] },
     });

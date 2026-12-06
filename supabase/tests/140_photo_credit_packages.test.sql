@@ -55,5 +55,22 @@ set local role authenticated;
 select lives_ok($$select public.admin_apply_package('c2000000-0000-4000-8000-000000000001','c0000000-0000-4000-8000-000000000002','c8000000-0000-4000-8000-000000000002','Extend expired subscription')$$,'expired subscription can be extended');
 reset role;
 select is((select expires_at from public.subscriptions where account_id='c2000000-0000-4000-8000-000000000001'),now()+interval '15 days','expired subscription extends from today');
+set local role authenticated;
+select public.gift_request_volume('c2000000-0000-4000-8000-000000000001',3,'c9000000-0000-4000-8000-000000000001');
+select is((select state from public.gift_list_requests('c2000000-0000-4000-8000-000000000001') limit 1),'pending','manual payment starts pending');
+select public.gift_review_request('c9000000-0000-4000-8000-000000000001',true);
+select public.gift_review_request('c9000000-0000-4000-8000-000000000001',true);
+select is((select state from public.gift_list_requests('c2000000-0000-4000-8000-000000000001') limit 1),'applied','receipt visible after confirmation');
+reset role;
+select is((select allowance from private.photo_credit_wallets where account_id='c2000000-0000-4000-8000-000000000001'),11::bigint,'one manual confirmation adds three credits even after retry');
+set local role authenticated;
+select public.gift_request_package('c2000000-0000-4000-8000-000000000001',
+  (select id from public.subscription_plans where code='gift_monthly_25'),
+  'c9000000-0000-4000-8000-000000000002');
+select public.gift_review_request('c9000000-0000-4000-8000-000000000002',true);
+select public.gift_review_request('c9000000-0000-4000-8000-000000000002',true);
+reset role;
+select is((select allowance from private.photo_credit_wallets where account_id='c2000000-0000-4000-8000-000000000001'),36::bigint,'monthly subscription adds 25 credits exactly once and preserves existing allowance');
+select is((select p.code from public.subscriptions s join public.subscription_plans p on p.id=s.plan_id where s.account_id='c2000000-0000-4000-8000-000000000001'),'gift_monthly_25','confirmation activates the purchased subscription');
 select * from finish();
 rollback;

@@ -29,6 +29,7 @@ const DashboardRoute = lazy(() =>
 const PostcardBuyerRoute = lazy(() =>
   import("../../features/postcards/buyer/PostcardBuyerPage").then((module) => ({ default: module.PostcardBuyerRoute })),
 );
+const GiftRoute = lazy(() => import("../../features/postcards/GiftPage"));
 const PostcardsRoute = lazy(() =>
   import("../../features/postcards/PostcardsPage").then((module) => ({ default: module.PostcardsRoute })),
 );
@@ -135,7 +136,7 @@ const ProfileRoute = lazy(() =>
 
 export function AppRouter() {
   return (
-    <BrowserRouter basename={getRouterBasename(import.meta.env.BASE_URL)}>
+    <BrowserRouter basename={window.location.pathname === "/" ? "/" : getRouterBasename(import.meta.env.BASE_URL)}>
       <ScrollPositionManager />
       <RoutedContent />
     </BrowserRouter>
@@ -163,6 +164,7 @@ function RoutedContent() {
           <Route path="/mfa" element={<Protected element={<MfaVerificationRoute />} />} />
           <Route path="/dashboard" element={<Protected element={<DashboardRoute />} />} />
           <Route path="/card/:publicToken" element={<PostcardBuyerRoute />} />
+          <Route path="/gifts" element={<Protected element={<GiftRoute />} />} />
           <Route path="/postcards" element={<Protected element={<PostcardsRoute />} />} />
           <Route path="/create" element={<Protected element={<QuickStartRoute />} />} />
           <Route path="/projects" element={<Protected element={<ProjectsRoute />} />} />

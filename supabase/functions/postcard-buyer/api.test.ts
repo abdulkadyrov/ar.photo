@@ -23,6 +23,7 @@ describe("postcard buyer gateway boundary", () => {
   it("accepts video-only metadata without allowing caller-selected account, path or marker", () => {
     const request = {
       action: "upload",
+      rightsVersion: "postcard-rights-v1",
       publicToken,
       editToken,
       requestId: "10000000-0000-4000-8000-000000000001",
@@ -30,6 +31,7 @@ describe("postcard buyer gateway boundary", () => {
       video,
     };
     expect(buyerRequestSchema.safeParse(request).success).toBe(true);
+    expect(buyerRequestSchema.safeParse({ ...request, rightsVersion: undefined }).success).toBe(false);
     for (const field of [{ accountId: "attacker" }, { marker: { sizeBytes: 5 } }, { path: "other/account" }])
       expect(buyerRequestSchema.safeParse({ ...request, ...field }).success).toBe(false);
     expect(buyerRequestSchema.safeParse({ ...request, video: { ...video, sizeBytes: 104857601 } }).success).toBe(false);

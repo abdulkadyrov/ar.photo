@@ -24,6 +24,7 @@ export const registerSchema = z
     email: z.string().trim().email("Введите корректный email"),
     password: strongPasswordSchema,
     confirmPassword: z.string(),
+    newsletterConsent: z.boolean().optional(),
     termsAccepted: z.boolean().refine(Boolean, "Подтвердите право на загружаемые материалы"),
   })
   .refine((value) => value.password === value.confirmPassword, {

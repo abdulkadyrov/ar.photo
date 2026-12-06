@@ -2,10 +2,12 @@ import { BrandLogo } from "../../shared/ui/BrandLogo";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, type ReactNode } from "react";
 import {
+  PackagePlus,
   Activity,
   BarChart3,
   Building2,
   Camera,
+  ChevronRight,
   CreditCard,
   Database,
   FileClock,
@@ -40,6 +42,7 @@ const navigation = [
   { to: "/projects", label: "Проекты", icon: FolderKanban },
   { to: "/items", label: "AR-фото", icon: Layers3 },
   { to: "/qr-codes", label: "QR-коды", icon: QrCode },
+  { to: "/gifts", label: "Именные подарки", icon: PackagePlus },
   { to: "/postcards", label: "AR-открытки", icon: Mail },
   { to: "/analytics", label: "Статистика", icon: BarChart3 },
 ] as const;
@@ -107,6 +110,7 @@ export function AppShell({
     next.set("section", id);
     return `/admin?${next}`;
   };
+  const createMenu = useRef<HTMLDialogElement>(null);
   const menu = useRef<HTMLDialogElement>(null);
   const workspace = useQuery({
     queryKey: ["catalog", "workspace", auth.session?.user.id],
@@ -293,17 +297,30 @@ export function AppShell({
         <nav aria-label="Мобильная навигация" className="mobile-nav lg:hidden">
           {mobileNavigation.map(({ to, label, icon: Icon, ...item }) => {
             const create = to === "/create";
+            if (create)
+              return (
+                <button
+                  key={to}
+                  type="button"
+                  className="mobile-nav-link mobile-nav-create"
+                  aria-haspopup="dialog"
+                  onClick={() => createMenu.current?.showModal()}
+                >
+                  <span className="mobile-create-icon">
+                    <Plus size={24} />
+                  </span>
+                  <span>{label}</span>
+                </button>
+              );
             return (
               <NavLink
                 key={to}
                 to={to}
                 end={"end" in item ? item.end : undefined}
-                className={({ isActive }) =>
-                  `mobile-nav-link ${create ? "mobile-nav-create" : ""} ${isActive ? "mobile-nav-link-active" : ""}`
-                }
+                className={({ isActive }) => `mobile-nav-link ${isActive ? "mobile-nav-link-active" : ""}`}
               >
-                <span className={create ? "mobile-create-icon" : ""}>
-                  <Icon size={create ? 24 : 22} />
+                <span>
+                  <Icon size={22} />
                 </span>
                 <span>{label}</span>
               </NavLink>
@@ -311,6 +328,59 @@ export function AppShell({
           })}
         </nav>
       )}
+      <dialog
+        ref={createMenu}
+        className="workspace-menu create-menu"
+        aria-labelledby="create-menu-title"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) createMenu.current?.close();
+        }}
+      >
+        <div className="workspace-menu-heading">
+          <h2 id="create-menu-title">Что создать?</h2>
+          <button
+            type="button"
+            aria-label="Закрыть выбор"
+            className="btn btn-quiet"
+            onClick={() => createMenu.current?.close()}
+          >
+            <X size={20} />
+          </button>
+        </div>
+        <nav aria-label="Варианты создания">
+          {[
+            {
+              to: "/create",
+              title: "AR-фото",
+              detail: "Фотография, которая оживает при наведении камеры",
+              icon: Images,
+            },
+            {
+              to: "/postcards?new=batch",
+              title: "AR-открытка",
+              detail: "Открытка из каталога для печати тиражом",
+              icon: Mail,
+            },
+            {
+              to: "/gifts",
+              title: "Именной подарок",
+              detail: "Одна персональная наклейка с QR-кодом",
+              icon: PackagePlus,
+            },
+          ].map(({ to, title, detail, icon: Icon }) => (
+            <Link key={to} to={to} onClick={() => createMenu.current?.close()}>
+              <span className="creation-icon">
+                <Icon size={22} />
+              </span>
+              <span>
+                <strong>{title}</strong>
+                <small>{detail}</small>
+              </span>
+              <ChevronRight size={18} />
+            </Link>
+          ))}
+        </nav>
+      </dialog>
       <dialog
         ref={menu}
         className="workspace-menu"

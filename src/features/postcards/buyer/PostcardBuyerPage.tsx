@@ -1,3 +1,4 @@
+import { ConsentDetails } from "../../../shared/ui/ConsentDetails";
 import { BrandLogo } from "../../../shared/ui/BrandLogo";
 import { getPostcardTemplate } from "../postcardTemplates";
 import {
@@ -183,8 +184,12 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
       finish(controller);
     }
   };
+  const [rightsAccepted, setRightsAccepted] = useState(false);
+  const [music, setMusic] = useState<File>();
+  const [frame, setFrame] = useState<File>();
+  const [volume, setVolume] = useState(0.25);
   const pickVideo = async (file?: File) => {
-    if (!file || !snapshot || snapshot.card.state === "published") return;
+    if (!rightsAccepted || !file || !snapshot || snapshot.card.state === "published") return;
     const controller = begin("inspect");
     setCompressionProgress(null);
     try {
@@ -194,9 +199,13 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
         { ...snapshot.limits, maxVideoBytes: 100 * 1024 * 1024 },
         controller.signal,
       );
+      if (music || frame) {
+        const { mixGiftVideo } = await import("./mixGiftVideo");
+        file = await mixGiftVideo(file, music, frame, volume, controller.signal);
+      }
       const prepared = await compressBuyerVideo(file, original, maxBytes, controller.signal, setCompressionProgress);
       const metadata =
-        prepared === file
+        prepared === file && !music && !frame
           ? original
           : await inspectBuyerVideo(prepared, { ...snapshot.limits, maxVideoBytes: maxBytes }, controller.signal);
       if (controller.signal.aborted) return;
@@ -211,7 +220,8 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
     }
   };
   const sendVideo = async () => {
-    if (!picked || !snapshot || !editToken || !inputKey || snapshot.card.state === "published") return;
+    if (!rightsAccepted || !picked || !snapshot || !editToken || !inputKey || snapshot.card.state === "published")
+      return;
     const controller = begin("upload");
     setUploadProgress(null);
     try {
@@ -336,6 +346,51 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
   const videoEditor = snapshot ? (
     <section className="postcard-buyer-panel">
       <h2>Выберите видео</h2>
+      <label>
+        <input
+          type="checkbox"
+          disabled={Boolean(busy)}
+          checked={rightsAccepted}
+          onChange={(e) => setRightsAccepted(e.target.checked)}
+        />{" "}
+        Подтверждаю право добавить материалы в эту открытку
+      </label>
+      <ConsentDetails>
+        Получатель сможет открыть работу по QR-коду и передать ссылку. Если в кадре другие люди, у меня есть необходимые
+        разрешения на такой показ.
+      </ConsentDetails>
+      <details>
+        <summary>Музыка и оформление</summary>
+        <fieldset disabled={!rightsAccepted || Boolean(busy) || (processing && !processingFailed)}>
+          <label>
+            Фоновая музыка или звук{" "}
+            <input type="file" accept="audio/*" onChange={(e) => setMusic(e.target.files?.[0])} />
+          </label>
+          {music && (
+            <>
+              <label>
+                Громкость фона {Math.round(volume * 100)}%{" "}
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={volume}
+                  onChange={(e) => setVolume(Number(e.target.value))}
+                />
+              </label>
+            </>
+          )}
+          <label>
+            Рамка поверх видео (прозрачный PNG){" "}
+            <input type="file" accept="image/png" onChange={(e) => setFrame(e.target.files?.[0])} />
+          </label>
+          <p>
+            Выберите оформление, затем видео. Монтаж займёт примерно столько же времени, сколько длится ролик. Держите
+            вкладку открытой.
+          </p>
+        </fieldset>
+      </details>
       <label
         className={`btn ${picked ? "btn-ghost" : "btn-primary"} postcard-buyer-picker ${busy || (processing && !processingFailed) ? "postcard-buyer-picker-disabled" : ""}`}
       >
@@ -346,7 +401,7 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
           type="file"
           accept="video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm"
           aria-label="Выбрать видео для открытки"
-          disabled={Boolean(busy) || (processing && !processingFailed)}
+          disabled={!rightsAccepted || Boolean(busy) || (processing && !processingFailed)}
           onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = "";
@@ -361,7 +416,10 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
       </p>
       {(picked || videoUrl) && (
         <>
-          <fieldset className="postcard-buyer-modes" disabled={Boolean(busy) || (processing && !processingFailed)}>
+          <fieldset
+            className="postcard-buyer-modes"
+            disabled={!rightsAccepted || Boolean(busy) || (processing && !processingFailed)}
+          >
             <legend className="sr-only">Область видео</legend>
             {(["frame", "full"] as const).map((value) => (
               <label
@@ -405,7 +463,11 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
         </div>
       )}
       {picked && (!processing || processingFailed) && (
-        <Button disabled={Boolean(busy)} icon={<Upload size={18} />} onClick={() => void sendVideo()}>
+        <Button
+          disabled={!rightsAccepted || Boolean(busy)}
+          icon={<Upload size={18} />}
+          onClick={() => void sendVideo()}
+        >
           {busy === "upload"
             ? "Загружаем…"
             : error && uploadInterrupted

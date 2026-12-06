@@ -211,7 +211,8 @@ test("registers with email and password through the explicit signup route", asyn
   await page.getByPlaceholder("name@example.com").fill("new-owner@example.com");
   await page.getByPlaceholder("8+ символов, A–Z, a–z и цифра").fill("Strong-password1");
   await page.getByPlaceholder("Повторите пароль").fill("Strong-password1");
-  await page.getByRole("checkbox").check();
+  await page.getByRole("checkbox", { name: /Подтверждаю, что вправе/ }).check();
+  await expect(page.getByRole("checkbox", { name: /Хочу получать новости/ })).not.toBeChecked();
   await page.getByRole("button", { name: "Создать кабинет" }).click();
 
   await expect(page).toHaveURL(/\/ar\.photo\/dashboard$/);
@@ -873,4 +874,34 @@ test("deletes an account with one confirmation and no typed service fields", asy
   await expect(dialog.getByRole("textbox")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Удалить аккаунт", exact: true }).click();
   await expect(account).toHaveCount(0);
+});
+
+test("chooses a creation flow and previews a personal sticker before saving", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("./login");
+  await signInToDemo(page);
+  await expect(page).toHaveURL(/dashboard$/);
+  const create = page.getByRole("button", { name: "Создать", exact: true });
+  const choices = page.getByRole("dialog", { name: "Что создать?" });
+  await create.click();
+  await choices.getByRole("link", { name: /^AR-фото/ }).click();
+  await expect(page.getByRole("heading", { name: "Новое AR-фото" })).toBeVisible();
+  await create.click();
+  await choices.getByRole("link", { name: /^AR-открытка/ }).click();
+  await expect(page.getByRole("button", { name: "Создать экземпляры" })).toBeVisible();
+  await create.click();
+  await choices.getByRole("link", { name: /^Именной подарок/ }).click();
+  await page.getByRole("radio", { name: "Алёнка" }).check();
+  await expect(page.locator(".gift-style-option img")).toHaveCount(4);
+  await expect(page.locator("input[type=file]")).toBeDisabled();
+  await page.getByText("Условия использования материалов", { exact: true }).click();
+  await expect(page.getByRole("link", { name: /Публичная оферта/ })).toBeVisible();
+  await expect(page.getByRole("checkbox")).not.toBeChecked();
+  await page.getByRole("checkbox").check();
+  await page.locator("input[type=file]").setInputFiles("public/test-assets/test.jpg");
+  await expect(page.getByAltText("Предпросмотр вашей наклейки")).toBeVisible();
+  await page.getByRole("radio", { name: "Готовый макет" }).check();
+  await expect(page.getByText("Ваш готовый макет", { exact: true })).toBeVisible();
+  await expect(page.getByAltText("Предпросмотр вашей наклейки")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Сохранить наклейку с QR" })).toBeDisabled();
 });

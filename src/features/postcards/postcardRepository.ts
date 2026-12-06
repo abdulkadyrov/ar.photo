@@ -117,13 +117,16 @@ export class SupabasePostcardRepository implements PostcardRepository {
   }
   async createBatch(accountId: string, raw: BatchInput, requestId: string) {
     const input = batchInputSchema.parse(raw);
-    const { data, error } = await this.client.rpc("postcard_create_batch", {
+    const args = {
       p_account_id: accountId,
       p_name: input.name,
       p_template_code: input.templateCode,
       p_quantity: input.quantity,
       p_request_id: requestId,
-    });
+    };
+    const { data, error } = input.productType
+      ? await this.client.rpc("gift_create_product_batch", { ...args, p_product_type: input.productType })
+      : await this.client.rpc("postcard_create_batch", args);
     if (error) fail(error);
     return batchSchema.parse(data);
   }

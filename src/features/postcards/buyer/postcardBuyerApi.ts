@@ -187,7 +187,11 @@ export class PostcardBuyerApi {
     signal?: AbortSignal,
   ) {
     const result = uploadSchema.safeParse(
-      await this.request("upload", { publicToken, editToken, requestId, mode, video }, signal),
+      await this.request(
+        "upload",
+        { rightsVersion: "postcard-rights-v1", publicToken, editToken, requestId, mode, video },
+        signal,
+      ),
     );
     if (!result.success) throw new PostcardBuyerError("unexpected");
     this.assertUploadUrl(result.data.video.signedUrl, publicToken, result.data.uploadId);

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { LandingPage, PublicExamplePage } from "./LandingPage";
 
 describe("public first visit", () => {
-  it("offers a free trial and an example before authentication without inventing a paid price", () => {
+  it("offers a free trial and an example before authentication alongside published seller prices", () => {
     render(
       <MemoryRouter>
         <LandingPage />
@@ -14,7 +14,8 @@ describe("public first visit", () => {
     expect(screen.getByRole("link", { name: /Оживить своё фото/ }).getAttribute("href")).toBe("/try");
     expect(screen.getByRole("link", { name: "Посмотреть пример" }).getAttribute("href")).toBe("/example");
     expect(screen.getByText(/Первая деморабота/).textContent).toContain("3 дня");
-    expect(screen.queryByText(/₽/)).toBeNull();
+    expect(screen.getByText(/25 оживлений на 30 дней — 2 500 ₽/).textContent).toContain("по 100 ₽ за фото");
+    expect(screen.getByRole("link", { name: "Как получить пакет" }).getAttribute("href")).toContain("offer.html");
   });
 
   it("loads the safe showcase video only after an explicit preview action", () => {

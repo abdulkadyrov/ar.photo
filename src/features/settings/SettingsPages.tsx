@@ -1,3 +1,4 @@
+import { GiftPackageOrders } from "./GiftPackageOrders";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -345,6 +346,9 @@ export function SubscriptionRoute() {
         <CircleGauge size={20} />
         <span>Если вы удалите фото или проект, потраченные добавления не возвращаются.</span>
       </div>
+      {accountId && ["owner", "manager", "superadmin"].includes(data.workspace?.memberRole ?? "") && (
+        <GiftPackageOrders accountId={accountId} />
+      )}
       <section className="package-addons">
         <h2>Дополнительные возможности</h2>
         <div>

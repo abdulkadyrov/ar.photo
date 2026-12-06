@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Check, Download, Eye, EyeOff, PackagePlus, Plus, Store, ScanLine } from "lucide-react";
 import { AppShell } from "../../app/layout/AppShell";
 import { Button, ErrorState, Input, Panel, Select } from "../../shared/ui";
@@ -27,6 +27,7 @@ const PostcardPrintPanel = lazy(() => import("./PostcardPrintPanel"));
 const kinds = { assign: "Передать магазину", sell: "Отметить продажу", return: "Вернуть на склад" };
 type CreationKind = "shop" | "batch";
 type CreationDraft = {
+  productType: string;
   name: string;
   address: string;
   template: (typeof postcardTemplates)[number]["code"] | null;
@@ -34,9 +35,10 @@ type CreationDraft = {
 };
 // Scoped to account + browser history entry. No activation codes or media are retained.
 const creationDrafts = new Map<string, CreationDraft>();
-const activeCreationForms = new Map<string, CreationKind>();
+const activeCreationForms = new Map<string, CreationKind | null>();
 
 export function PostcardsRoute() {
+  const location = useLocation();
   const auth = useAuth();
   const workspace = useQuery({
     queryKey: ["catalog", "workspace", auth.session!.user.id],
@@ -53,7 +55,7 @@ export function PostcardsRoute() {
         />
       ) : (
         <PostcardsWorkspace
-          key={workspace.data.accountId}
+          key={workspace.data.accountId + location.key}
           accountId={workspace.data.accountId}
           canManage={workspace.data.canWrite && ["owner", "manager", "superadmin"].includes(workspace.data.memberRole)}
           demo={auth.mode === "demo"}
@@ -75,7 +77,13 @@ function PostcardsWorkspace({ accountId, canManage, demo }: { accountId: string;
   const draftScope = `${accountId}:${location.key}`;
   const [batchId, setBatchId] = useState("");
   const [shopId, setShopId] = useState("");
-  const [form, setForm] = useState<CreationKind | null>(() => activeCreationForms.get(draftScope) ?? null);
+  const [form, setForm] = useState<CreationKind | null>(() =>
+    activeCreationForms.has(draftScope)
+      ? (activeCreationForms.get(draftScope) ?? null)
+      : canManage && new URLSearchParams(location.search).get("new") === "batch"
+        ? "batch"
+        : null,
+  );
   const [formBusy, setFormBusy] = useState(false);
   const formDirty = useRef(false);
   const onDirtyChange = useCallback((dirty: boolean) => {
@@ -86,8 +94,7 @@ function PostcardsWorkspace({ accountId, canManage, demo }: { accountId: string;
     if (formDirty.current && !window.confirm("Закрыть форму и удалить несохранённые изменения?")) return;
     if (form) creationDrafts.delete(`${draftScope}:${form}`);
     formDirty.current = false;
-    if (next) activeCreationForms.set(draftScope, next);
-    else activeCreationForms.delete(draftScope);
+    activeCreationForms.set(draftScope, next);
     setForm(next);
   };
   useEffect(() => {
@@ -234,6 +241,9 @@ function PostcardsWorkspace({ accountId, canManage, demo }: { accountId: string;
   };
   return (
     <div className="postcards-workspace">
+      <Link className="btn btn-primary" to="/gifts">
+        Создать именной подарок
+      </Link>
       {scannerOpen && (
         <Suspense fallback={<p role="status">Открываем сканер…</p>}>
           <PostcardScanner onDetected={addScannedCode} onClose={() => setScannerOpen(false)} />
@@ -262,6 +272,7 @@ function PostcardsWorkspace({ accountId, canManage, demo }: { accountId: string;
         <CreateForm
           key={form}
           kind={form}
+          productTypes={(batches.data ?? []).flatMap((b) => (b.product_type ? [b.product_type] : []))}
           accountId={accountId}
           draftKey={`${draftScope}:${form}`}
           onDirtyChange={onDirtyChange}
@@ -394,7 +405,10 @@ function PostcardsWorkspace({ accountId, canManage, demo }: { accountId: string;
                 <Select
                   label="Тираж · последние 100"
                   value={currentBatchId}
-                  options={batches.data.map((b) => ({ value: b.id, label: `${b.name} · ${b.quantity} шт.` }))}
+                  options={batches.data.map((b) => ({
+                    value: b.id,
+                    label: [b.product_type, b.name, `${b.quantity} шт.`].filter(Boolean).join(" · "),
+                  }))}
                   onChange={(e) => {
                     setBatchId(e.target.value);
                     resetSelection();
@@ -418,6 +432,11 @@ function PostcardsWorkspace({ accountId, canManage, demo }: { accountId: string;
                     ? " Недостаточно добавлений — пополните пакет."
                     : ""}
                 </p>
+                {!demo && entitlements.data?.limits.arItems != null && (
+                  <Link className="btn btn-ghost" to="/settings/subscription#gift-packages">
+                    Запросить дополнительные оживления
+                  </Link>
+                )}
                 {cards.isPending ? (
                   <p role="status">Загружаем экземпляры…</p>
                 ) : (
@@ -604,6 +623,7 @@ function PostcardsWorkspace({ accountId, canManage, demo }: { accountId: string;
 }
 
 function CreateForm({
+  productTypes,
   kind,
   accountId,
   onCancel,
@@ -612,6 +632,7 @@ function CreateForm({
   onDirtyChange,
   onBusyChange,
 }: {
+  productTypes: string[];
   kind: "shop" | "batch";
   accountId: string;
   onCancel: () => void;
@@ -626,18 +647,19 @@ function CreateForm({
   const [template, setTemplate] = useState<(typeof postcardTemplates)[number]["code"] | null>(
     initial?.template ?? null,
   );
+  const [productType, setProductType] = useState(initial?.productType ?? "");
   const [quantity, setQuantity] = useState(initial?.quantity ?? "10");
   useEffect(() => {
-    creationDrafts.set(draftKey, { name, address, template, quantity });
-    onDirtyChange(Boolean(name || address || template !== null || quantity !== "10"));
-  }, [draftKey, name, address, template, quantity, onDirtyChange]);
+    creationDrafts.set(draftKey, { name, address, template, quantity, productType });
+    onDirtyChange(Boolean(productType || name || address || template !== null || quantity !== "10"));
+  }, [draftKey, name, address, template, quantity, productType, onDirtyChange]);
   const request = useRef({ fingerprint: "", id: "" });
   const save = useMutation({
     onMutate: () => onBusyChange(true),
     onSettled: () => onBusyChange(false),
     mutationFn: async () => {
       if (kind === "batch" && !template) throw new Error("Выберите открытку для тиража.");
-      const fingerprint = JSON.stringify({ name, address, template, quantity });
+      const fingerprint = JSON.stringify({ name, address, template, quantity, productType });
       if (request.current.fingerprint !== fingerprint) request.current = { fingerprint, id: crypto.randomUUID() };
       const repository = await getPostcardRepository();
       const result =
@@ -645,7 +667,12 @@ function CreateForm({
           ? await repository.createShop(accountId, { name, address }, request.current.id)
           : await repository.createBatch(
               accountId,
-              { name, templateCode: template!, quantity: Number(quantity) },
+              {
+                name,
+                templateCode: template!,
+                quantity: Number(quantity),
+                productType: productType.trim() || undefined,
+              },
               request.current.id,
             );
       return result.id;
@@ -674,6 +701,24 @@ function CreateForm({
             </label>
           ) : (
             <>
+              <label>
+                Вид именного товара
+                <input
+                  className="field-control"
+                  list="gift-product-types"
+                  maxLength={64}
+                  value={productType}
+                  placeholder="Выберите или введите свой вид"
+                  onChange={(event) => setProductType(event.target.value)}
+                />
+                <datalist id="gift-product-types">
+                  {Array.from(
+                    new Set([...productTypes, "Шоколад", "Коробка конфет", "Подарочная коробка", "Открытка"]),
+                  ).map((value) => (
+                    <option value={value} key={value} />
+                  ))}
+                </datalist>
+              </label>
               <PostcardTemplatePicker value={template} onChange={setTemplate} />
               <label>
                 Количество *

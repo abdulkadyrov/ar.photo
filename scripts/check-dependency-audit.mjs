@@ -2,21 +2,14 @@ import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const ALLOWED_RSC_ADVISORY = 1124282;
 const ALLOWED_SPRINTF_ADVISORY = 1241202;
 const ALLOWED_PACKAGES = new Set([
-  "react-router",
-  "react-router-dom",
   "sprintf-js",
   "argparse",
   "@tensorflow/tfjs",
   "mind-ar",
 ]);
 const lock = JSON.parse(readFileSync("package-lock.json", "utf8"));
-
-if (lock.packages?.["node_modules/react-router"]?.version !== "7.18.2") {
-  throw new Error("The reviewed React Router audit exception is valid only for exact version 7.18.2");
-}
 
 const reviewedMindArChain = {
   "mind-ar": "1.2.5",
@@ -36,10 +29,6 @@ const report = JSON.parse(audit.stdout);
 const vulnerabilities = Object.values(report.vulnerabilities ?? {});
 const unexpected = vulnerabilities.filter((item) => {
   if (!ALLOWED_PACKAGES.has(item.name)) return true;
-  if (item.name === "react-router-dom") return item.via.some((via) => via !== "react-router");
-  if (item.name === "react-router") {
-    return item.via.some((via) => typeof via !== "object" || via.source !== ALLOWED_RSC_ADVISORY);
-  }
   if (item.name === "mind-ar") return item.via.some((via) => via !== "@tensorflow/tfjs");
   if (item.name === "@tensorflow/tfjs") return item.via.some((via) => via !== "argparse");
   if (item.name === "argparse") return item.via.some((via) => via !== "sprintf-js");
@@ -58,13 +47,6 @@ function sourceFiles(directory) {
   });
 }
 
-const rscPattern = /react-router\/(?:dom|node)|RSCRouter|createCallServer|routeRSCServerRequest/;
-const rscImports = sourceFiles("src").filter((path) => rscPattern.test(readFileSync(path, "utf8")));
-if (rscImports.length) {
-  console.error(`Reviewed RSC exception is reachable from application code:\n${rscImports.join("\n")}`);
-  process.exit(1);
-}
-
 const vulnerableFormatImportPattern = /(?:from\s+["'](?:argparse|sprintf-js)["']|require\(["'](?:argparse|sprintf-js)["']\))/;
 const vulnerableFormatImports = sourceFiles("src").filter((path) =>
   vulnerableFormatImportPattern.test(readFileSync(path, "utf8")),
@@ -76,5 +58,5 @@ if (vulnerableFormatImports.length) {
 
 const totals = report.metadata?.vulnerabilities ?? {};
 console.log(
-  `Dependency audit passed: ${totals.critical ?? 0} critical; only reviewed client-inapplicable advisories ${ALLOWED_RSC_ADVISORY} and ${ALLOWED_SPRINTF_ADVISORY} remain.`,
+  `Dependency audit passed: ${totals.critical ?? 0} critical; only reviewed client-inapplicable advisory ${ALLOWED_SPRINTF_ADVISORY} remain.`,
 );

@@ -26,8 +26,28 @@
 		try_files {path} /ar.photo/index.html
 		file_server
 	}
+	@old_details path /ar.photo/details.html /details.html /details/
+	redir @old_details /details 302
+	handle /details {
+		root * /srv/ar-photo/current
+		header Cache-Control "no-cache"
+		rewrite * /ar.photo/details.html
+		file_server
+	}
+	@old_offer path /ar.photo/offer.html /offer.html /offer/
+	redir @old_offer /offer 302
+	handle /offer {
+		root * /srv/ar-photo/current
+		header Cache-Control "no-cache"
+		rewrite * /ar.photo/offer.html
+		file_server
+	}
+	redir /commerce.css /ar.photo/commerce.css 302
 	handle / {
-		redir * /ar.photo/ 302
+		root * /srv/ar-photo/current
+		header Cache-Control "no-cache"
+		rewrite * /ar.photo/index.html
+		file_server
 	}
 	handle {
 		respond "Not found" 404
