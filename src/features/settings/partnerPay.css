@@ -1,0 +1,100 @@
+.partner-pay,
+.pay-pending,
+.pay-options,
+.pay-options article {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.partner-pay h3 {
+  font-size: clamp(22px, 3vw, 30px);
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.16;
+}
+.pay-pending,
+.pay-options article {
+  border: 1px solid #c9d4c9;
+  border-radius: 16px;
+  padding: clamp(15px, 3vw, 24px);
+  background: #fffdf7;
+  align-content: start;
+}
+.pay-pending {
+  max-width: 38rem;
+  border-color: #648678;
+}
+.pay-price {
+  font-size: 2.25rem;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+}
+.pay-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  justify-self: start;
+  border-radius: 24px;
+  padding: 4px 10px;
+  background: #fff0d7;
+  color: #81430b;
+  font-size: 13px;
+  font-weight: 650;
+}
+.partner-pay p,
+.pay-manual p {
+  font-size: 15px;
+  line-height: 1.45;
+  color: #425952;
+}
+.partner-pay button {
+  min-height: 44px;
+  white-space: normal;
+  width: 100%;
+}
+.pay-options {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+.pay-options h4,
+.pay-manual summary {
+  font-weight: 700;
+  font-size: 17px;
+}
+.pay-options article button {
+  align-self: end;
+  margin-top: auto;
+}
+.pay-options label {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.pay-options input {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid #afbeb5;
+  border-radius: 8px;
+  padding: 8px;
+  background: white;
+}
+.pay-manual {
+  margin-top: 20px;
+  border-top: 1px solid #d6ddd3;
+  padding-top: 14px;
+}
+.pay-manual summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
+.pay-manual[open] > div,
+.pay-manual[open] > p,
+.pay-manual[open] > section {
+  margin: 12px 0;
+}
+.pay-manual[open] > div {
+  padding: 14px;
+  border-radius: 12px;
+  background: #f6f5ef;
+  display: grid;
+  gap: 8px;
+}

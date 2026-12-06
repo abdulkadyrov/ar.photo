@@ -1,3 +1,5 @@
+import { Clock3 } from "lucide-react";
+import "./partnerPay.css";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getSupabaseBrowserClient } from "../../shared/api/supabase";
@@ -72,11 +74,29 @@ export function PartnerCheckout({ account }: { account: string }) {
   };
   const qty = Number(quantity);
   return (
-    <section>
+    <section className="partner-pay">
       <h3>{mode.data ? "Онлайн-оплата тестовыми средствами" : "Онлайн-оплата"}</h3>
       {pending && !finished ? (
-        <>
-          <p>Есть незавершённый платёж. Начисление произойдёт после подтверждения ЮKassa.</p>
+        <div className="pay-pending">
+          <span className="pay-status">
+            <Clock3 size={16} /> Ожидает оплаты
+          </span>
+          <strong className="pay-price">
+            {(pending.sku === "monthly"
+              ? 2500
+              : pending.sku === "single"
+                ? 200
+                : pending.quantity * 100
+            ).toLocaleString("ru-RU")}{" "}
+            ₽
+          </strong>
+          <p>
+            {pending.sku === "monthly"
+              ? "25 работ · 30 дней"
+              : pending.sku === "single"
+                ? "Одна работа без подписки"
+                : "Докупка · " + pending.quantity + " шт."}
+          </p>
           <Button disabled={disabled} onClick={() => checkout.mutate(pending)}>
             Продолжить оплату
           </Button>
@@ -89,29 +109,38 @@ export function PartnerCheckout({ account }: { account: string }) {
           >
             Выбрать другой заказ
           </Button>
-        </>
+        </div>
       ) : (
-        <>
-          <p>Разовая работа без подписки. Одной оплаты хватает на один подарок с QR и последующую загрузку видео.</p>
-          <Button disabled={disabled} onClick={() => buy("single")}>
-            Купить одну работу за 200 ₽
-          </Button>
-          <p>Подписка на 30 дней. Включает 25 работ.</p>
-          <Button disabled={disabled} onClick={() => buy("monthly")}>
-            Оплатить 25 работ за 2 500 ₽
-          </Button>
-          <p>С действующей подпиской можно докупить работы по 100 ₽.</p>
-          <label>
-            Количество работ для докупки{" "}
-            <input type="number" min="1" step="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
-          </label>
-          <Button
-            disabled={disabled || !Number.isInteger(qty) || qty < 1 || qty > 999999}
-            onClick={() => buy("extra", qty)}
-          >
-            Оплатить докупку{qty > 0 ? " · " + (100 * qty).toLocaleString("ru-RU") + " ₽" : ""}
-          </Button>
-        </>
+        <div className="pay-options">
+          <article>
+            <h4>Разовая работа</h4>
+            <p>Один подарок с QR без подписки.</p>
+            <Button disabled={disabled} onClick={() => buy("single")}>
+              Купить одну работу за 200 ₽
+            </Button>
+          </article>
+          <article>
+            <h4>Подписка</h4>
+            <p>25 работ на 30 дней.</p>
+            <Button disabled={disabled} onClick={() => buy("monthly")}>
+              Оплатить 25 работ за 2 500 ₽
+            </Button>
+          </article>
+          <article>
+            <h4>Докупка работ</h4>
+            <p>По 100 ₽ с действующей подпиской.</p>
+            <label>
+              Количество работ для докупки{" "}
+              <input type="number" min="1" step="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+            </label>
+            <Button
+              disabled={disabled || !Number.isInteger(qty) || qty < 1 || qty > 999999}
+              onClick={() => buy("extra", qty)}
+            >
+              Оплатить докупку{qty > 0 ? " · " + (100 * qty).toLocaleString("ru-RU") + " ₽" : ""}
+            </Button>
+          </article>
+        </div>
       )}
       {message && <p role="status">{message}</p>}
       {(checkout.isError || completion.isError || mode.isError) && (
