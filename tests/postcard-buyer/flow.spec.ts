@@ -202,3 +202,37 @@ test("cancelled browser Back preserves the exact buyer entry, File and placement
   await expect(page.getByRole("heading", { name: "Готово к сохранению" })).toBeVisible({ timeout: 15000 });
   await expect(page.getByRole("button", { name: "Сохранить открытку" })).toBeEnabled();
 });
+
+test("replaces a video's soundtrack with audio from another clip before upload", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockBuyer(page);
+  await page.goto(`./card/${publicToken}`);
+  await page.getByLabel("Код с вкладыша").fill("0042");
+  await page.getByRole("button", { name: "Активировать открытку", exact: true }).click();
+  await page.getByLabel("Подтверждаю право добавить материалы в эту открытку").check();
+  await page.getByText("Каталог видео, музыка и оформление", { exact: true }).click();
+  await page.getByRole("button", { name: "Романтика", exact: true }).click();
+  await expect(page.getByText("Тёплые пожелания", { exact: true })).toHaveCount(0);
+  await page.getByLabel("Своя песня или звук из другого видео").setInputFiles("public/gift-media/moon.mp4");
+  await page.getByLabel("Выбрать видео для открытки").setInputFiles("test-assets/fixtures/h264-aac.mp4");
+  await expect(page.getByRole("button", { name: "Загрузить видео", exact: true })).toBeEnabled({ timeout: 30000 });
+  await page.getByRole("button", { name: "Загрузить видео", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Готово к сохранению" })).toBeVisible({ timeout: 15000 });
+});
+
+test("keeps the catalog soundtrack and switches to the recipient's pictures", async ({ page }) => {
+  await mockBuyer(page);
+  await page.goto(`./card/${publicToken}`);
+  await page.getByLabel("Код с вкладыша").fill("0042");
+  await page.getByRole("button", { name: "Активировать открытку", exact: true }).click();
+  await page.getByLabel("Подтверждаю право добавить материалы в эту открытку").check();
+  await page.getByText("Каталог видео, музыка и оформление", { exact: true }).click();
+  await page.getByRole("button", { name: "Романтика", exact: true }).click();
+  await page.getByRole("button", { name: "Взять ролик", exact: true }).click();
+  await page.getByLabel("Заменить видео, оставить звук").setInputFiles("test-assets/fixtures/h264-aac.mp4");
+  await expect(page.getByText(/Звук: Звук предыдущего видео/)).toBeVisible();
+  await page.getByRole("button", { name: "Популярное", exact: true }).click();
+  await expect(page.getByText("Под луной", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Загрузить видео", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Готово к сохранению" })).toBeVisible({ timeout: 15000 });
+});

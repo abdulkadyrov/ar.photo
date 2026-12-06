@@ -1,3 +1,5 @@
+import { GiftMediaCatalog } from "./GiftMediaCatalog";
+import { loadGiftMedia, recordGiftUse, type GiftClip, type GiftSound } from "./giftMedia";
 import { ConsentDetails } from "../../../shared/ui/ConsentDetails";
 import { BrandLogo } from "../../../shared/ui/BrandLogo";
 import { getPostcardTemplate } from "../postcardTemplates";
@@ -44,7 +46,7 @@ const stageNames: Record<string, string> = {
   marker_compilation: "Подготавливаем распознавание",
   thumbnail_generation: "Создаём предпросмотр",
 };
-type PickedVideo = { file: File; metadata: BuyerVideoMetadata; url: string; key: string };
+type PickedVideo = { source: File; file: File; metadata: BuyerVideoMetadata; url: string; key: string };
 type PendingUpload = { inputKey: string; requestId: string; registration?: BuyerUpload; uploaded: boolean };
 
 export function PostcardBuyerRoute() {
@@ -185,14 +187,39 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
     }
   };
   const [rightsAccepted, setRightsAccepted] = useState(false);
-  const [music, setMusic] = useState<File>();
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [sound, setSound] = useState<GiftSound>();
   const [frame, setFrame] = useState<File>();
-  const [volume, setVolume] = useState(0.25);
-  const pickVideo = async (file?: File) => {
-    if (!rightsAccepted || !file || !snapshot || snapshot.card.state === "published") return;
+  const [mixOriginal, setMixOriginal] = useState(false);
+  const [volume, setVolume] = useState(1);
+  const pickVideo = async (
+    input?: File | GiftClip,
+    audioChoice: GiftSound | "original" | "previous" | undefined = sound,
+  ) => {
+    const keepCurrentAudio = audioChoice === "previous";
+    let soundtrack = typeof audioChoice === "object" ? audioChoice : undefined;
+    if (!rightsAccepted || !input || !snapshot || snapshot.card.state === "published") return;
     const controller = begin("inspect");
     setCompressionProgress(null);
     try {
+      const selected = input instanceof File ? input : await loadGiftMedia(input, "mp4", controller.signal);
+      let file = selected;
+      if (keepCurrentAudio) {
+        let track = picked?.file;
+        if (!track && owned && snapshot.videoPreviewUrl) {
+          const response = await fetch(snapshot.videoPreviewUrl, { signal: controller.signal, credentials: "omit" });
+          if (!response.ok) throw new Error("Видео открытки недоступно. Обновите страницу и повторите.");
+          const blob = await response.blob();
+          track = new File([blob], "postcard-video.mp4", { type: blob.type || "video/mp4" });
+        }
+        if (!track) throw new Error("Сначала выберите видео со звуком.");
+        soundtrack = { file: track, title: "Звук предыдущего видео" };
+      }
+      const music = soundtrack
+        ? "file" in soundtrack
+          ? soundtrack.file
+          : await loadGiftMedia(soundtrack.clip, "m4a", controller.signal)
+        : undefined;
       const maxBytes = Math.min(snapshot.limits.maxVideoBytes, postcardVideoMaxBytes);
       const original = await inspectBuyerVideo(
         file,
@@ -201,15 +228,39 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
       );
       if (music || frame) {
         const { mixGiftVideo } = await import("./mixGiftVideo");
-        file = await mixGiftVideo(file, music, frame, volume, controller.signal);
+        file = await mixGiftVideo(
+          file,
+          music,
+          frame,
+          keepCurrentAudio ? 1 : volume,
+          controller.signal,
+          !keepCurrentAudio && mixOriginal,
+        );
       }
-      const prepared = await compressBuyerVideo(file, original, maxBytes, controller.signal, setCompressionProgress);
-      const metadata =
-        prepared === file && !music && !frame
+      const edited =
+        file === selected
           ? original
+          : await inspectBuyerVideo(file, { ...snapshot.limits, maxVideoBytes: 100 * 1024 * 1024 }, controller.signal);
+      const prepared = await compressBuyerVideo(file, edited, maxBytes, controller.signal, setCompressionProgress);
+      const metadata =
+        prepared === file
+          ? edited
           : await inspectBuyerVideo(prepared, { ...snapshot.limits, maxVideoBytes: maxBytes }, controller.signal);
       if (controller.signal.aborted) return;
-      setPicked({ file: prepared, metadata, url: URL.createObjectURL(prepared), key: JSON.stringify(metadata) });
+      if (keepCurrentAudio) {
+        setMixOriginal(false);
+        setVolume(1);
+      }
+      setSound(soundtrack);
+      if (!(input instanceof File)) recordGiftUse(input);
+      else if (soundtrack && "clip" in soundtrack) recordGiftUse(soundtrack.clip);
+      setPicked({
+        source: selected,
+        file: prepared,
+        metadata,
+        url: URL.createObjectURL(prepared),
+        key: JSON.stringify(metadata),
+      });
       setCompletedInput(null);
       setUploadInterrupted(false);
       pendingUpload.current = null;
@@ -219,6 +270,18 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
       finish(controller);
     }
   };
+  function chooseSound(next: GiftSound) {
+    if ("file" in next && next.file.size > 100 * 1024 * 1024) {
+      setError("Выберите файл до 100 МБ.");
+      return;
+    }
+    if (picked?.source) void pickVideo(picked?.source, next);
+    else {
+      setSound(next);
+      setError("");
+      setNotice("Теперь выберите видео для этой дорожки.");
+    }
+  }
   const sendVideo = async () => {
     if (!rightsAccepted || !picked || !snapshot || !editToken || !inputKey || snapshot.card.state === "published")
       return;
@@ -359,17 +422,47 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
         Получатель сможет открыть работу по QR-коду и передать ссылку. Если в кадре другие люди, у меня есть необходимые
         разрешения на такой показ.
       </ConsentDetails>
-      <details>
-        <summary>Музыка и оформление</summary>
+      <details onToggle={(event) => setCatalogOpen(event.currentTarget.open)}>
+        <summary>Каталог видео, музыка и оформление</summary>
         <fieldset disabled={!rightsAccepted || Boolean(busy) || (processing && !processingFailed)}>
+          {catalogOpen && (
+            <GiftMediaCatalog onClip={(clip) => void pickVideo(clip, "original")} onSound={chooseSound} />
+          )}
           <label>
-            Фоновая музыка или звук{" "}
-            <input type="file" accept="audio/*" onChange={(e) => setMusic(e.target.files?.[0])} />
+            Своя песня или звук из другого видео
+            <input
+              type="file"
+              accept="audio/*,video/mp4,video/quicktime,video/webm"
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (file) chooseSound({ file, title: file.name });
+              }}
+            />
           </label>
-          {music && (
-            <>
+          {sound && (
+            <p role="status">
+              Звук: {sound.title}. {mixOriginal ? "С исходным звуком видео." : "Вместо исходного звука видео."}
+              <button
+                type="button"
+                onClick={() => {
+                  if (picked?.source) void pickVideo(picked?.source, "original");
+                  else setSound(undefined);
+                }}
+              >
+                Вернуть исходный звук
+              </button>
+            </p>
+          )}
+          {sound && (
+            <fieldset>
+              <legend>Настройки для следующего монтажа</legend>
               <label>
-                Громкость фона {Math.round(volume * 100)}%{" "}
+                <input type="checkbox" checked={mixOriginal} onChange={(e) => setMixOriginal(e.target.checked)} />{" "}
+                Смешать с исходным звуком видео
+              </label>
+              <label>
+                Громкость дорожки {Math.round(volume * 100)}%
                 <input
                   type="range"
                   min="0"
@@ -379,7 +472,12 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
                   onChange={(e) => setVolume(Number(e.target.value))}
                 />
               </label>
-            </>
+              {picked?.source && (
+                <button type="button" onClick={() => void pickVideo(picked?.source)}>
+                  Применить звук
+                </button>
+              )}
+            </fieldset>
           )}
           <label>
             Рамка поверх видео (прозрачный PNG){" "}
@@ -409,6 +507,22 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
           }}
         />
       </label>
+      {videoUrl && (
+        <label className="btn btn-ghost postcard-buyer-picker">
+          Заменить видео, оставить звук
+          <input
+            type="file"
+            className="sr-only"
+            accept="video/mp4,video/quicktime,video/webm,.mov,.m4v"
+            disabled={!rightsAccepted || Boolean(busy) || (processing && !processingFailed)}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (file) void pickVideo(file, "previous");
+            }}
+          />
+        </label>
+      )}
       <p className="postcard-buyer-hint">
         MP4, MOV или WebM · сжимаем перед отправкой до{" "}
         {Math.floor(Math.min(snapshot.limits.maxVideoBytes, postcardVideoMaxBytes) / 1024 / 1024)} МБ · до{" "}
