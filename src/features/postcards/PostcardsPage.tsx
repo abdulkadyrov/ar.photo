@@ -235,6 +235,9 @@ function PostcardsWorkspace({ accountId, canManage, demo }: { accountId: string;
   };
   return (
     <div className="postcards-workspace">
+      <Link className="btn btn-primary" to="/gifts">
+        Создать именной подарок
+      </Link>
       {scannerOpen && (
         <Suspense fallback={<p role="status">Открываем сканер…</p>}>
           <PostcardScanner onDetected={addScannedCode} onClose={() => setScannerOpen(false)} />

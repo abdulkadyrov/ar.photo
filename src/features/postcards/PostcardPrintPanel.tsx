@@ -4,7 +4,7 @@ import PostcardPrintReview, { type PostcardReview } from "./PostcardPrintReview"
 import { Download, Printer } from "lucide-react";
 import { getSupabaseBrowserClient } from "../../shared/api/supabase";
 import { Button, Input, Panel } from "../../shared/ui";
-import type { PreparedMedia } from "../../entities/media/model";
+import { savePrintMarker } from "./savePrintMarker";
 import { getMediaRepository } from "../media/mediaRepository";
 import type { PostcardBatch, PostcardCard, PostcardShop } from "./postcardModel";
 import { getPostcardRepository } from "./postcardRepository";
@@ -141,7 +141,7 @@ export default function PostcardPrintPanel({
       for (const [index, card] of selected.entries()) {
         if (controller.current.signal.aborted) throw new DOMException("Aborted", "AbortError");
         setProgress(`Готовим открытку ${index + 1} из ${selected.length}`);
-        let assetId = card.print_marker_asset_id;
+        const assetId = card.print_marker_asset_id;
         let blob: Blob;
         if (assetId) {
           const asset = await client
@@ -163,53 +163,15 @@ export default function PostcardPrintPanel({
             card.public_token,
             portrait ? { portrait, background } : undefined,
           );
-          const file = new File([blob], `postcard-${card.public_token}.png`, { type: "image/png" });
-          const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
-          const sha256 = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-          const prepared: PreparedMedia = {
-            file,
-            kind: "marker",
-            sha256,
-            metadata: {
-              width: 1200,
-              height: 1800,
-              exifStripped: true,
-              optimization: {
-                strategy: "adaptive-image",
-                originalWidth: 1200,
-                originalHeight: 1800,
-                originalBytes: file.size,
-                uploadBytes: file.size,
-                savedBytes: 0,
-                reductionPercent: 0,
-                optimized: false,
-              },
-            },
-          };
-          const asset = await getMediaRepository().upload(
-            {
-              accountId,
-              projectId: preparedBatch.project_id,
-              groupId: preparedBatch.group_id,
-              kind: "marker",
-              file,
-              requestId: card.id,
-            },
-            prepared,
-            ({ uploadedBytes, totalBytes }) =>
-              setProgress(
-                `Сохраняем открытку ${index + 1} из ${selected.length}: ${Math.round((uploadedBytes / totalBytes) * 100)}%`,
-              ),
+          await savePrintMarker(
+            accountId,
+            preparedBatch.project_id,
+            preparedBatch.group_id,
+            card,
+            blob,
             controller.current.signal,
+            (percent) => setProgress(`Сохраняем открытку ${index + 1} из ${selected.length}: ${percent}%`),
           );
-          assetId = asset.id;
-          const attached = await client.rpc("postcard_attach_print_marker", {
-            p_account_id: accountId,
-            p_card_id: card.id,
-            p_asset_id: assetId,
-          });
-          if (attached.error)
-            throw new Error("Не удалось закрепить печатное изображение за открыткой. Обновите список и повторите.");
         }
         canonical.push({ publicToken: card.public_token, ordinal: card.ordinal, blob });
       }

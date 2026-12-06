@@ -2,6 +2,7 @@ import { BrandLogo } from "../../shared/ui/BrandLogo";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, type ReactNode } from "react";
 import {
+  PackagePlus,
   Activity,
   BarChart3,
   Building2,
@@ -40,6 +41,7 @@ const navigation = [
   { to: "/projects", label: "Проекты", icon: FolderKanban },
   { to: "/items", label: "AR-фото", icon: Layers3 },
   { to: "/qr-codes", label: "QR-коды", icon: QrCode },
+  { to: "/gifts", label: "Именные подарки", icon: PackagePlus },
   { to: "/postcards", label: "AR-открытки", icon: Mail },
   { to: "/analytics", label: "Статистика", icon: BarChart3 },
 ] as const;
