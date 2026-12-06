@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getSupabaseBrowserClient } from "../../shared/api/supabase";
-import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Film, Pencil, Plus, Trash2 } from "lucide-react";
 import { useAdminNavigation } from "./useAdminNavigation";
 import { Button } from "../../shared/ui";
 import { useGiftProducts, useGiftMaterials, type GiftMaterials, type GiftProduct } from "../postcards/giftCatalog";
+
+const AdminGiftLibrary = lazy(() => import("./AdminGiftLibrary"));
 
 async function readArtwork(file: File, edge: number, limit: number) {
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 16 * 1024 * 1024)
@@ -84,6 +86,13 @@ export default function AdminGiftCatalog() {
     setNotice("");
     navigation.open({ giftEditor: item ? "edit" : "new", giftFormat: item?.format ?? null });
   }
+  if (navigation.params.get("giftView") === "library") {
+    return (
+      <Suspense fallback={<p role="status">Загружаем библиотеку…</p>}>
+        <AdminGiftLibrary onBack={() => navigation.back({ giftView: null })} />
+      </Suspense>
+    );
+  }
   if (editor === "new" || editor === "edit")
     return (
       <section className="admin-page admin-gift-page">
@@ -130,9 +139,19 @@ export default function AdminGiftCatalog() {
     <section className="admin-page admin-gift-page">
       <header className="admin-section-heading admin-page-heading">
         <h1>Именные подарки</h1>
-        <Button icon={<Plus size={17} />} data-admin-focus="create-gift" onClick={() => openEditor()}>
-          Добавить карточку
-        </Button>
+        <div className="admin-gift-toolbar">
+          <Button
+            variant="ghost"
+            icon={<Film size={16} />}
+            data-admin-focus="gift-library"
+            onClick={() => navigation.open({ giftView: "library", giftEditor: null, giftFormat: null })}
+          >
+            Видео и музыка
+          </Button>
+          <Button icon={<Plus size={17} />} data-admin-focus="create-gift" onClick={() => openEditor()}>
+            Добавить карточку
+          </Button>
+        </div>
       </header>
       {notice && <p role="status">{notice}</p>}
       <label className="admin-gift-search">

@@ -110,6 +110,7 @@ export function AppShell({
     const next = new URLSearchParams(location.search);
     next.set("section", id);
     if (id !== section) {
+      next.delete("giftView");
       next.delete("giftEditor");
       next.delete("giftFormat");
     }

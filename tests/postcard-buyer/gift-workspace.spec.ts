@@ -79,8 +79,7 @@ function entitlements(used: number) {
   };
 }
 
-async function partnerApi(page: Page, alreadyPrinted: boolean) {
-  await authenticated(page);
+async function giftApi(page: Page, alreadyPrinted: boolean) {
   const state = { batches: Number(alreadyPrinted), attachments: Number(alreadyPrinted), puts: 0 };
   let videoState = "available";
   const uploadBodies: Buffer[] = [];
@@ -159,6 +158,8 @@ async function partnerApi(page: Page, alreadyPrinted: boolean) {
         return json({ isSuperadmin: false, mfaVerified: false });
       case "get_account_entitlements":
         return json(entitlements(state.attachments));
+      case "gift_library":
+        return json([]);
       case "gift_catalog_list":
         return json([kinder]);
       case "gift_catalog_materials":
@@ -207,7 +208,8 @@ async function partnerApi(page: Page, alreadyPrinted: boolean) {
 
 test("partner keeps the selected soundtrack and retries video on the same printed gift", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 319, height: 760 });
-  const { state, uploadBodies, writes } = await partnerApi(page, false);
+  await authenticated(page);
+  const { state, uploadBodies, writes } = await giftApi(page, false);
   await page.goto("./gifts");
   await page.getByRole("searchbox", { name: "Найти подарок" }).fill("Kinder");
   await page.getByRole("link", { name: kinder.title, exact: true }).click();
@@ -246,7 +248,8 @@ test("partner keeps the selected soundtrack and retries video on the same printe
 
 test("partner adds a whole catalog video to a previously printed gift", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const { state, uploadBodies } = await partnerApi(page, true);
+  await authenticated(page);
+  const { state, uploadBodies } = await giftApi(page, true);
   await page.goto("./gifts?order=" + order);
   await expect(page.getByRole("heading", { name: "Готовая наклейка" })).toBeVisible();
   await page.getByRole("button", { name: "Добавить видео сейчас" }).click();
@@ -273,21 +276,11 @@ async function reviewAndReturn(page: Page) {
   await expect(page.getByRole("heading", { name: "Готовая наклейка" })).toBeVisible();
 }
 
-test("administrator adds four images, edits, cancels deletion and removes one catalog entry", async ({
-  page,
-}, testInfo) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+async function adminAccessApi(page: Page) {
   await authenticated(page);
-  type Product = typeof kinder & { categoryCover?: string };
-  const products: Product[] = [kinder];
-  const files: Map<string, typeof materials> = new Map([[kinder.format, materials]]);
-  test.setTimeout(60_000);
-  let deletes = 0;
-  await page.route(api + "/**", async (route) => {
-    const req = route.request(),
-      name = new URL(req.url()).pathname.split("/").pop();
-    const json = (data: unknown) => route.fulfill({ json: data });
-    if (req.method() === "OPTIONS") return route.fulfill({ status: 204 });
+  await page.route(api + "/rest/v1/rpc/**", async (route) => {
+    const name = new URL(route.request().url()).pathname.split("/").pop();
+    const json = (body: unknown) => route.fulfill({ json: body });
     switch (name) {
       case "get_admin_access":
         return json({ isSuperadmin: true, mfaVerified: true });
@@ -308,6 +301,28 @@ test("administrator adds four images, edits, cancels deletion and removes one ca
       case "admin_get_system_settings":
       case "admin_list_plans":
         return json([]);
+      default:
+        return route.fallback();
+    }
+  });
+}
+
+test("administrator adds four images, edits, cancels deletion and removes one catalog entry", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  type Product = typeof kinder & { categoryCover?: string };
+  const products: Product[] = [kinder];
+  const files: Map<string, typeof materials> = new Map([[kinder.format, materials]]);
+  test.setTimeout(60_000);
+  let deletes = 0;
+  await page.route(api + "/**", async (route) => {
+    const req = route.request(),
+      name = new URL(req.url()).pathname.split("/").pop();
+    const json = (data: unknown) => route.fulfill({ json: data });
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204 });
+    switch (name) {
       case "gift_catalog_list":
         return json(products);
       case "gift_catalog_materials":
@@ -344,9 +359,10 @@ test("administrator adds four images, edits, cancels deletion and removes one ca
         return json(true);
       }
       default:
-        return route.fulfill({ status: 404, json: { error: "Unhandled endpoint " + name } });
+        return route.fallback();
     }
   });
+  await adminAccessApi(page);
   await page.goto("./admin?section=gifts");
   await page.getByRole("button", { name: "Добавить карточку" }).click();
   await page.getByLabel("Формат для QR").fill("Тестовый формат");
@@ -384,4 +400,127 @@ test("administrator adds four images, edits, cancels deletion and removes one ca
   expect(deletes).toBe(1);
   await page.getByLabel("Поиск по каталогу").fill("");
   await expect(page.getByRole("heading", { name: kinder.title })).toBeVisible();
+});
+
+test("administrator uploads video and music for partner and anonymous recipient composition", async ({
+  page: admin,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(60_000);
+  const titleVideo = "Студийный ролик";
+  const titleAudio = "Студийная музыка";
+  const rows: { id: string; kind: "video" | "audio"; path: string; title: string }[] = [];
+  const files = new Map<string, { bytes: Buffer; type: string }>();
+  async function libraryApi(page: Page, adminWrite = false) {
+    await page.route(api + "/rest/v1/gift_library**", async (route) => {
+      const req = route.request();
+      if (req.method() === "POST") {
+        expect(adminWrite).toBe(true);
+        const row = req.postDataJSON();
+        expect(files.has(row.path)).toBe(true);
+        rows.push(row);
+        return route.fulfill({ status: 201, json: row });
+      }
+      return route.fulfill({ json: rows });
+    });
+    let publicDownloads = 0;
+    await page.route(api + "/storage/v1/object/**", async (route) => {
+      const req = route.request();
+      const [, path] = new URL(req.url()).pathname.split("/gift-library/");
+      if (!path) return route.fallback();
+      if (req.method() === "POST") {
+        expect(adminWrite).toBe(true);
+        const contentType = req.headers()["content-type"];
+        const binary = req.postDataBuffer()!;
+        let fileBytes = binary;
+        let mime = contentType;
+        if (contentType.includes("multipart/form-data")) {
+          const body = await new Response(new Uint8Array(binary), {
+            headers: { "content-type": contentType },
+          }).formData();
+          const item = [...body.values()].find((part) => typeof part !== "string");
+          if (!item || typeof item === "string") throw new Error("Missing file in Storage upload");
+          // Chromium request interception omits file-backed multipart bytes.
+          // Read the same selected File through the browser for the Storage fixture.
+          fileBytes = Buffer.from(await page.locator('input[type="file"]').evaluate(async (input) => {
+            const selected = (input as HTMLInputElement).files![0];
+            return Array.from(new Uint8Array(await selected.arrayBuffer()));
+          }));
+          mime = item.type;
+        }
+        files.set(path, { bytes: fileBytes, type: mime });
+        return route.fulfill({ status: 200, json: { Key: "gift-library/" + path } });
+      }
+      const media = files.get(path);
+      if (!media) return route.fulfill({ status: 404 });
+      publicDownloads++;
+      return route.fulfill({ body: media.bytes, contentType: media.type });
+    });
+    return () => publicDownloads;
+  }
+  await adminAccessApi(admin);
+  await libraryApi(admin, true);
+  await admin.setViewportSize({ width: 390, height: 844 });
+  await admin.goto("./admin?section=gifts&giftView=library");
+  for (const [kind, title, asset] of [
+    ["video", titleVideo, "public/gift-media/moon.mp4"],
+    ["audio", titleAudio, "public/gift-media/wishes.m4a"],
+  ]) {
+    await admin.getByLabel("Название", { exact: true }).fill(title);
+    await admin.getByLabel("Тип материала", { exact: true }).selectOption(kind);
+    await admin.getByLabel("Файл", { exact: true }).setInputFiles(asset);
+    await admin.getByRole("button", { name: "Добавить в библиотеку", exact: true }).click();
+    await expect(admin.getByText(title, { exact: true })).toBeVisible();
+    const row = rows.find((item) => item.title === title)!;
+    expect(files.get(row.path)?.bytes.equals(readFileSync(asset))).toBe(true);
+  }
+  const partner = await browser.newPage({ baseURL, viewport: { width: 319, height: 760 } });
+  const recipient = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 } });
+  try {
+    await authenticated(partner);
+    const partnerState = await giftApi(partner, true);
+    const partnerReads = await libraryApi(partner);
+    await partner.goto("./gifts?order=" + order);
+    await partner.getByRole("button", { name: "Добавить видео сейчас" }).click();
+    await partner.getByRole("checkbox", { name: /Подтверждаю право/ }).check();
+    const clip = partner.getByRole("button", { name: titleVideo, exact: true });
+    await expect(clip).toBeVisible();
+    expect(partnerReads()).toBe(0);
+    await clip.click();
+    await partner.getByRole("button", { name: "Взять ролик целиком" }).click();
+    await expect(partner.locator(".gift-recipient-track").first()).toContainText(titleVideo);
+    await partner.getByRole("button", { name: "Загрузить видео", exact: true }).click();
+    await expect(partner.getByRole("button", { name: "Проверить видео и опубликовать" })).toBeVisible();
+    expect(partnerState.uploadBodies[0].equals(readFileSync("public/gift-media/moon.mp4"))).toBe(true);
+
+    const recipientState = await giftApi(recipient, true);
+    const recipientReads = await libraryApi(recipient);
+    await recipient.goto("./card/" + token);
+    await expect(recipient.getByRole("heading", { name: "Kinder", exact: true })).toBeVisible();
+    const track = recipient.getByRole("button", { name: titleAudio, exact: true });
+    await expect(track).toBeVisible();
+    expect(recipientReads()).toBe(0);
+    await track.click();
+    await expect.poll(recipientReads).toBeGreaterThan(0);
+    await recipient.getByLabel("Код с вкладыша").fill("0042");
+    await recipient.getByRole("button", { name: "Активировать открытку", exact: true }).click();
+    await recipient.getByRole("checkbox", { name: /Подтверждаю право/ }).check();
+    const chooser = recipient.waitForEvent("filechooser");
+    await recipient.getByRole("button", { name: "Моё видео с этим звуком" }).click();
+    const original = "test-assets/fixtures/h264-aac.mp4";
+    await (await chooser).setFiles(original);
+    await expect(recipient.locator(".gift-recipient-track").nth(1)).toContainText(titleAudio);
+    await recipient.getByRole("button", { name: "Выбрать другой ролик" }).click();
+    await recipient.getByRole("button", { name: titleVideo, exact: true }).click();
+    await recipient.getByRole("button", { name: "Моё видео с этим звуком" }).click();
+    await expect(recipient.locator(".gift-recipient-track").first()).toContainText("h264-aac.mp4");
+    await expect(recipient.locator(".gift-recipient-track").nth(1)).toContainText(titleVideo);
+    await recipient.getByRole("button", { name: "Загрузить видео", exact: true }).click();
+    await expect.poll(() => recipientState.writes).toContain("completeUpload");
+    expect(recipientState.uploadBodies[0].equals(readFileSync(original))).toBe(false);
+  } finally {
+    await partner.close();
+    await recipient.close();
+  }
 });
