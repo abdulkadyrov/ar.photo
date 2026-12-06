@@ -133,7 +133,6 @@ function GiftEditor({
   useEffect(() => {
     let active = true,
       url = "";
-    setPreview("");
     const task = saved.data?.blob ? Promise.resolve(saved.data.blob) : file ? renderGift(file, style, placement) : null;
     task
       ?.then((blob) => {
@@ -153,7 +152,6 @@ function GiftEditor({
   useEffect(() => {
     let active = true,
       url = "";
-    setPdf("");
     const data = saved.data;
     if (data?.blob && width >= 50 && width <= 100)
       void createPostcardPdf("milka-gift", [{ publicToken: data.card.public_token, blob: data.blob }], "photo", {
@@ -246,7 +244,10 @@ function GiftEditor({
               min="50"
               max="100"
               value={width || ""}
-              onChange={(e) => setWidth(Number(e.target.value))}
+              onChange={(e) => {
+                setPdf("");
+                setWidth(Number(e.target.value));
+              }}
             />
           </label>
           <p>
@@ -312,7 +313,14 @@ function GiftEditor({
           )}
           <label>
             Оформление
-            <select value={style} disabled={!!order} onChange={(e) => setStyle(e.target.value as GiftStyle)}>
+            <select
+              value={style}
+              disabled={!!order}
+              onChange={(e) => {
+                setPreview("");
+                setStyle(e.target.value as GiftStyle);
+              }}
+            >
               {Object.keys(giftStyles).map((k) => (
                 <option key={k}>{k}</option>
               ))}
@@ -330,6 +338,7 @@ function GiftEditor({
               disabled={!consent}
               onChange={(e) => {
                 setError("");
+                setPreview("");
                 setFile(e.target.files?.[0]);
                 setPlacement({ zoom: 1, x: 0.5, y: 0.5 });
               }}
@@ -345,7 +354,10 @@ function GiftEditor({
                   max={k === "zoom" ? 3 : 1}
                   step=".01"
                   value={placement[k]}
-                  onChange={(e) => setPlacement({ ...placement, [k]: Number(e.target.value) })}
+                  onChange={(e) => {
+                    setPreview("");
+                    setPlacement({ ...placement, [k]: Number(e.target.value) });
+                  }}
                 />
               </label>
             ))}
