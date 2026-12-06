@@ -1096,6 +1096,23 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      gift_catalog_list: { Args: Record<PropertyKey, never>; Returns: Json };
+      gift_catalog_materials: { Args: { p_format: string }; Returns: Json };
+      admin_save_gift_catalog: {
+        Args: {
+          p_format: string;
+          p_title: string;
+          p_category: string;
+          p_featured: boolean;
+          p_cover: string;
+          p_reference: string;
+          p_mockup: string;
+          p_prompt: string;
+          p_version: number;
+        };
+        Returns: number;
+      };
+
       gift_request_volume: { Args: { p_account_id: string; p_quantity: number; p_id: string }; Returns: undefined };
       gift_request_package: { Args: { p_account_id: string; p_plan_id: string; p_id: string }; Returns: undefined };
       gift_review_request: { Args: { p_id: string; p_paid: boolean }; Returns: undefined };

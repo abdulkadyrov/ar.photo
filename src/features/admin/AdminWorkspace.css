@@ -2496,3 +2496,30 @@
     display: none;
   }
 }
+.admin-gift-form fieldset,
+.admin-gift-form label {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.admin-gift-form fieldset {
+  gap: 1rem;
+  margin-top: 1rem;
+  max-width: 38rem;
+}
+.admin-gift-form input,
+.admin-gift-form textarea {
+  max-width: 100%;
+  border: 1px solid #cdc5c8;
+  border-radius: 0.5rem;
+  padding: 0.55rem;
+}
+.admin-gift-form img {
+  height: 90px;
+  width: auto;
+  object-fit: contain;
+  justify-self: start;
+}
+.admin-gift-form label:has(input[type="checkbox"]) {
+  display: flex;
+}

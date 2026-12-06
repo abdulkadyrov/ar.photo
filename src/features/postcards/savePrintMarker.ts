@@ -2,6 +2,7 @@ import type { PreparedMedia } from "../../entities/media/model";
 import { getSupabaseBrowserClient } from "../../shared/api/supabase";
 import { getMediaRepository } from "../media/mediaRepository";
 import type { PostcardCard } from "./postcardModel";
+import { readPrintPngSize } from "./postcardPrint";
 export async function savePrintMarker(
   accountId: string,
   projectId: string,
@@ -10,24 +11,26 @@ export async function savePrintMarker(
   blob: Blob,
   signal: AbortSignal,
   onProgress?: (percent: number) => void,
+  uploadRequestId = card.id,
 ) {
   const client = getSupabaseBrowserClient();
   if (!client) throw new Error("Сервер недоступен.");
   const file = new File([blob], `postcard-${card.public_token}.png`, { type: "image/png" });
   const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
   const sha256 = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  const { width, height } = await readPrintPngSize(blob);
   const prepared: PreparedMedia = {
     file,
     kind: "marker",
     sha256,
     metadata: {
-      width: 1200,
-      height: 1800,
+      width,
+      height,
       exifStripped: true,
       optimization: {
         strategy: "adaptive-image",
-        originalWidth: 1200,
-        originalHeight: 1800,
+        originalWidth: width,
+        originalHeight: height,
         originalBytes: file.size,
         uploadBytes: file.size,
         savedBytes: 0,
@@ -43,7 +46,7 @@ export async function savePrintMarker(
       groupId: groupId,
       kind: "marker",
       file,
-      requestId: card.id,
+      requestId: uploadRequestId,
     },
     prepared,
     ({ uploadedBytes, totalBytes }) => onProgress?.(Math.round((uploadedBytes / totalBytes) * 100)),

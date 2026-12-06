@@ -5,7 +5,7 @@ const slug = "abcdef".repeat(6);
 const uploadId = "70000000-0000-4000-8000-000000000001";
 const origin = process.env.POSTCARD_BUYER_TEST_ORIGIN ?? "http://127.0.0.1:4182";
 
-async function mockBuyer(page: Page, initiallyPublished = false) {
+async function mockBuyer(page: Page, initiallyPublished = false, giftFormat?: string) {
   await page.route(`${origin}/processed-postcard.mp4`, (route) =>
     route.fulfill({ status: 200, contentType: "video/mp4", body: readFileSync("test-assets/fixtures/h264-aac.mp4") }),
   );
@@ -16,7 +16,8 @@ async function mockBuyer(page: Page, initiallyPublished = false) {
   const snapshot = () => ({
     card: {
       publicToken,
-      templateCode: "eid",
+      templateCode: giftFormat ? "milka-gift" : "eid",
+      giftFormat,
       title: "Ид мубарак!",
       state,
       mode,
@@ -35,7 +36,7 @@ async function mockBuyer(page: Page, initiallyPublished = false) {
             }),
           )
         : [],
-    previewImageUrl: `${origin}/ar.photo/postcards/eid-v1.webp`,
+    previewImageUrl: `${origin}/ar.photo/${giftFormat ? "postcards/previews/gift-kinder.webp" : "postcards/eid-v1.webp"}`,
     videoPreviewUrl: state === "ready" || state === "published" ? `${origin}/processed-postcard.mp4` : null,
   });
   await page.route("https://postcard-api.test/functions/v1/postcard-buyer**", async (route) => {
@@ -235,4 +236,68 @@ test("keeps the catalog soundtrack and switches to the recipient's pictures", as
   await expect(page.getByText("Под луной", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Загрузить видео", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Готово к сохранению" })).toBeVisible({ timeout: 15000 });
+});
+
+test("keeps the printed Kinder format and restores the recipient's video and soundtrack independently", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockBuyer(page, false, "Kinder");
+  await page.goto(`./card/${publicToken}?format=Coca-Cola`);
+  await expect(page.getByRole("heading", { level: 1, name: "Kinder", exact: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Ваша печатная открытка" })).toHaveAttribute("src", /gift-kinder/);
+  const marker = page.locator(".gift-recipient-marker-image");
+  await expect
+    .poll(() =>
+      marker.evaluate((image: HTMLImageElement) => {
+        const rect = image.getBoundingClientRect();
+        return (
+          image.naturalWidth > 0 && Math.abs(rect.width / rect.height - image.naturalWidth / image.naturalHeight) < 0.01
+        );
+      }),
+    )
+    .toBe(true);
+  await expect(page.getByRole("heading", { name: "Выберите ролик" })).toBeVisible();
+  await page.getByRole("button", { name: "Тёплые пожелания", exact: true }).click();
+  await expect(page.getByLabel("Посмотреть: Тёплые пожелания")).toHaveAttribute("src", /wishes.mp4$/);
+  await page.getByRole("button", { name: "Послушать музыку" }).click();
+  await expect(page.getByLabel("Послушать: Тёплые пожелания")).toHaveAttribute("src", /wishes.m4a$/);
+  await page.getByLabel("Код с вкладыша").fill("0042");
+  await page.getByRole("button", { name: "Активировать открытку", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Взять ролик целиком" })).toBeDisabled();
+  await page.getByLabel("Подтверждаю право использовать эти материалы в подарке").check();
+  await expect(page.getByRole("button", { name: "Тёплые пожелания", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.screenshot({ path: testInfo.outputPath("recipient-choose.png"), fullPage: true });
+  await page.getByRole("button", { name: "Взять ролик целиком" }).click();
+  await expect(page.getByRole("heading", { name: "Редактор", exact: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Ваша печатная открытка" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Выбрать другой ролик" }).click();
+  await expect(page.getByRole("heading", { name: "Kinder", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Под луной", exact: true }).click();
+  await page.getByRole("button", { name: "Вернуться в редактор" }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Моё видео", exact: true }).click();
+  await (await chooser).setFiles("test-assets/fixtures/h264-aac.mp4");
+  const track = page.locator(".gift-recipient-track");
+  await expect(track.nth(0)).toContainText("h264-aac.mp4");
+  await expect(track.nth(1)).toContainText("Тёплые пожелания");
+  await page.getByRole("button", { name: "Видео из каталога", exact: true }).click();
+  await expect(track.nth(0)).toContainText("Тёплые пожелания");
+  await page.getByRole("button", { name: "Моё видео", exact: true }).click();
+  await expect(track.nth(0)).toContainText("h264-aac.mp4");
+  await page.getByRole("button", { name: "Свой звук", exact: true }).click();
+  await expect(track.nth(1)).toContainText("h264-aac.mp4");
+  await page.getByRole("button", { name: "Звук ролика", exact: true }).click();
+  await expect(track.nth(1)).toContainText("Тёплые пожелания");
+  for (const width of [319, 390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`recipient-editor-${width}.png`), fullPage: true });
+  }
+  await page.getByRole("button", { name: "Загрузить видео", exact: true }).click();
+  await page.getByRole("button", { name: "Сохранить открытку", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/ar/${slug}$`));
 });

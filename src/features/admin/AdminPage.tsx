@@ -34,6 +34,7 @@ import "./AdminWorkspace.css";
 import { AdminNavigationProvider } from "./AdminNavigation";
 import { useAdminNavigation } from "./useAdminNavigation";
 
+const AdminGiftCatalog = lazy(() => import("./AdminGiftCatalog"));
 const AdminReferralsPanel = lazy(() =>
   import("../referrals/AdminReferralsPanel").then((module) => ({ default: module.AdminReferralsPanel })),
 );
@@ -468,6 +469,11 @@ function AdminWorkspaceRoute() {
             onRefresh={() => void snapshotQuery.refetch()}
           />
         ) : null}
+        {tab === "settings" && (
+          <Suspense fallback={<p>Загружаем каталог…</p>}>
+            <AdminGiftCatalog />
+          </Suspense>
+        )}
         {tab === "settings" ? (
           <SettingsSection
             settings={snapshot.settings}

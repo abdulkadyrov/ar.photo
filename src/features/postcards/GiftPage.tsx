@@ -1,6 +1,6 @@
 import { ConsentDetails } from "../../shared/ui/ConsentDetails";
 import "./gift.css";
-import { ImagePlus } from "lucide-react";
+import { Crown, ImagePlus } from "lucide-react";
 import { useEffect, useState, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -10,18 +10,17 @@ import { getSupabaseBrowserClient } from "../../shared/api/supabase";
 import { useAuth } from "../auth/authContext";
 import { getCatalogRepository } from "../catalog/catalogRepository";
 import { getSettingsRepository } from "../settings/settingsRepository";
-import { getMediaRepository } from "../media/mediaRepository";
+import { getMediaRepository, MediaRepositoryError } from "../media/mediaRepository";
 import { getPostcardRepository } from "./postcardRepository";
-import { giftStyles, renderGift, type GiftStyle } from "./giftArtwork";
-import { createPostcardPdf } from "./postcardPrint";
+import { defaultQr, renderGift } from "./giftArtwork";
+import { GiftQrEditor } from "./GiftQrEditor";
+import { useGiftProducts, type GiftProduct } from "./giftCatalog";
+import { giftLink } from "./giftLink";
+import { GiftCatalogView, GiftDetailHeader, GiftMaterialsPanel } from "./GiftCatalogView";
+import { batchSchema } from "./postcardModel";
+import { readPrintPngSize, createPostcardPdf } from "./postcardPrint";
 import { savePrintMarker } from "./savePrintMarker";
 
-const thumbnail: Record<GiftStyle, string> = {
-  Kinder: "kinder",
-  "Coca-Cola": "cola",
-  Алёнка: "alenka",
-  "Готовый макет": "custom",
-};
 const prefix = "Именной подарок · ";
 export default function GiftPage() {
   const auth = useAuth();
@@ -30,7 +29,7 @@ export default function GiftPage() {
     queryFn: () => getCatalogRepository().getWorkspace(auth.session!.user.id),
   });
   return (
-    <AppShell title="Именные подарки" description="Один заказ — одна наклейка с QR">
+    <AppShell title="Именные подарки" hideHeader>
       {workspace.data ? (
         <GiftOrders
           key={workspace.data.accountId}
@@ -42,7 +41,15 @@ export default function GiftPage() {
           }
         />
       ) : (
-        <p role="status">{workspace.isError ? "Кабинет недоступен" : "Загружаем кабинет…"}</p>
+        <p role="status">
+          {workspace.isError ? (
+            <>
+              Кабинет недоступен. <Button onClick={() => void workspace.refetch()}>Повторить</Button>
+            </>
+          ) : (
+            "Загружаем кабинет…"
+          )}
+        </p>
       )}
     </AppShell>
   );
@@ -61,75 +68,140 @@ function GiftOrders({ account, writable }: { account: string; writable: boolean 
     queryFn: () => getSettingsRepository().getEntitlements(account),
     enabled: writable,
   });
-  const current = orders.data?.find((o) => o.id === id);
+  const products = useGiftProducts();
+  const orderData = useQuery({
+    queryKey: ["gift-order", account, id],
+    enabled: Boolean(id),
+    queryFn: async () => {
+      const client = getSupabaseBrowserClient();
+      if (client) {
+        const { data, error } = await client
+          .from("postcard_batches")
+          .select("*")
+          .eq("account_id", account)
+          .eq("id", id!)
+          .single();
+        if (error) throw error;
+        return batchSchema.parse(data);
+      }
+      const found = (await (await getPostcardRepository()).listBatches(account)).find((batch) => batch.id === id);
+      if (!found) throw new Error("Заказ не найден.");
+      return found;
+    },
+  });
+  const selected = id
+    ? orderData.data?.product_type?.startsWith(prefix) && orderData.data.product_type.slice(prefix.length)
+    : params.get("product");
+  const product = products.data?.find((p) => p.format === selected);
+  const back = giftLink(params, { order: null, product: null, draft: null });
+  const detail = Boolean(id || selected);
+  const showError = id ? orderData.isError : products.isError;
+  const waiting = id ? orderData.isPending : products.isPending;
   return (
-    <>
+    <div className="gift-workspace">
+      <div className="gift-wordmark" aria-label="Хан Зама">
+        <Crown aria-hidden="true" />
+        <span>Хан Зама</span>
+      </div>
+      {waiting ? (
+        <p role="status">Загружаем {id ? "подарок" : "каталог"}…</p>
+      ) : showError ? (
+        <p role="alert">
+          Не удалось открыть {id ? "заказ" : "каталог"}.{" "}
+          <Button onClick={() => void (id ? orderData.refetch() : products.refetch())}>Повторить</Button>
+        </p>
+      ) : detail ? (
+        <section className="gift-detail">
+          <GiftDetailHeader
+            title={id ? orderData.data?.name || "Именной подарок" : product?.title || "Подарок"}
+            back={back}
+          />
+          {selected && (id || product) ? (
+            <GiftEditor
+              key={id || selected}
+              account={account}
+              order={id}
+              product={product}
+              format={selected}
+              writable={writable}
+              onSaved={async (savedId) => {
+                const next = giftLink(params, { order: savedId, product: null, draft: null });
+                setParams(next.search, { replace: true });
+                await Promise.all([
+                  orders.refetch(),
+                  cache.invalidateQueries({ queryKey: ["gift-marker", account, savedId] }),
+                  cache.invalidateQueries({ queryKey: ["settings", "entitlements", account] }),
+                  cache.invalidateQueries({ queryKey: ["ar-items", account] }),
+                  cache.invalidateQueries({ queryKey: ["dashboard", "projects", account] }),
+                  cache.invalidateQueries({ queryKey: ["catalog"] }),
+                ]);
+              }}
+            />
+          ) : (
+            <p role="alert">Такого подарка нет в каталоге.</p>
+          )}
+        </section>
+      ) : (
+        <GiftCatalogView products={products.data || []} />
+      )}
       {balance.data && (
-        <p className="gift-balance" role="status">
+        <p className="gift-balance">
           Остаток пакета:{" "}
           {balance.data.limits.arItems === null
             ? "без ограничений"
             : Math.max(0, balance.data.limits.arItems - balance.data.usage.arItems)}
         </p>
       )}
-      <GiftEditor
-        key={id || "new"}
-        account={account}
-        order={id}
-        initialStyle={current?.product_type?.slice(prefix.length)}
-        writable={writable}
-        onSaved={async (id) => {
-          await Promise.all([
-            orders.refetch(),
-            cache.invalidateQueries({ queryKey: ["settings", "entitlements", account] }),
-            cache.invalidateQueries({ queryKey: ["ar-items", account] }),
-            cache.invalidateQueries({ queryKey: ["dashboard", "projects", account] }),
-            cache.invalidateQueries({ queryKey: ["catalog"] }),
-          ]);
-          setParams({ order: id });
-        }}
-      />
-      <Panel className="gift-list">
-        <h2>Ваши подарки</h2>
-        {id && <Button onClick={() => setParams({})}>Новый подарок</Button>}
-        {orders.isPending && <p role="status">Загружаем подарки…</p>}
-        {orders.data?.length === 0 && <p>Здесь появятся сохранённые наклейки.</p>}
-        {orders.isError ? (
-          <p role="alert">Не удалось загрузить список заказов</p>
-        ) : (
-          orders.data?.map((o) => (
-            <p key={o.id}>
-              <Link to={"?order=" + o.id}>{o.name}</Link> · {o.product_type?.slice(prefix.length)}
+      {!detail && (
+        <Panel className="gift-list">
+          <h2>Ваши подарки</h2>
+          {orders.isPending && <p role="status">Загружаем подарки…</p>}
+          {orders.data?.length === 0 && <p>Здесь появятся сохранённые наклейки.</p>}
+          {orders.isError ? (
+            <p role="alert">
+              Не удалось загрузить список заказов. <Button onClick={() => void orders.refetch()}>Повторить</Button>
             </p>
-          ))
-        )}
-      </Panel>
-    </>
+          ) : (
+            orders.data?.map((o) => (
+              <p key={o.id}>
+                <Link to={giftLink(params, { order: o.id, product: null })}>{o.name}</Link> ·{" "}
+                {o.product_type?.slice(prefix.length)}
+              </p>
+            ))
+          )}
+        </Panel>
+      )}
+    </div>
   );
 }
 function GiftEditor({
   account,
   order,
-  initialStyle,
+  format,
+  product,
   writable,
   onSaved,
 }: {
   account: string;
   order: string | null;
-  initialStyle?: string;
+  format: string;
+  product?: GiftProduct;
   writable: boolean;
   onSaved: (id: string) => Promise<void>;
 }) {
   const navigate = useNavigate();
-  const [request] = useState(() => crypto.randomUUID());
-  const [name, setName] = useState("");
-  const [draftStyle, setStyle] = useState<GiftStyle>("Kinder");
-  const style =
-    order && initialStyle && Object.hasOwn(giftStyles, initialStyle) ? (initialStyle as GiftStyle) : draftStyle;
+  const [params, setParams] = useSearchParams();
+  const [request] = useState(() => {
+    const draft = params.get("draft");
+    return draft && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(draft) ? draft : crypto.randomUUID();
+  });
   const [file, setFile] = useState<File>();
   const [consent, setConsent] = useState(false);
-  const [placement, setPlacement] = useState({ zoom: 1, x: 0.5, y: 0.5 });
+  const [placement, setPlacement] = useState(defaultQr);
   const [preview, setPreview] = useState("");
+  const [readable, setReadable] = useState(false);
+  const draftId = useRef<string | null>(order);
+  const uploadId = useRef<string | null>(null);
   const [pdf, setPdf] = useState("");
   const [width, setWidth] = useState(80);
   const [busy, setBusy] = useState(false),
@@ -142,7 +214,7 @@ function GiftEditor({
       const repo = await getPostcardRepository();
       const [card] = await repo.listCards(account, order!);
       if (!card) throw new Error("Подарок не найден.");
-      if (!card.print_marker_asset_id) return { card, blob: null };
+      if (!card.print_marker_asset_id) return { card, blob: null, dimensions: null };
       const client = getSupabaseBrowserClient()!;
       const { data, error } = await client
         .from("media_assets")
@@ -153,21 +225,23 @@ function GiftEditor({
       if (error) throw error;
       const res = await fetch(await getMediaRepository().getAssetUrl(data));
       if (!res.ok) throw new Error("Макет недоступен.");
-      return { card, blob: await res.blob() };
+      const raw = await res.blob();
+      const dimensions = await readPrintPngSize(raw);
+      return { card, blob: raw.type === "image/png" ? raw : raw.slice(0, raw.size, "image/png"), dimensions };
     },
   });
   const code = useQuery({
     queryKey: ["gift-activation", account, order],
     enabled: !!saved.data?.blob && !saved.data.card.activated_at,
-    queryFn: async () => (await getPostcardRepository()).getShopCode(account, account),
+    queryFn: async () => (await getPostcardRepository()).getShopCode(account, saved.data!.card.shop_id ?? account),
   });
   useEffect(() => {
     let active = true,
       url = "";
-    const task = saved.data?.blob ? Promise.resolve(saved.data.blob) : file ? renderGift(file, style, placement) : null;
+    const task = Promise.resolve(saved.data?.blob || file);
     task
       ?.then((blob) => {
-        if (active) {
+        if (active && blob) {
           url = URL.createObjectURL(blob);
           setPreview(url);
         }
@@ -179,7 +253,7 @@ function GiftEditor({
       active = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [file, style, placement, saved.data]);
+  }, [file, saved.data]);
   useEffect(() => {
     let active = true,
       url = "";
@@ -187,6 +261,7 @@ function GiftEditor({
     if (data?.blob && width >= 50 && width <= 100)
       void createPostcardPdf("milka-gift", [{ publicToken: data.card.public_token, blob: data.blob }], "photo", {
         stickerWidthMm: width,
+        giftArtwork: true,
       })
         .then((blob) => {
           if (active) {
@@ -208,20 +283,29 @@ function GiftEditor({
     setBusy(true);
     setError("");
     try {
+      if (!order && params.get("draft") !== request)
+        setParams(giftLink(params, { draft: request }).search, { replace: true, preventScrollReset: true });
       const repo = await getPostcardRepository();
-      await repo.createShop(account, { name: "Именные подарки", address: "" }, account);
+      const shop = await repo.createShop(account, { name: "Именные подарки", address: "" }, account);
       const id =
-        order ??
+        draftId.current ??
         (
           await repo.createBatch(
             account,
-            { name: name.trim(), quantity: 1, templateCode: "milka-gift", productType: prefix + style },
+            {
+              name: format + " · именной подарок",
+              quantity: 1,
+              templateCode: "milka-gift",
+              productType: prefix + format,
+            },
             request,
           )
         ).id;
+      draftId.current = id;
       const [card] = await repo.listCards(account, id);
+      if (!card) throw new Error("Не удалось получить QR-код заказа. Повторите сохранение.");
       if (!card.shop_id)
-        await repo.moveCards(account, { kind: "assign", shopId: account, cardIds: [card.id] }, card.id);
+        await repo.moveCards(account, { kind: "assign", shopId: shop.id, cardIds: [card.id] }, card.id);
       if (!card.print_marker_asset_id) {
         const { data, error } = await getSupabaseBrowserClient()!.rpc("postcard_prepare_batch", {
           p_account_id: account,
@@ -234,13 +318,16 @@ function GiftEditor({
           data.project_id,
           data.group_id,
           card,
-          await renderGift(file, style, placement, card.public_token),
+          await renderGift(file, placement, card.public_token),
           new AbortController().signal,
+          undefined,
+          (uploadId.current ??= crypto.randomUUID()),
         );
       }
       if (order) await saved.refetch();
       await onSaved(id);
     } catch (e) {
+      if (e instanceof MediaRepositoryError && e.code === "expired") uploadId.current = null;
       setError(e instanceof Error ? e.message : "Не удалось сохранить заказ. Повторите попытку.");
     } finally {
       lock.current = false;
@@ -257,13 +344,13 @@ function GiftEditor({
   const ready = saved.data?.blob;
   return (
     <Panel className="gift-editor">
-      <h2>{ready ? "Готовая наклейка" : "Создать именной подарок"}</h2>
+      {ready ? <h2>Готовая наклейка</h2> : product ? <GiftMaterialsPanel product={product} /> : null}
       {ready && preview && (
         <img
           src={preview}
           width="220"
           style={{ maxWidth: "100%", height: "auto" }}
-          alt="Макет наклейки с местом для QR-кода"
+          alt="Готовая наклейка с QR-кодом для оживления"
         />
       )}
       {ready && saved.data ? (
@@ -282,7 +369,9 @@ function GiftEditor({
             />
           </label>
           <p>
-            Размер при печати {width} × {width * 1.5} мм. Выберите масштаб 100%.
+            Размер при печати {width} ×{" "}
+            {Math.round(((width * saved.data!.dimensions!.height) / saved.data!.dimensions!.width) * 10) / 10} мм.
+            Выберите масштаб 100%.
           </p>
           {pdf && (
             <a className="btn btn-primary" href={pdf} target="_blank" rel="noreferrer">
@@ -329,48 +418,22 @@ function GiftEditor({
         </>
       ) : (
         <fieldset disabled={busy || (!writable && !!order)} className="gift-order-fields">
-          {!order && (
-            <label>
-              Название заказа
-              <input
-                value={name}
-                maxLength={120}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Например, подарок на день рождения"
-              />
-            </label>
-          )}
-          <fieldset className="gift-styles" disabled={!!order}>
-            <legend>Оформление наклейки</legend>
-            <div className="gift-style-grid">
-              {(Object.keys(giftStyles) as GiftStyle[]).map((option) => (
-                <label key={option} className="gift-style-option">
-                  <img
-                    alt=""
-                    width={192}
-                    height={288}
-                    src={import.meta.env.BASE_URL + "postcards/previews/gift-" + thumbnail[option] + ".webp"}
-                  />
-                  <span>
-                    <input
-                      type="radio"
-                      name="gift-style"
-                      value={option}
-                      checked={style === option}
-                      onChange={() => {
-                        setPreview("");
-                        setStyle(option);
-                      }}
-                    />
-                    {option}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <h2>Загрузите результат из ChatGPT</h2>
+          <p>Поместите QR на готовый макет. По нему получатель добавит видео и сможет оживить напечатанный подарок.</p>
           <div className="gift-permission">
             <label>
-              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => {
+                  setConsent(e.target.checked);
+                  if (!e.target.checked) {
+                    setPreview("");
+                    setFile(undefined);
+                    setReadable(false);
+                  }
+                }}
+              />
               <span>Подтверждаю право использовать материалы этого подарка и показывать их по QR-коду.</span>
             </label>
             <ConsentDetails>
@@ -380,7 +443,7 @@ function GiftEditor({
           </div>
           <label className="gift-upload">
             <ImagePlus aria-hidden="true" size={26} />
-            <strong>{style === "Готовый макет" ? "Ваш готовый макет" : "Фотография для рамки"}</strong>
+            <strong>Готовое изображение</strong>
             <small>{!consent ? "Сначала подтвердите право на материалы" : file?.name || "JPEG, PNG или WebP"}</small>
             <span>{file ? "Заменить изображение" : "Выбрать изображение"}</span>
             <input
@@ -390,39 +453,35 @@ function GiftEditor({
               onChange={(e) => {
                 setError("");
                 setPreview("");
-                setFile(e.target.files?.[0]);
-                setPlacement({ zoom: 1, x: 0.5, y: 0.5 });
+                const selected = e.target.files?.[0];
+                e.target.value = "";
+                uploadId.current = null;
+                setReadable(false);
+                setPlacement(defaultQr);
+                if (selected && !["image/jpeg", "image/png", "image/webp"].includes(selected.type)) {
+                  setError("Выберите изображение JPEG, PNG или WebP.");
+                  setFile(undefined);
+                } else setFile(selected);
               }}
             />
           </label>
           {file && preview && (
-            <figure className="gift-proof">
-              <img src={preview} alt="Предпросмотр вашей наклейки" />
-              <figcaption>Предпросмотр наклейки</figcaption>
-            </figure>
+            <GiftQrEditor
+              url={preview}
+              qr={placement}
+              onChange={(next) => {
+                uploadId.current = null;
+                setPlacement(next);
+              }}
+              onLoad={() => setReadable(true)}
+              onError={(message) => {
+                setReadable(false);
+                setError(message);
+              }}
+            />
           )}
-          {file &&
-            (["zoom", "x", "y"] as const).map((k) => (
-              <label key={k}>
-                {{ zoom: "Масштаб", x: "По горизонтали", y: "По вертикали" }[k]}
-                <input
-                  type="range"
-                  min={k === "zoom" ? 1 : 0}
-                  max={k === "zoom" ? 3 : 1}
-                  step=".01"
-                  value={placement[k]}
-                  onChange={(e) => {
-                    setPreview("");
-                    setPlacement({ ...placement, [k]: Number(e.target.value) });
-                  }}
-                />
-              </label>
-            ))}
           <p className="gift-cost">Сохранение наклейки расходует одну работу из пакета, даже без видео.</p>
-          <Button
-            disabled={!writable || !preview || !file || !consent || (!order && !name.trim())}
-            onClick={() => void save()}
-          >
+          <Button disabled={!writable || !preview || !file || !readable || !consent} onClick={() => void save()}>
             {busy ? "Сохраняем…" : "Сохранить наклейку с QR"}
           </Button>
         </fieldset>
