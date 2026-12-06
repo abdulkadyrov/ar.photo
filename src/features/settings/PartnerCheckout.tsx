@@ -32,6 +32,12 @@ export function PartnerCheckout({ account }: { account: string }) {
     queryFn: async () => (await client.rpc("single_work_price", { p_account: account }).throwOnError()).data,
     refetchInterval: 10000,
   });
+  const reserved = useQuery({
+    queryKey: ["pending-single-offer", account],
+    queryFn: async () => (await client.rpc("pending_single_work_offer", { p_account: account }).throwOnError()).data,
+    enabled: !pending,
+    staleTime: 0,
+  });
   async function request(order: Order) {
     const { data, error } = await client.functions.invoke("yookassa", {
       body: { account, sandbox: mode.data, ...order },
@@ -117,10 +123,19 @@ export function PartnerCheckout({ account }: { account: string }) {
         </div>
       ) : (
         <div className="pay-options">
+          {reserved.data && !finished && (
+            <article>
+              <h4>Ваш заказ на одну работу</h4>
+              <p>За вами сохранена цена 10 ₽.</p>
+              <Button disabled={disabled} onClick={() => checkout.mutate({ order: reserved.data!, sku: "single", quantity: 1, price: 10 })}>
+                Продолжить оплату 10 ₽
+              </Button>
+            </article>
+          )}
           <article>
             <h4>Разовая работа</h4>
             <p>Один подарок с QR без подписки.</p>
-            <Button disabled={disabled || !singlePrice.isSuccess} onClick={() => buy("single")}>
+            <Button disabled={disabled || !singlePrice.isSuccess || (!finished && !!reserved.data)} onClick={() => buy("single")}>
               Купить одну работу за {singlePrice.data ?? 200} ₽
             </Button>
           </article>
