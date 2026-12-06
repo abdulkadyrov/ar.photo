@@ -1,0 +1,4 @@
+.gift-order-fields { display: grid; gap: 1rem; max-width: 36rem; margin-top: 1rem; }
+.gift-order-fields label { display: grid; gap: .35rem; }
+.gift-order-fields label:has(input[type=checkbox]) { display: flex; align-items: baseline; gap: .55rem; }
+.gift-order-fields select, .gift-order-fields input:not([type=checkbox]) { width: 100%; min-width: 0; padding: .5rem; }
