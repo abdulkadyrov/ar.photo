@@ -783,3 +783,20 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.gift-library-symbol {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.25;
+  background: #59374c;
+  color: #fff;
+}
+.gift-recipient-clip .gift-library-symbol {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+}
+.gift-recipient-clip .gift-library-symbol svg {
+  position: static;
+  height: 2rem;
+  width: 2rem;
+}

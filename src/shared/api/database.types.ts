@@ -48,6 +48,12 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      gift_library: {
+        Row: { id: string; title: string; kind: "video" | "audio"; path: string; created_at: string };
+        Insert: { id: string; title: string; kind: "video" | "audio"; path: string };
+        Update: never;
+        Relationships: [];
+      };
       postcard_shops: PostcardTable<PostcardShop>;
       postcard_batches: PostcardTable<PostcardBatch>;
       postcard_cards: PostcardTable<PostcardCard>;
