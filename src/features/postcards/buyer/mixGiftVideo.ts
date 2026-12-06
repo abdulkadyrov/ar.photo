@@ -19,6 +19,7 @@ export async function mixGiftVideo(
   const context = new AudioContext();
   const video = document.createElement("video");
   video.playsInline = true;
+  video.preload = "auto";
   const audio = new Audio();
   const canvas = document.createElement("canvas");
   const urls: string[] = [];
