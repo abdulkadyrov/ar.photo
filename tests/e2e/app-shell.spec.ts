@@ -693,7 +693,11 @@ test("runs MFA-gated account editing and audited admin operations", async ({ pag
   await expect(page.getByRole("heading", { name: "Обзор платформы", exact: true })).toBeVisible();
   await expect(page.getByText("MFA подтверждена", { exact: false }).first()).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Разделы администрации", exact: true });
-  await expect(nav.getByRole("link")).toHaveCount(13);
+  await expect(nav.getByRole("link")).toHaveCount(14);
+  await expect(nav.getByRole("link", { name: "Именные подарки", exact: true })).toHaveAttribute(
+    "href",
+    /section=gifts/,
+  );
   await expect(nav.getByRole("link", { name: "Блогеры", exact: true })).toHaveAttribute("href", /section=referrals/);
   await nav.getByRole("link", { name: "Аккаунты", exact: true }).click();
   const alpha = page.getByRole("row").filter({ hasText: "Alpha Studio" });
