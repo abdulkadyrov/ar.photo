@@ -158,7 +158,7 @@ function GiftEditor({
   });
   const code = useQuery({
     queryKey: ["gift-activation", account, order],
-    enabled: !!saved.data?.blob && writable && !saved.data.card.activated_at,
+    enabled: !!saved.data?.blob && !saved.data.card.activated_at,
     queryFn: async () => (await getPostcardRepository()).getShopCode(account, account),
   });
   useEffect(() => {

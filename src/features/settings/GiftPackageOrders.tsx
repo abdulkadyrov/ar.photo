@@ -1,3 +1,4 @@
+import { PartnerCheckout } from "./PartnerCheckout";
 import { YooTestCheckout } from "./YooTestCheckout";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -63,7 +64,13 @@ export function GiftPackageOrders({ accountId }: { accountId?: string }) {
     <Panel>
       <section id="gift-packages">
         <h2>{accountId ? "Подписка и дополнительные оживления" : "Заявки продавцов на оплату"}</h2>
-        {accountId && <p>Выберите пакет. Администратор согласует оплату и активирует его после получения денег.</p>}
+        {accountId && <PartnerCheckout key={accountId} account={accountId} />}
+        {accountId && (
+          <p>
+            Для оплаты вручную выберите пакет ниже. Администратор согласует оплату и активирует его после получения
+            денег.
+          </p>
+        )}
         {accountId && <YooTestCheckout account={accountId} />}
         {orders.isPending && <p role="status">Загружаем заявки…</p>}
         {(orders.isError || products.isError || action.isError) && (

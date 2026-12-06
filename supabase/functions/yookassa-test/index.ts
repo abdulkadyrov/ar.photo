@@ -61,6 +61,11 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json();
     if (new URL(req.url).pathname.endsWith("/notify")) {
+      if (body.object?.metadata?.khz_work_order) {
+        return await fetch(api + "/functions/v1/yookassa/notify", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+        });
+      }
       const id = body.object?.id,
         order = body.object?.metadata?.khz_order;
       if (
