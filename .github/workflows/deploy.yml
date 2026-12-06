@@ -34,7 +34,7 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
           VITE_PUBLIC_APP_URL: https://khanzama.ru/ar.photo/
-          VITE_AUTH_EMAIL_ENABLED: "false"
+          VITE_AUTH_EMAIL_ENABLED: "true"
         run: npm run build
       - name: Add SPA fallback
         run: cp dist/index.html dist/404.html

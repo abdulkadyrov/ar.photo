@@ -19,6 +19,7 @@ export type SignUpInput = {
   returnTo?: "/try";
   fullName?: string;
   whatsappPhone?: string;
+  newsletterConsent?: boolean;
   email: string;
   password: string;
 };
@@ -77,6 +78,7 @@ export class SupabaseAuthAdapter implements AuthAdapter {
       options: {
         emailRedirectTo,
         data: {
+          ...(input.newsletterConsent ? { newsletter_consent: "news-v1" } : {}),
           registration_source: "self_service",
           ...(input.whatsappPhone ? { whatsapp_phone: input.whatsappPhone } : {}),
           ...(referralCode ? { referral_code: referralCode } : {}),
