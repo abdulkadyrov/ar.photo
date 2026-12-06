@@ -5,7 +5,13 @@ export async function mixGiftVideo(
   frame: File | undefined,
   volume: number,
   signal: AbortSignal,
+  mixOriginal = true,
 ) {
+  if (music && !frame && !mixOriginal && volume === 1) {
+    const { replaceGiftAudio } = await import("./replaceGiftAudio");
+    const result = await replaceGiftAudio(file, music, signal);
+    if (result) return result;
+  }
   const mimeType = ["video/mp4", "video/webm;codecs=vp8,opus"].find(
     (type) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(type),
   );
@@ -27,6 +33,15 @@ export async function mixGiftVideo(
   const timeout = AbortSignal.timeout(180000);
   const stop = AbortSignal.any([signal, timeout]);
   try {
+    if (music && (music.type.startsWith("video/") || /\.(mp4|mov|webm|m4v)$/i.test(music.name))) {
+      const { Input, ALL_FORMATS, BlobSource } = await import("mediabunny");
+      const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(music) });
+      try {
+        if (!(await input.getPrimaryAudioTrack())) throw new Error("В выбранном ролике нет звуковой дорожки.");
+      } finally {
+        input.dispose();
+      }
+    }
     await context.resume();
     video.src = local(file);
     await new Promise<void>((resolve, reject) => {
@@ -50,7 +65,8 @@ export async function mixGiftVideo(
       raf = requestAnimationFrame(paint);
     };
     const destination = context.createMediaStreamDestination();
-    context.createMediaElementSource(video).connect(destination);
+    const original = context.createMediaElementSource(video);
+    if (!music || mixOriginal) original.connect(destination);
     const gain = context.createGain();
     gain.gain.value = volume;
     if (music) {
@@ -70,6 +86,7 @@ export async function mixGiftVideo(
       encoder.ondataavailable = (e) => chunks.push(e.data);
       encoder.onerror = () => reject(new Error("Не удалось сохранить монтаж."));
       encoder.onstop = () => resolve();
+      video.onerror = audio.onerror = () => reject(new Error("Браузер не смог воспроизвести выбранную дорожку."));
       video.onended = () => encoder.stop();
       encoder.start();
       Promise.all([music ? audio.play() : Promise.resolve(), video.play()]).catch(reject);
