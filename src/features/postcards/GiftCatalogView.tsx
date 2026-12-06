@@ -167,7 +167,7 @@ export function GiftMaterialsPanel({ product }: { product: GiftProduct }) {
         />
       </div>
       <h2>Подготовьте изображение</h2>
-      <p>Скачайте референс и мокап. В своём ChatGPT приложите оба файла и портрет получателя, затем вставьте промпт.</p>
+      <p>В ChatGPT добавьте референс, портрет и промпт.</p>
       {materials.isPending && <p role="status">Загружаем материалы…</p>}
       {materials.isError && (
         <p role="alert">
@@ -179,14 +179,10 @@ export function GiftMaterialsPanel({ product }: { product: GiftProduct }) {
       )}
       {detail && (
         <>
-          <div className="gift-actions gift-downloads">
+          <div className="gift-actions">
             <a className="btn btn-ghost" href={detail.reference} download={product.format + "-референс.webp"}>
               <ArrowDownToLine size={18} />
               Скачать референс
-            </a>
-            <a className="btn btn-ghost" href={detail.mockup} download={product.format + "-мокап.webp"}>
-              <ArrowDownToLine size={18} />
-              Скачать мокап
             </a>
           </div>
           <details className="gift-prompt">

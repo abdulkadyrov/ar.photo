@@ -1,4 +1,3 @@
-import { ConsentDetails } from "../../shared/ui/ConsentDetails";
 import "./gift.css";
 import { Crown, ImagePlus } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, useRef } from "react";
@@ -454,7 +453,7 @@ function GiftEditor({
       </div>
       {(videoNow || video) && (
         <div hidden={!videoNow}>
-          {!consent && <p>Подтвердите право на материалы, чтобы выбрать своё видео или ролик из каталога.</p>}
+          {!consent && <p>Для выбора видео отметьте согласие.</p>}
           <Suspense fallback={<p role="status">Открываем редактор видео…</p>}>
             <PartnerGiftVideo
               consent={consent}
@@ -486,12 +485,16 @@ function GiftEditor({
             }
           }}
         />
-        <span>Подтверждаю право использовать материалы этого подарка и показывать их по QR-коду.</span>
+        <span>Подтверждаю право на показ материалов по QR.</span>
       </label>
-      <ConsentDetails>
-        Заказчик загружает фотографии, видео и звук, которые вправе использовать, и получает необходимые согласия
-        изображённых людей или их законных представителей.
-      </ConsentDetails>
+      <nav aria-label="Документы сервиса" className="gift-document-links">
+        <a href={import.meta.env.BASE_URL + "offer.html#materials"} target="_blank" rel="noreferrer">
+          Публичная оферта
+        </a>
+        <Link to="/privacy" target="_blank" rel="noreferrer">
+          Конфиденциальность
+        </Link>
+      </nav>
     </div>
   );
   return (
@@ -569,14 +572,13 @@ function GiftEditor({
         </>
       ) : (
         <fieldset disabled={busy || (!writable && !!order)} className="gift-order-fields">
-          <h2>Загрузите результат из ChatGPT</h2>
-          <p>Поместите QR на готовый макет. По нему получатель добавит видео и сможет оживить напечатанный подарок.</p>
+          <h2>Загрузите наклейку</h2>
           <fieldset className="gift-artwork-inputs" disabled={markerSaved}>
             {consentField}
             <label className="gift-upload">
               <ImagePlus aria-hidden="true" size={26} />
               <strong>Готовое изображение</strong>
-              <small>{!consent ? "Сначала подтвердите право на материалы" : file?.name || "JPEG, PNG или WebP"}</small>
+              <small>{!consent ? "Сначала отметьте согласие" : file?.name || "JPEG, PNG или WebP"}</small>
               <span>{file ? "Заменить изображение" : "Выбрать изображение"}</span>
               <input
                 type="file"
@@ -616,7 +618,7 @@ function GiftEditor({
           {videoPicker}
           {uploadProgress !== null && <p role="status">Загружаем видео: {uploadProgress}%</p>}
           {markerSaved && error && <p>Наклейка сохранена. Повторная загрузка видео не расходует работу.</p>}
-          <p className="gift-cost">Сохранение наклейки расходует одну работу из пакета, даже без видео.</p>
+          <p className="gift-cost">Сохранение наклейки — 1 работа из пакета.</p>
           <Button
             disabled={!writable || !preview || !file || !readable || !consent || preparing || (videoNow && !video)}
             onClick={() => void save()}

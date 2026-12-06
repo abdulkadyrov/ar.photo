@@ -899,14 +899,27 @@ test("chooses a creation flow and previews a personal sticker before saving", as
   await page.getByRole("button", { name: "Категория Алёнка" }).click();
   await page.getByRole("link", { name: "Именная «Алёнка»" }).click();
   await expect(page.getByRole("link", { name: "Скачать референс" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Скачать мокап" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Скачать мокап" })).toHaveCount(0);
   await expect(page.locator("input[type=file]")).toBeDisabled();
-  await page.getByText("Условия использования материалов", { exact: true }).click();
-  await expect(page.getByRole("link", { name: /Публичная оферта/ })).toBeVisible();
+  const documents = page.getByRole("navigation", { name: "Документы сервиса" });
+  await expect(documents.getByRole("link", { name: "Публичная оферта" })).toBeVisible();
+  await expect(documents.getByRole("link", { name: "Конфиденциальность" })).toBeVisible();
   await expect(page.getByRole("checkbox")).not.toBeChecked();
   await page.getByRole("checkbox").check();
   await page.locator("input[type=file]").setInputFiles("public/test-assets/test.jpg");
   await expect(page.getByAltText("Загруженное оформление наклейки")).toBeVisible();
+  for (const [name, heading] of [
+    ["Публичная оферта", "Материалы заказчика"],
+    ["Конфиденциальность", "Камера и конфиденциальность"],
+  ]) {
+    const popupPromise = page.waitForEvent("popup");
+    await documents.getByRole("link", { name }).click();
+    const popup = await popupPromise;
+    await expect(popup.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+    await popup.close();
+    await expect(page.getByRole("checkbox")).toBeChecked();
+    await expect(page.getByAltText("Загруженное оформление наклейки")).toBeVisible();
+  }
   const qr = page.getByRole("button", { name: "Переместить QR-код" });
   await qr.focus();
   const before = await qr.boundingBox();
