@@ -73,7 +73,7 @@ export function useGiftMaterials(format: string | null) {
           reference: base + "-reference.webp",
           mockup: base + "-mockup.webp",
           version: 1,
-          prompt: `Создай плоский макет наклейки ${format} по референсу и мокапу, сохрани пропорции референса. Используй портрет с третьего изображения. Сохрани черты лица и возраст. Имя: [впишите имя]. Оставь свободное место для QR-кода.`,
+          prompt: `Создай плоский макет именной наклейки «${format}». Сохрани оформление и пропорции референса. Используй лицо с портрета, сохрани черты и возраст. Имя: [впишите имя]. Оставь нижний правый угол свободным для QR-кода.`,
         });
       }
       const { data, error } = await client.rpc("gift_catalog_materials", { p_format: format! });
