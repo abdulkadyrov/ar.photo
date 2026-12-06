@@ -135,7 +135,7 @@ const ProfileRoute = lazy(() =>
 
 export function AppRouter() {
   return (
-    <BrowserRouter basename={getRouterBasename(import.meta.env.BASE_URL)}>
+    <BrowserRouter basename={window.location.pathname === "/" ? "/" : getRouterBasename(import.meta.env.BASE_URL)}>
       <ScrollPositionManager />
       <RoutedContent />
     </BrowserRouter>

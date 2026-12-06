@@ -27,7 +27,10 @@
 		file_server
 	}
 	handle / {
-		redir * /ar.photo/ 302
+		root * /srv/ar-photo/current
+		header Cache-Control "no-cache"
+		rewrite * /ar.photo/index.html
+		file_server
 	}
 	handle {
 		respond "Not found" 404

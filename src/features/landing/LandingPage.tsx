@@ -1,6 +1,6 @@
 import { ArrowRight, Camera, Download, Play, Printer } from "lucide-react";
 import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, type LinkProps } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { BrandLogo } from "../../shared/ui/BrandLogo";
 import "./LandingPage.css";
@@ -12,20 +12,38 @@ const publicExampleAssets = {
   viewerRoute: "/ar/example",
 };
 
+function LandingLink({ to, children, ...props }: LinkProps & { to: string }) {
+  if (window.location.pathname === "/" && base !== "/") {
+    return (
+      <a {...props} href={to === "/" ? "/" : base + to.slice(1)}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link {...props} to={to}>
+      {children}
+    </Link>
+  );
+}
+
 export function PublicBrandHeader() {
   return (
     <header className="public-site-header">
-      <Link to="/" className="public-site-brand" aria-label="KHANZAMA — главная">
+      <LandingLink to="/" className="public-site-brand" aria-label="KHANZAMA — главная">
         <BrandLogo decorative />
         <BrandLogo variant="wordmark" decorative />
-      </Link>
+      </LandingLink>
       <nav aria-label="Основная навигация">
-        <a className="public-site-header-detail" href={`${base}#how-it-works`}>
+        <a
+          className="public-site-header-detail"
+          href={window.location.pathname === "/" ? "#how-it-works" : `${base}#how-it-works`}
+        >
           Как это работает
         </a>
-        <Link to="/login" className="public-site-login">
+        <LandingLink to="/login" className="public-site-login">
           Войти <ArrowRight size={16} aria-hidden="true" />
-        </Link>
+        </LandingLink>
       </nav>
     </header>
   );
@@ -36,8 +54,8 @@ export function PublicSiteFooter() {
     <footer className="public-site-footer">
       <span>KHANZAMA · фотографии с продолжением</span>
       <div>
-        <Link to="/privacy">Конфиденциальность</Link>
-        <Link to="/login">Личный кабинет</Link>
+        <LandingLink to="/privacy">Конфиденциальность</LandingLink>
+        <LandingLink to="/login">Личный кабинет</LandingLink>
       </div>
     </footer>
   );
@@ -59,19 +77,23 @@ export function LandingPage() {
               Добавьте видео к фотографии. Наведите камеру — и воспоминание оживёт.
             </p>
             <div className="public-hero-actions">
-              <Link className="public-action public-action-primary" to="/try">
+              <LandingLink className="public-action public-action-primary" to="/try">
                 Оживить своё фото <ArrowRight size={18} aria-hidden="true" />
-              </Link>
-              <Link className="public-action public-action-outline" to="/example">
+              </LandingLink>
+              <LandingLink className="public-action public-action-outline" to="/example">
                 <Play size={16} aria-hidden="true" /> Посмотреть пример
-              </Link>
+              </LandingLink>
             </div>
             <p className="public-trial-note">
               Первая деморабота — бесплатно на 3 дня.
               <br />С логотипом KHANZAMA, без банковской карты.
             </p>
           </div>
-          <Link to="/example" className="public-hero-art" aria-label="Посмотреть демонстрационный пример открытки">
+          <LandingLink
+            to="/example"
+            className="public-hero-art"
+            aria-label="Посмотреть демонстрационный пример открытки"
+          >
             <div className="public-art-print">
               <img
                 src={`${base}postcards/previews/march-8-v1.webp`}
@@ -90,7 +112,7 @@ export function LandingPage() {
               </span>
             </div>
             <span className="public-art-caption">Открытка с видео · демонстрационный пример</span>
-          </Link>
+          </LandingLink>
         </section>
 
         <section id="how-it-works" className="public-how" aria-labelledby="public-how-title">
@@ -179,9 +201,9 @@ export function LandingPage() {
               <li>QR-код и AR-просмотр</li>
               <li>Отметка «Демо» и логотип KHANZAMA</li>
             </ul>
-            <Link className="public-action public-action-cream" to="/try">
+            <LandingLink className="public-action public-action-cream" to="/try">
               Создать бесплатное демо <ArrowRight size={18} aria-hidden="true" />
-            </Link>
+            </LandingLink>
             <p>
               После демо доступны платные пакеты. Условия и доступные варианты — в личном кабинете. Автоматического
               списания нет.
@@ -209,9 +231,9 @@ export function LandingPage() {
                 Да, готовый демонстрационный пример доступен всем. Чтобы сохранить собственную работу и получить QR-код,
                 понадобится аккаунт.
               </p>
-              <Link to="/example">
+              <LandingLink to="/example">
                 Открыть готовый пример <ArrowRight size={15} aria-hidden="true" />
-              </Link>
+              </LandingLink>
             </details>
             <details>
               <summary>Как попробовать AR, если у меня один телефон?</summary>
@@ -256,9 +278,9 @@ export function PublicExamplePage() {
       <PublicBrandHeader />
       <main id="main-content" className="public-example-main">
         <div className="public-example-intro">
-          <Link to="/" className="public-back-link">
+          <LandingLink to="/" className="public-back-link">
             На главную
-          </Link>
+          </LandingLink>
           <h1>Попробуйте живую открытку</h1>
           <p>Сначала посмотрите видео. Затем откройте камеру и проверьте AR на этой же открытке.</p>
         </div>
@@ -330,9 +352,9 @@ export function PublicExamplePage() {
               <button type="button" className="public-action public-action-outline" onClick={() => window.print()}>
                 <Printer size={18} aria-hidden="true" /> Распечатать
               </button>
-              <Link className="public-action public-action-primary" to={publicExampleAssets.viewerRoute}>
+              <LandingLink className="public-action public-action-primary" to={publicExampleAssets.viewerRoute}>
                 <Camera size={18} aria-hidden="true" /> Открыть AR-камеру
-              </Link>
+              </LandingLink>
             </div>
             <div className="public-example-qr">
               <QRCodeSVG value={viewerUrl} size={104} level="M" marginSize={4} title="QR-код для просмотра демо в AR" />
@@ -340,9 +362,9 @@ export function PublicExamplePage() {
             </div>
             <p className="public-example-own">
               Получилось?{" "}
-              <Link to="/try">
+              <LandingLink to="/try">
                 Оживите свою фотографию <ArrowRight size={15} aria-hidden="true" />
-              </Link>
+              </LandingLink>
             </p>
           </section>
         </div>
