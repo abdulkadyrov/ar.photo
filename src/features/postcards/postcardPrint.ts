@@ -231,12 +231,31 @@ export async function createPostcardZip(templateCode: string, cards: readonly Re
   return zip.generateAsync({ type: "blob", compression: "STORE" });
 }
 
+export async function readPrintPngSize(blob: Blob) {
+  const bytes = new DataView(await blob.slice(0, 24).arrayBuffer());
+  if (
+    bytes.byteLength !== 24 ||
+    bytes.getUint32(0) !== 0x89504e47 ||
+    bytes.getUint32(4) !== 0x0d0a1a0a ||
+    bytes.getUint32(12) !== 0x49484452
+  )
+    throw new Error("Печатный макет должен быть изображением PNG.");
+  const width = bytes.getUint32(16),
+    height = bytes.getUint32(20);
+  if (!width || !height) throw new Error("Не удалось определить размеры макета.");
+  return { width, height };
+}
 /** Embed canonical PNG pixels losslessly at their physical print size. */
 export async function createPostcardPdf(
   templateCode: string,
   cards: readonly RenderedPostcard[],
   pageSize: PostcardPrintPageSize = "photo",
-  options: { stickerWidthMm?: number; signal?: AbortSignal; onProgress?: (done: number, total: number) => void } = {},
+  options: {
+    giftArtwork?: boolean;
+    stickerWidthMm?: number;
+    signal?: AbortSignal;
+    onProgress?: (done: number, total: number) => void;
+  } = {},
 ): Promise<Blob> {
   validateRenderedCards(templateCode, cards);
   if (pageSize !== "photo" && pageSize !== "a4" && pageSize !== "a4-four")
@@ -253,11 +272,19 @@ export async function createPostcardPdf(
   for (const [index, card] of cards.entries()) {
     options.signal?.throwIfAborted();
     const image = await pdf.embedPng(await card.blob.arrayBuffer());
-    if (image.width !== POSTCARD_PRINT_WIDTH || image.height !== POSTCARD_PRINT_HEIGHT)
+    if (
+      options.giftArtwork &&
+      (pageSize !== "photo" ||
+        Math.max(image.width, image.height) !== 1800 ||
+        Math.min(image.width, image.height) < 180)
+    )
+      throw new Error("Недопустимый размер именной наклейки.");
+    if (!options.giftArtwork && (image.width !== POSTCARD_PRINT_WIDTH || image.height !== POSTCARD_PRINT_HEIGHT))
       throw new Error("Размер печатного изображения должен быть 1200 × 1800 пикселей.");
+    const heightMm = options.giftArtwork ? (width * image.height) / image.width : width * 1.5;
     const page =
       index % perPage === 0
-        ? pdf.addPage(pageSize === "photo" ? [width * mm, width * 1.5 * mm] : [210 * mm, 297 * mm])
+        ? pdf.addPage(pageSize === "photo" ? [width * mm, heightMm * mm] : [210 * mm, 297 * mm])
         : pdf.getPage(pdf.getPageCount() - 1);
     const position = index % perPage;
     const fourPerA4 = pageSize === "a4-four";
@@ -265,7 +292,7 @@ export async function createPostcardPdf(
       x: pageSize === "photo" ? 0 : (fourPerA4 ? 10 + (position % 2) * 95 : 5 + position * 100) * mm,
       y: pageSize === "photo" ? 0 : (fourPerA4 ? 6 + (1 - Math.floor(position / 2)) * 142.5 : 142) * mm,
       width: (pageSize === "photo" ? width : fourPerA4 ? 95 : 100) * mm,
-      height: (pageSize === "photo" ? width * 1.5 : fourPerA4 ? 142.5 : 150) * mm,
+      height: (pageSize === "photo" ? heightMm : fourPerA4 ? 142.5 : 150) * mm,
     });
     options.onProgress?.(index + 1, cards.length);
     await new Promise<void>((resolve) => setTimeout(resolve, 0));

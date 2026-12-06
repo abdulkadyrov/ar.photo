@@ -1,5 +1,6 @@
+import { GiftClipPicker, GiftRecipientEditor } from "./GiftRecipientEditor";
 import { GiftMediaCatalog } from "./GiftMediaCatalog";
-import { loadGiftMedia, recordGiftUse, type GiftClip, type GiftSound } from "./giftMedia";
+import { collection, loadGiftMedia, recordGiftUse, type GiftClip, type GiftSound } from "./giftMedia";
 import { ConsentDetails } from "../../../shared/ui/ConsentDetails";
 import { BrandLogo } from "../../../shared/ui/BrandLogo";
 import { getPostcardTemplate } from "../postcardTemplates";
@@ -186,6 +187,8 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
       finish(controller);
     }
   };
+  const [selectedClip, setSelectedClip] = useState<GiftClip>(collection[0]);
+  const [giftEditing, setGiftEditing] = useState(false);
   const [rightsAccepted, setRightsAccepted] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [sound, setSound] = useState<GiftSound>();
@@ -198,7 +201,7 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
   ) => {
     const keepCurrentAudio = audioChoice === "previous";
     let soundtrack = typeof audioChoice === "object" ? audioChoice : undefined;
-    if (!rightsAccepted || !input || !snapshot || snapshot.card.state === "published") return;
+    if (!owned || !rightsAccepted || !input || !snapshot || snapshot.card.state === "published") return false;
     const controller = begin("inspect");
     setCompressionProgress(null);
     try {
@@ -246,11 +249,12 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
         prepared === file
           ? edited
           : await inspectBuyerVideo(prepared, { ...snapshot.limits, maxVideoBytes: maxBytes }, controller.signal);
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) return false;
       if (keepCurrentAudio) {
         setMixOriginal(false);
         setVolume(1);
       }
+      if (snapshot.card.giftFormat) setMode("full");
       setSound(soundtrack);
       if (!(input instanceof File)) recordGiftUse(input);
       else if (soundtrack && "clip" in soundtrack) recordGiftUse(soundtrack.clip);
@@ -264,8 +268,10 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
       setCompletedInput(null);
       setUploadInterrupted(false);
       pendingUpload.current = null;
+      return true;
     } catch (problem) {
       if (!controller.signal.aborted) setError(readableError(problem));
+      return false;
     } finally {
       finish(controller);
     }
@@ -406,9 +412,9 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
   const validShopCode = /^(?:[0-9]{4}|[A-F0-9]{12})$/.test(normalizedShopCode);
   const step = !owned ? 0 : state === "ready" || state === "published" ? 2 : 1;
   const editing = state === "claimed" || Boolean(picked && completedInput !== inputKey) || processingFailed;
-  const videoEditor = snapshot ? (
-    <section className="postcard-buyer-panel">
-      <h2>Выберите видео</h2>
+  const giftFormat = snapshot?.card.giftFormat;
+  const permissions = (
+    <>
       <label>
         <input
           type="checkbox"
@@ -416,146 +422,179 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
           checked={rightsAccepted}
           onChange={(e) => setRightsAccepted(e.target.checked)}
         />{" "}
-        Подтверждаю право добавить материалы в эту открытку
+        {giftFormat
+          ? "Подтверждаю право использовать эти материалы в подарке"
+          : "Подтверждаю право добавить материалы в эту открытку"}
       </label>
       <ConsentDetails>
         Получатель сможет открыть работу по QR-коду и передать ссылку. Если в кадре другие люди, у меня есть необходимые
         разрешения на такой показ.
       </ConsentDetails>
-      <details onToggle={(event) => setCatalogOpen(event.currentTarget.open)}>
-        <summary>Каталог видео, музыка и оформление</summary>
-        <fieldset disabled={!rightsAccepted || Boolean(busy) || (processing && !processingFailed)}>
-          {catalogOpen && (
-            <GiftMediaCatalog onClip={(clip) => void pickVideo(clip, "original")} onSound={chooseSound} />
-          )}
-          <label>
-            Своя песня или звук из другого видео
+    </>
+  );
+  const videoEditor = snapshot ? (
+    <section className="postcard-buyer-panel">
+      {!giftFormat && <h2>Выберите видео</h2>}
+      {!giftEditing && permissions}
+      {giftFormat ? (
+        <GiftRecipientEditor
+          editing={giftEditing}
+          setEditing={setGiftEditing}
+          clip={selectedClip}
+          setClip={setSelectedClip}
+          disabled={!rightsAccepted || Boolean(busy) || (processing && !processingFailed)}
+          prepare={pickVideo}
+          previewUrl={videoUrl ?? undefined}
+          duration={picked?.metadata.durationSeconds}
+          onVideoReady={() => setFailedPreviewUrl(null)}
+          onVideoError={() => setFailedPreviewUrl(videoUrl)}
+        />
+      ) : (
+        <>
+          <details onToggle={(event) => setCatalogOpen(event.currentTarget.open)}>
+            <summary>Каталог видео, музыка и оформление</summary>
+            <fieldset disabled={!rightsAccepted || Boolean(busy) || (processing && !processingFailed)}>
+              {catalogOpen && (
+                <GiftMediaCatalog onClip={(clip) => void pickVideo(clip, "original")} onSound={chooseSound} />
+              )}
+              <label>
+                Своя песня или звук из другого видео
+                <input
+                  type="file"
+                  accept="audio/*,video/mp4,video/quicktime,video/webm"
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = "";
+                    if (file) chooseSound({ file, title: file.name });
+                  }}
+                />
+              </label>
+              {sound && (
+                <p role="status">
+                  Звук: {sound.title}. {mixOriginal ? "С исходным звуком видео." : "Вместо исходного звука видео."}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (picked?.source) void pickVideo(picked?.source, "original");
+                      else setSound(undefined);
+                    }}
+                  >
+                    Вернуть исходный звук
+                  </button>
+                </p>
+              )}
+              {sound && (
+                <fieldset>
+                  <legend>Настройки для следующего монтажа</legend>
+                  <label>
+                    <input type="checkbox" checked={mixOriginal} onChange={(e) => setMixOriginal(e.target.checked)} />{" "}
+                    Смешать с исходным звуком видео
+                  </label>
+                  <label>
+                    Громкость дорожки {Math.round(volume * 100)}%
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.05"
+                      value={volume}
+                      onChange={(e) => setVolume(Number(e.target.value))}
+                    />
+                  </label>
+                  {picked?.source && (
+                    <button type="button" onClick={() => void pickVideo(picked?.source)}>
+                      Применить звук
+                    </button>
+                  )}
+                </fieldset>
+              )}
+              <label>
+                Рамка поверх видео (прозрачный PNG){" "}
+                <input type="file" accept="image/png" onChange={(e) => setFrame(e.target.files?.[0])} />
+              </label>
+              <p>
+                Выберите оформление, затем видео. Монтаж займёт примерно столько же времени, сколько длится ролик.
+                Держите вкладку открытой.
+              </p>
+            </fieldset>
+          </details>
+          <label
+            className={`btn ${picked ? "btn-ghost" : "btn-primary"} postcard-buyer-picker ${busy || (processing && !processingFailed) ? "postcard-buyer-picker-disabled" : ""}`}
+          >
+            <Film size={18} />
+            <span>{picked ? "Выбрать другое видео" : "Выбрать видео"}</span>
             <input
+              className="sr-only"
               type="file"
-              accept="audio/*,video/mp4,video/quicktime,video/webm"
+              accept="video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm"
+              aria-label="Выбрать видео для открытки"
+              disabled={!rightsAccepted || Boolean(busy) || (processing && !processingFailed)}
               onChange={(event) => {
                 const file = event.currentTarget.files?.[0];
                 event.currentTarget.value = "";
-                if (file) chooseSound({ file, title: file.name });
+                void pickVideo(file);
               }}
             />
           </label>
-          {sound && (
-            <p role="status">
-              Звук: {sound.title}. {mixOriginal ? "С исходным звуком видео." : "Вместо исходного звука видео."}
-              <button
-                type="button"
-                onClick={() => {
-                  if (picked?.source) void pickVideo(picked?.source, "original");
-                  else setSound(undefined);
+          {videoUrl && (
+            <label className="btn btn-ghost postcard-buyer-picker">
+              Заменить видео, оставить звук
+              <input
+                type="file"
+                className="sr-only"
+                accept="video/mp4,video/quicktime,video/webm,.mov,.m4v"
+                disabled={!rightsAccepted || Boolean(busy) || (processing && !processingFailed)}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (file) void pickVideo(file, "previous");
                 }}
-              >
-                Вернуть исходный звук
-              </button>
-            </p>
+              />
+            </label>
           )}
-          {sound && (
-            <fieldset>
-              <legend>Настройки для следующего монтажа</legend>
-              <label>
-                <input type="checkbox" checked={mixOriginal} onChange={(e) => setMixOriginal(e.target.checked)} />{" "}
-                Смешать с исходным звуком видео
-              </label>
-              <label>
-                Громкость дорожки {Math.round(volume * 100)}%
-                <input
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.05"
-                  value={volume}
-                  onChange={(e) => setVolume(Number(e.target.value))}
-                />
-              </label>
-              {picked?.source && (
-                <button type="button" onClick={() => void pickVideo(picked?.source)}>
-                  Применить звук
-                </button>
-              )}
-            </fieldset>
-          )}
-          <label>
-            Рамка поверх видео (прозрачный PNG){" "}
-            <input type="file" accept="image/png" onChange={(e) => setFrame(e.target.files?.[0])} />
-          </label>
-          <p>
-            Выберите оформление, затем видео. Монтаж займёт примерно столько же времени, сколько длится ролик. Держите
-            вкладку открытой.
+          <p className="postcard-buyer-hint">
+            MP4, MOV или WebM · сжимаем перед отправкой до{" "}
+            {Math.floor(Math.min(snapshot.limits.maxVideoBytes, postcardVideoMaxBytes) / 1024 / 1024)} МБ · до{" "}
+            {Math.floor(snapshot.limits.maxVideoSeconds)} секунд.
           </p>
-        </fieldset>
-      </details>
-      <label
-        className={`btn ${picked ? "btn-ghost" : "btn-primary"} postcard-buyer-picker ${busy || (processing && !processingFailed) ? "postcard-buyer-picker-disabled" : ""}`}
-      >
-        <Film size={18} />
-        <span>{picked ? "Выбрать другое видео" : "Выбрать видео"}</span>
-        <input
-          className="sr-only"
-          type="file"
-          accept="video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm"
-          aria-label="Выбрать видео для открытки"
-          disabled={!rightsAccepted || Boolean(busy) || (processing && !processingFailed)}
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = "";
-            void pickVideo(file);
-          }}
-        />
-      </label>
-      {videoUrl && (
-        <label className="btn btn-ghost postcard-buyer-picker">
-          Заменить видео, оставить звук
-          <input
-            type="file"
-            className="sr-only"
-            accept="video/mp4,video/quicktime,video/webm,.mov,.m4v"
-            disabled={!rightsAccepted || Boolean(busy) || (processing && !processingFailed)}
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
-              event.currentTarget.value = "";
-              if (file) void pickVideo(file, "previous");
-            }}
-          />
-        </label>
-      )}
-      <p className="postcard-buyer-hint">
-        MP4, MOV или WebM · сжимаем перед отправкой до{" "}
-        {Math.floor(Math.min(snapshot.limits.maxVideoBytes, postcardVideoMaxBytes) / 1024 / 1024)} МБ · до{" "}
-        {Math.floor(snapshot.limits.maxVideoSeconds)} секунд.
-      </p>
-      {(picked || videoUrl) && (
-        <>
-          <fieldset
-            className="postcard-buyer-modes"
-            disabled={!rightsAccepted || Boolean(busy) || (processing && !processingFailed)}
-          >
-            <legend className="sr-only">Область видео</legend>
-            {(["frame", "full"] as const).map((value) => (
-              <label
-                className={mode === value ? "postcard-buyer-mode postcard-buyer-mode-selected" : "postcard-buyer-mode"}
-                key={value}
+          {(picked || videoUrl) && (
+            <>
+              <fieldset
+                className="postcard-buyer-modes"
+                disabled={!rightsAccepted || Boolean(busy) || (processing && !processingFailed)}
               >
-                <input
-                  type="radio"
-                  name="postcard-video-mode"
-                  value={value}
-                  checked={mode === value}
-                  onChange={() => setMode(value)}
-                />
-                <span>
-                  <strong>{value === "frame" ? "Внутри рамки" : "На всю открытку"}</strong>
-                </span>
-              </label>
-            ))}
-          </fieldset>
+                <legend className="sr-only">Область видео</legend>
+                {(["frame", "full"] as const).map((value) => (
+                  <label
+                    className={
+                      mode === value ? "postcard-buyer-mode postcard-buyer-mode-selected" : "postcard-buyer-mode"
+                    }
+                    key={value}
+                  >
+                    <input
+                      type="radio"
+                      name="postcard-video-mode"
+                      value={value}
+                      checked={mode === value}
+                      onChange={() => setMode(value)}
+                    />
+                    <span>
+                      <strong>{value === "frame" ? "Внутри рамки" : "На всю открытку"}</strong>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            </>
+          )}
         </>
       )}
-      {picked && (
+      {giftEditing && (
+        <details className="gift-recipient-rights">
+          <summary>Условия использования</summary>
+          {permissions}
+        </details>
+      )}
+      {picked && !giftFormat && (
         <p className="postcard-buyer-file">
           {picked.file.name}
           <small>
@@ -576,7 +615,7 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
           <progress max={100} value={uploadProgress ?? undefined} aria-label="Загрузка видео" />
         </div>
       )}
-      {picked && (!processing || processingFailed) && (
+      {picked && (!giftFormat || changed) && (!processing || processingFailed) && (
         <Button
           disabled={!rightsAccepted || Boolean(busy)}
           icon={<Upload size={18} />}
@@ -591,16 +630,18 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
                 : "Загрузить видео"}
         </Button>
       )}
-      {picked && !busy && <p className="postcard-buyer-hint">Видео пока видно только вам.</p>}
+      {picked && !busy && changed && <p className="postcard-buyer-hint">Видео пока видно только вам.</p>}
     </section>
   ) : null;
   return (
-    <div className="postcard-buyer-page">
+    <div
+      className={`postcard-buyer-page${giftFormat ? " gift-recipient" : ""}${giftFormat && giftEditing ? " gift-recipient-editing" : ""}`}
+    >
       <header className="postcard-buyer-header">
         <Link to="/" className="postcard-buyer-brand">
           <BrandLogo />
         </Link>
-        <span>Открытка с вашим видео</span>
+        <span>{giftFormat ? "Оживите свой подарок" : "Открытка с вашим видео"}</span>
       </header>
       <main className="postcard-buyer-main">
         {loading || (snapshot?.card.state === "published" && snapshot.card.publicSlug) ? (
@@ -624,48 +665,84 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
           <>
             <div className="postcard-buyer-heading">
               <h1>
-                {owned
-                  ? state === "published"
-                    ? "Ваш подарок готов"
-                    : state === "ready"
-                      ? "Проверьте открытку"
-                      : "Добавьте своё видео"
-                  : "Открытка с видео"}
+                {giftEditing
+                  ? "Редактор"
+                  : (giftFormat ??
+                    (owned
+                      ? state === "published"
+                        ? "Ваш подарок готов"
+                        : state === "ready"
+                          ? "Проверьте открытку"
+                          : "Добавьте своё видео"
+                      : "Открытка с видео"))}
               </h1>
-              <ol className="postcard-buyer-steps" aria-label="Подготовка открытки">
-                {["Код", "Видео", state === "published" ? "Готово" : "Проверка"].map((label, index) => (
-                  <li
-                    key={index}
-                    aria-current={step === index ? "step" : undefined}
-                    className={step >= index ? "is-active" : ""}
-                  >
-                    <span aria-hidden="true">{step > index ? <Check size={14} /> : index + 1}</span>
-                    {label}
-                  </li>
-                ))}
-              </ol>
+              {giftFormat && !giftEditing && (
+                <p className="gift-recipient-intro">
+                  После сохранения отсканируйте QR и наведите камеру на наклейку — заиграет ваше видео.
+                </p>
+              )}
+              {!giftEditing && (
+                <ol className="postcard-buyer-steps" aria-label="Подготовка открытки">
+                  {["Код", "Видео", state === "published" ? "Готово" : "Проверка"].map((label, index) => (
+                    <li
+                      key={index}
+                      aria-current={step === index ? "step" : undefined}
+                      className={step >= index ? "is-active" : ""}
+                    >
+                      <span aria-hidden="true">{step > index ? <Check size={14} /> : index + 1}</span>
+                      {label}
+                    </li>
+                  ))}
+                </ol>
+              )}
             </div>
             <div
               className={`postcard-buyer-layout ${owned ? "postcard-buyer-layout-owned" : "postcard-buyer-layout-activation"}`}
             >
-              <section
-                className={`postcard-buyer-preview-section ${owned && !videoUrl ? "postcard-buyer-preview-small" : ""}`}
-                aria-label="Предпросмотр открытки"
-              >
-                <PostcardPreview
-                  imageUrl={snapshot.previewImageUrl}
-                  videoUrl={owned ? videoUrl : null}
-                  frame={getPostcardTemplate(snapshot.card.templateCode).previewFrame ?? snapshot.card.frame}
-                  mode={mode}
-                  onVideoError={() => setFailedPreviewUrl(videoUrl)}
-                  onVideoReady={() => setFailedPreviewUrl(null)}
-                />
-                {owned && videoUrl && (
-                  <p className="postcard-buyer-hint">
-                    {mode === "frame" ? "Видео внутри рамки" : "Видео на всю открытку"} · края могут обрезаться.
-                  </p>
-                )}
-              </section>
+              {!giftEditing && (
+                <section
+                  className={`postcard-buyer-preview-section ${giftFormat ? "gift-recipient-marker" : ""} ${owned && !videoUrl ? "postcard-buyer-preview-small" : ""}`}
+                  aria-label="Предпросмотр открытки"
+                >
+                  {giftFormat ? (
+                    owned && videoUrl && !picked ? (
+                      <video
+                        className="gift-recipient-player"
+                        src={videoUrl}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        aria-label="Предпросмотр вашего видео"
+                        onLoadedData={() => setFailedPreviewUrl(null)}
+                        onError={() => setFailedPreviewUrl(videoUrl)}
+                      />
+                    ) : snapshot.previewImageUrl ? (
+                      <img
+                        className="gift-recipient-marker-image"
+                        src={snapshot.previewImageUrl}
+                        alt="Ваша печатная открытка"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <p>Изображение макета временно недоступно.</p>
+                    )
+                  ) : (
+                    <PostcardPreview
+                      imageUrl={snapshot.previewImageUrl}
+                      videoUrl={owned ? videoUrl : null}
+                      frame={getPostcardTemplate(snapshot.card.templateCode).previewFrame ?? snapshot.card.frame}
+                      mode={mode}
+                      onVideoError={() => setFailedPreviewUrl(videoUrl)}
+                      onVideoReady={() => setFailedPreviewUrl(null)}
+                    />
+                  )}
+                  {owned && videoUrl && !giftFormat && (
+                    <p className="postcard-buyer-hint">
+                      {mode === "frame" ? "Видео внутри рамки" : "Видео на всю открытку"} · края могут обрезаться.
+                    </p>
+                  )}
+                </section>
+              )}
               <div className="postcard-buyer-controls">
                 {notice && (
                   <p role="status" className="postcard-buyer-notice">
@@ -698,7 +775,7 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
                           required
                           disabled={Boolean(busy)}
                           placeholder="4 цифры"
-                          autoFocus
+                          autoFocus={!giftFormat}
                         />
                         <Button
                           type="submit"
@@ -709,6 +786,7 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
                         </Button>
                       </form>
                       <p className="postcard-buyer-hint">Код — на вкладыше. Регистрация не нужна.</p>
+                      {giftFormat && <GiftClipPicker clip={selectedClip} select={setSelectedClip} />}
                     </section>
                   ) : (
                     <section className="postcard-buyer-panel">
@@ -737,7 +815,7 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
                   )
                 ) : (
                   <>
-                    {editing ? (
+                    {editing || giftFormat ? (
                       videoEditor
                     ) : (
                       <details className="postcard-buyer-editor">

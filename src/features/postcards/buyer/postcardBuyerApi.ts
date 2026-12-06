@@ -19,6 +19,7 @@ export const buyerSnapshotSchema = z.object({
   card: z.object({
     publicToken: z.string().regex(publicCardTokenPattern),
     templateCode: z.enum(postcardTemplateCodes),
+    giftFormat: z.string().min(1).max(64).nullable().optional(),
     title: z.string().max(160),
     state: z.enum(["available", "claimed", "processing", "ready", "published", "unavailable"]),
     mode: buyerModeSchema,

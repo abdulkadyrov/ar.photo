@@ -38,20 +38,22 @@ for b in select * from public.postcard_batches where account_id=a loop
   select * into strict c from public.postcard_cards where batch_id=b.id;
   perform public.postcard_move_cards(a,'assign',a,array[c.id],c.id);
   insert into public.media_assets(id,account_id,project_id,group_id,kind,storage_bucket,storage_path,original_file_name,mime_type,size_bytes,sha256,version,metadata,created_by)
-    values(gen_random_uuid(),a,b.project_id,b.group_id,'marker','markers-private','gift-qa/'||b.id::text,'gift.png','image/png',2048,repeat('b',64),1,'{"width":1200,"height":1800,"exifStripped":true}',u) returning id into marker;
+    values(gen_random_uuid(),a,b.project_id,b.group_id,'marker','markers-private','gift-qa/'||b.id::text,'gift.png','image/png',2048,repeat('b',64),1,jsonb_build_object('width',case when n=0 then 1800 else 1200 end,'height',case when n=0 then 720 else 1800 end,'exifStripped',true),u) returning id into marker;
   perform public.postcard_attach_print_marker(a,c.id,marker);
   perform public.postcard_attach_print_marker(a,c.id,marker);
   n:=n+1;
   if (select allowance-spent from private.photo_credit_wallets where account_id=a)<>25-n then
     raise exception 'incorrect remaining after gift save or retry'; end if;
   if not exists(select 1 from public.postcard_cards card join public.ar_items item on card.ar_item_id=item.id
-    where card.id=c.id and card.activated_at is null and item.marker_asset_id=marker and item.video_asset_id is null)
+    where card.id=c.id and card.activated_at is null and item.marker_asset_id=marker and item.video_asset_id is null
+    and item.marker_width=case when n=1 then 1800 else 1200 end and item.marker_height=case when n=1 then 720 else 1800 end)
     then raise exception 'missing draft before activation'; end if;
 end loop;
 update private.photo_credit_wallets set allowance=spent where account_id=a;
 perform set_config('request.jwt.claim.role','service_role',true);
 perform set_config('request.jwt.claims','{"role":"service_role"}',true);
 if public.postcard_buyer_state(c.public_token,null)->'card'->>'state' is distinct from 'available' then raise exception 'paid gift cannot be claimed'; end if;
+if public.postcard_buyer_state(c.public_token,null)->'card'->>'giftFormat' is distinct from 'Kinder' then raise exception 'First scan lost the partner format'; end if;
 response:=public.postcard_buyer_claim(c.public_token,pin,repeat('2',64));
 if response->>'owned' is distinct from 'true' then raise exception 'claim failed %',response->>'error'; end if;
 response:=public.postcard_buyer_claim(c.public_token,pin,repeat('2',64));
