@@ -32,6 +32,9 @@ describe("postcard buyer gateway boundary", () => {
     };
     expect(buyerRequestSchema.safeParse(request).success).toBe(true);
     expect(buyerRequestSchema.safeParse({ ...request, rightsVersion: undefined }).success).toBe(false);
+    const viewport = { x: 0.1, y: 0.1, width: 0.8, height: 0.6 };
+    expect(buyerRequestSchema.safeParse({ ...request, video: { ...video, viewport } }).success).toBe(true);
+    expect(buyerRequestSchema.safeParse({ ...request, video: { ...video, viewport: { ...viewport, x: 0.9 } } }).success).toBe(false);
     for (const field of [{ accountId: "attacker" }, { marker: { sizeBytes: 5 } }, { path: "other/account" }])
       expect(buyerRequestSchema.safeParse({ ...request, ...field }).success).toBe(false);
     expect(buyerRequestSchema.safeParse({ ...request, video: { ...video, sizeBytes: 104857601 } }).success).toBe(false);

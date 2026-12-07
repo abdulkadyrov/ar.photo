@@ -30,9 +30,8 @@ end loop; end; $$;
 
 reset role;
 do $$
-declare a uuid='c2000000-0000-4000-8000-000000000001'; u uuid='c1000000-0000-4000-8000-000000000001'; b public.postcard_batches; c public.postcard_cards; n integer := 0; marker uuid; pin text; response jsonb; debit bigint;
+declare a uuid='c2000000-0000-4000-8000-000000000001'; u uuid='c1000000-0000-4000-8000-000000000001'; b public.postcard_batches; c public.postcard_cards; n integer := 0; marker uuid; upload_id uuid := gen_random_uuid(); rect jsonb := '{"x":0.2,"y":0.1,"width":0.6,"height":0.7}'; response jsonb; debit bigint;
 begin
-select activation_pin into strict pin from private.postcard_shop_secrets where shop_id=a;
 select spent into debit from private.photo_credit_wallets where account_id=a;
 for b in select * from public.postcard_batches where account_id=a loop
   select * into strict c from public.postcard_cards where batch_id=b.id;
@@ -54,12 +53,19 @@ perform set_config('request.jwt.claim.role','service_role',true);
 perform set_config('request.jwt.claims','{"role":"service_role"}',true);
 if public.postcard_buyer_state(c.public_token,null)->'card'->>'state' is distinct from 'available' then raise exception 'paid gift cannot be claimed'; end if;
 if public.postcard_buyer_state(c.public_token,null)->'card'->>'giftFormat' is distinct from 'Kinder' then raise exception 'First scan lost the partner format'; end if;
-response:=public.postcard_buyer_claim(c.public_token,pin,repeat('2',64));
+response:=public.postcard_buyer_claim(c.public_token,'',repeat('2',64));
 if response->>'owned' is distinct from 'true' then raise exception 'claim failed %',response->>'error'; end if;
-response:=public.postcard_buyer_claim(c.public_token,pin,repeat('2',64));
-response:=public.postcard_buyer_start_upload(c.public_token,repeat('2',64),gen_random_uuid(),'frame',
-  jsonb_build_object('name','video.mp4','mimeType','video/mp4','sizeBytes',1000,'width',100,'height',100,'durationSeconds',1,'sha256',repeat('a',64)));
+response:=public.postcard_buyer_claim(c.public_token,'',repeat('2',64));
+if public.postcard_buyer_claim(c.public_token,'',repeat('3',64))->>'error' is distinct from 'invalid_card' then
+ raise exception 'second device reclaimed an activated gift'; end if;
+response:=public.postcard_buyer_start_upload(c.public_token,repeat('2',64),upload_id,'full',
+  jsonb_build_object('name','video.mp4','mimeType','video/mp4','sizeBytes',1000,'width',100,'height',100,'durationSeconds',1,'viewport',rect,'sha256',repeat('a',64)));
 if response->>'uploadId' is null then raise exception 'video upload did not start %',response->>'error'; end if;
+insert into storage.objects(bucket_id,name,metadata)
+ select u.storage_bucket,u.storage_path,jsonb_build_object('size',u.size_bytes,'mimetype',u.mime_type)
+ from private.postcard_buyer_uploads x join public.upload_sessions u on u.id=x.session_id where x.id=upload_id;
+response:=public.postcard_buyer_complete_upload(c.public_token,repeat('2',64),upload_id);
+if response->'card'->'videoViewport' is distinct from rect then raise exception 'Gift frame lost on upload'; end if;
 if (select spent from private.photo_credit_wallets where account_id=a) is distinct from debit+2 then raise exception 'bad debit'; end if;
 end; $$;
 select pass('Saving a gift spends one credit; a retry and a buyer claim at zero remaining reuse the paid draft');

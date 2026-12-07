@@ -152,7 +152,7 @@ export function GiftDetailHeader({ back }: { back: ReturnType<typeof giftLink> }
   );
 }
 
-export function GiftMaterialsPanel({ product }: { product: GiftProduct }) {
+export function GiftMaterialsPanel({ product, onUpload }: { product: GiftProduct; onUpload: () => void }) {
   const materials = useGiftMaterials(product.format);
   const [message, setMessage] = useState("");
   const detail = materials.data;
@@ -213,11 +213,7 @@ export function GiftMaterialsPanel({ product }: { product: GiftProduct }) {
               className="btn btn-ghost"
               aria-label="Загрузить макет"
               data-gift-guide="uploadbtn"
-              onClick={() => {
-                const input = document.getElementById("gift-image-file") as HTMLInputElement | null;
-                if (input && !input.disabled) input.click();
-                else document.querySelector<HTMLInputElement>(".gift-permission input")?.focus();
-              }}
+              onClick={onUpload}
             >
               <ImagePlus size={18} /> Загрузить
             </button>

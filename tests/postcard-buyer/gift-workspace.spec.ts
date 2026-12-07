@@ -93,7 +93,12 @@ async function giftApi(page: Page, alreadyPrinted: boolean) {
     request_id: uuid(10),
     created_at: now,
   };
-  const canonical = createCanvas(1200, 1800).toBuffer("image/png");
+  const sample = createCanvas(1200, 635);
+  const ctx = sample.getContext("2d");
+  ctx.fillStyle = "#fff4db"; ctx.fillRect(0,0,sample.width,sample.height);
+  ctx.fillStyle = "#9c3428"; ctx.fillRect(0,500,1200,135);
+  ctx.font = "76px serif"; ctx.fillText("Именной подарок",40,110);
+  const canonical = sample.toBuffer("image/png");
   const writes: string[] = [];
   await page.route(api + "/**", async (route) => {
     const req = route.request(),
@@ -121,11 +126,12 @@ async function giftApi(page: Page, alreadyPrinted: boolean) {
       writes.push(data.action);
       expect(data.publicToken).toBe(token);
       if (data.action === "claim") {
-        expect(data.shopCode).toBe("0042");
+        expect(data.shopCode).toBe("");
         videoState = "claimed";
       }
       if (data.action === "upload") {
         expect(data.mode).toBe("full");
+        expect(data.video.viewport.width).toBeGreaterThan(0);
         return json({
           uploadId: uuid(7),
           video: { signedUrl: api + "/functions/v1/postcard-buyer/upload/" + token + "/" + uuid(7) },
@@ -148,6 +154,10 @@ async function giftApi(page: Page, alreadyPrinted: boolean) {
       });
     }
     if (url.pathname.includes("/storage/v1/object/sign/")) {
+      if (url.pathname.includes("videos-private")) {
+        if (req.method() === "POST") return json({signedURL:"/object/sign/videos-private/final.mp4?token=fixture"});
+        return route.fulfill({ contentType:"video/mp4", body:readFileSync("test-assets/fixtures/h264-aac.mp4") });
+      }
       if (req.method() === "POST") return json({ signedURL: "/object/sign/markers-private/final.png?token=fixture" });
       return route.fulfill({ contentType: "image/png", body: canonical });
     }
@@ -183,7 +193,7 @@ async function giftApi(page: Page, alreadyPrinted: boolean) {
             print_marker_asset_id: state.attachments ? marker : null,
             sold_at: null,
             activated_at: videoState === "available" ? null : now,
-            ar_item_id: null,
+            ar_item_id: state.attachments ? uuid(13) : null,
             created_at: now,
           },
         ]);
@@ -192,7 +202,10 @@ async function giftApi(page: Page, alreadyPrinted: boolean) {
       // Simulate a deduplicated marker upload; the credit-bearing attach call still runs.
       case "begin_media_upload":
         return json({ status: "finalized", asset_id: marker });
+      case "ar_items":
+        return json({video_asset_id: uuid(44), status: "processing"});
       case "media_assets":
+        if (url.searchParams.get("id") === "eq." + uuid(44)) return json({id:uuid(44), storage_bucket:"videos-private", storage_path:"final.mp4"});
         return json({ id: marker, storage_bucket: "markers-private", storage_path: "final.png" });
       case "postcard_attach_print_marker":
         state.attachments++;
@@ -229,14 +242,19 @@ test("partner keeps the selected soundtrack and retries video on the same printe
   await page.getByRole("button", { name: "Как пользоваться" }).click();
   await expect(tip).toHaveAttribute("data-guide-target", "ref");
   await tip.getByRole("button", { name: "Скрыть подсказки" }).click();
+  await page.getByText("Выбрать изображение",{exact:true}).click();
+  await expect(page.getByRole("alert")).toContainText("подтвердите право");
+  await expect(page.locator("#gift-image-file")).toBeDisabled();
   await page.getByRole("checkbox", { name: /Подтверждаю право/ }).check();
   await page.locator('input[type=file][accept*="image"]').setInputFiles("public/gift-catalog/kinder-reference.webp");
   await page.getByRole("button", { name: "Сохранить наклейку с QR" }).click();
   await page.getByText("Добавить видео сейчас", { exact: true }).click();
   await page.getByRole("checkbox", { name: /Подтверждаю право/ }).check();
   await page.getByRole("button", { name: "Тёплые пожелания", exact: true }).click();
+  await page.getByRole("button", { name: "Продолжить в редакторе" }).click();
+  await page.getByRole("button", { name: "Видео", exact:true }).click();
   const file = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Моё видео с этим звуком" }).click();
+  await page.getByRole("button", { name: "Видео с устройства" }).click();
   await (await file).setFiles("test-assets/fixtures/h264-aac.mp4");
   const tracks = page.locator(".gift-recipient-track");
   await expect(tracks.nth(0)).toContainText("h264-aac.mp4");
@@ -269,13 +287,18 @@ test("partner adds a whole catalog video to a previously printed gift", async ({
   await page.getByRole("button", { name: "Добавить видео сейчас" }).click();
   await page.getByRole("checkbox", { name: /Подтверждаю право/ }).check();
   await page.getByRole("button", { name: "Под луной", exact: true }).click();
-  await page.getByRole("button", { name: "Взять ролик целиком" }).click();
+  await page.getByRole("button", { name: "Продолжить в редакторе" }).click();
   await expect(page.locator(".gift-recipient-track").nth(1)).toContainText("Под луной");
   await page.getByRole("button", { name: "Загрузить видео", exact: true }).click();
   await expect(page.getByRole("button", { name: "Проверить видео и опубликовать" })).toBeVisible();
   await expect(page.getByText("Остаток пакета: 2")).toBeVisible();
   expect(state).toEqual({ batches: 1, attachments: 1, puts: 1 });
   expect(uploadBodies[0].equals(readFileSync("public/gift-media/moon.mp4"))).toBe(true);
+  await page.getByRole("button", {name:"Предпросмотр подарка", exact:true}).click();
+  await page.getByRole("button", {name:"Развернуть предпросмотр"}).click();
+  const expanded = page.getByRole("dialog",{name:"Предпросмотр подарка"});
+  await expect(expanded.getByLabel("Предпросмотр монтажа")).toHaveAttribute("src",/final.mp4/);
+  await expanded.getByRole("button",{name:"Свернуть предпросмотр"}).click();
   await reviewAndReturn(page);
 });
 
@@ -449,7 +472,8 @@ async function checkGiftVideoGrid(page: Page, title: string) {
   expect(bounds[0].width).toBeCloseTo(bounds[1].width, 0);
   expect(bounds[0].width / bounds[0].height).toBeCloseTo(16 / 9, 1);
   expect(bounds[1].right).toBeLessThanOrEqual(page.viewportSize()!.width);
-  await checkVideoCard(card);
+  await expect(card.getByRole("button", { name: /Открыть полностью/ })).toHaveCount(0);
+  await card.getByRole("button", { name: "Выбрать ролик " + title }).click();
   await page.getByRole("region", { name: "Шаблоны видео" }).screenshot({
     path: test.info().outputPath("gift-clip-picker-" + page.viewportSize()!.width + ".png"),
   });
@@ -622,7 +646,7 @@ test("administrator uploads video and music for partner and anonymous recipient 
     await expect(clip).toBeVisible();
     await checkGiftVideoGrid(partner, titleVideo);
     await clip.click();
-    await partner.getByRole("button", { name: "Взять ролик целиком" }).click();
+    await partner.getByRole("button", { name: "Продолжить в редакторе" }).click();
     await expect(partner.locator(".gift-recipient-track").first()).toContainText(titleVideo);
     await partner.getByRole("button", { name: "Загрузить видео", exact: true }).click();
     await expect(partner.getByRole("button", { name: "Проверить видео и опубликовать" })).toBeVisible();
@@ -639,17 +663,18 @@ test("administrator uploads video and music for partner and anonymous recipient 
     expect(recipientReads(audioPath)).toBe(0);
     await track.click();
     await expect.poll(() => recipientReads(audioPath)).toBeGreaterThan(0);
-    await recipient.getByLabel("Код с вкладыша").fill("0042");
-    await recipient.getByRole("button", { name: "Активировать открытку", exact: true }).click();
+    await expect(recipient.getByLabel("Код с вкладыша")).toHaveCount(0);
+    await recipient.getByRole("button", { name: "Добавить видео к подарку", exact: true }).click();
     await recipient.getByRole("checkbox", { name: /Подтверждаю право/ }).check();
     const chooser = recipient.waitForEvent("filechooser");
-    await recipient.getByRole("button", { name: "Моё видео с этим звуком" }).click();
+    await recipient.getByRole("button", { name: "Продолжить в редакторе" }).click();
     const original = "test-assets/fixtures/h264-aac.mp4";
     await (await chooser).setFiles(original);
     await expect(recipient.locator(".gift-recipient-track").nth(1)).toContainText(titleAudio);
-    await recipient.getByRole("button", { name: "Выбрать другой ролик" }).click();
+    await recipient.getByRole("button", { name: "Звук", exact:true }).click();
+    await recipient.getByRole("button", { name: "Выбрать из библиотеки" }).click();
     await recipient.getByRole("button", { name: titleVideo, exact: true }).click();
-    await recipient.getByRole("button", { name: "Моё видео с этим звуком" }).click();
+    await recipient.getByRole("button", { name: "Продолжить в редакторе" }).click();
     await expect(recipient.locator(".gift-recipient-track").first()).toContainText("h264-aac.mp4");
     await expect(recipient.locator(".gift-recipient-track").nth(1)).toContainText(titleVideo);
     await recipient.getByRole("button", { name: "Загрузить видео", exact: true }).click();

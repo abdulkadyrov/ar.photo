@@ -24,6 +24,7 @@ export const buyerSnapshotSchema = z.object({
     state: z.enum(["available", "claimed", "processing", "ready", "published", "unavailable"]),
     mode: buyerModeSchema,
     frame: frameSchema,
+    videoViewport: frameSchema.nullish(),
     publicSlug: safeSlug.nullable().optional(),
   }),
   limits: z.object({
@@ -45,7 +46,10 @@ export const buyerSnapshotSchema = z.object({
   previewImageUrl: z.string().url().nullable().optional(),
 });
 export type BuyerSnapshot = z.infer<typeof buyerSnapshotSchema>;
+export type GiftViewport = z.infer<typeof frameSchema>;
+export const defaultGiftViewport: GiftViewport = { x: 0.2, y: 0.15, width: 0.6, height: 0.7 };
 export type BuyerVideoMetadata = {
+  viewport?: GiftViewport;
   name: string;
   mimeType: "video/mp4" | "video/quicktime" | "video/webm";
   sizeBytes: number;

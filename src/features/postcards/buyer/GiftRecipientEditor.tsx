@@ -1,9 +1,11 @@
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
-import { Check, Film, Music2, Upload, Volume2 } from "lucide-react";
-import { GiftGuide } from "../GiftGuide";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Check, Film, Gauge, Image as PhotoIcon, Music2 } from "lucide-react";
 import { useGiftLibrary } from "./useGiftLibrary";
 import GiftVideoCard from "../../../shared/ui/GiftVideoCard";
 import { catalogMediaUrl, type GiftClip, type GiftSound } from "./giftMedia";
+import { GiftFrame } from "./GiftFrame";
+import { defaultGiftViewport } from "./postcardBuyerApi";
+import type { GiftViewport } from "./postcardBuyerApi";
 
 const movieTypes = "video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm";
 const clock = (value: number) => {
@@ -19,77 +21,59 @@ export function GiftClipPicker({
   select: (clip: GiftClip) => void;
   children?: ReactNode;
 }) {
-  const [player, setPlayer] = useState<{ id: string; kind: "video" | "audio" }>();
   const { items, failed, retry } = useGiftLibrary();
-  const selectedIndex = items.findIndex((item) => item.id === clip.id);
-  const actionIndex = Math.min(selectedIndex - (selectedIndex % 2) + 1, items.length - 1);
-  function activate(item: GiftClip, kind: "video" | "audio") {
-    select(item);
-    setPlayer({ id: item.id, kind });
-  }
   return (
-    <section data-gift-guide="library" className="gift-recipient-picker" aria-label="Шаблоны видео">
+    <section className="gift-recipient-picker" aria-label="Шаблоны видео">
       <h2>Выберите ролик или музыку</h2>
       <div className="gift-recipient-clips">
-        {items.map((item, index) => (
-          <Fragment key={item.id}>
-            <article aria-label={item.title} className="gift-media-choice" data-selected={clip.id === item.id}>
-              {item.kind === "video" ? (
-                <GiftVideoCard
-                  source={catalogMediaUrl(item, "mp4")}
-                  title={item.title}
-                  playLabel={"Посмотреть " + item.title}
-                  active={player?.id === item.id && player.kind === "video"}
-                  onActivate={() => activate(item, "video")}
-                />
-              ) : (
-                <button
-                  type="button"
-                  className="gift-media-audio"
-                  aria-label={"Послушать " + item.title}
-                  onClick={() => activate(item, "audio")}
-                >
-                  <Music2 size={26} />
-                </button>
-              )}
+        {items.map((item) => (
+          <article
+            key={item.id}
+            aria-label={item.title}
+            className="gift-media-choice"
+            data-selected={clip.id === item.id}
+          >
+            {item.kind === "video" ? (
+              <GiftVideoCard
+                source={catalogMediaUrl(item, "mp4")}
+                title={item.title}
+                selectionOnly
+                active={false}
+                onActivate={() => select(item)}
+                playLabel={"Выбрать ролик " + item.title}
+              />
+            ) : (
               <button
                 type="button"
-                className="gift-media-name"
-                aria-pressed={clip.id === item.id}
-                onClick={() => {
-                  select(item);
-                  setPlayer(item.kind === "audio" ? { id: item.id, kind: "audio" } : undefined);
-                }}
+                className="gift-media-audio"
+                aria-label={"Выбрать музыку " + item.title}
+                onClick={() => select(item)}
               >
-                {clip.id === item.id && <Check size={14} aria-hidden="true" />}
-                <span>{item.title}</span>
+                <Music2 size={26} />
               </button>
-            </article>
-            {selectedIndex >= 0 && index === actionIndex && (
-              <div className="gift-media-options">
-                <strong>{clip.title}</strong>
-                {player?.id === clip.id && player.kind === "audio" ? (
-                  <audio
-                    controls
-                    autoPlay
-                    key={clip.id}
-                    className="gift-recipient-player"
-                    src={catalogMediaUrl(clip, "m4a")}
-                    aria-label={"Послушать: " + clip.title}
-                  />
-                ) : (
-                  <button type="button" className="btn btn-ghost" onClick={() => activate(clip, "audio")}>
-                    <Volume2 size={16} />
-                    Послушать музыку
-                  </button>
-                )}
-                {children}
-              </div>
             )}
-          </Fragment>
+            <button
+              type="button"
+              className="gift-media-name"
+              aria-pressed={clip.id === item.id}
+              onClick={() => select(item)}
+            >
+              {clip.id === item.id && <Check size={14} />}
+              <span>{item.title}</span>
+            </button>
+          </article>
         ))}
       </div>
-      {selectedIndex < 0 && children}
+      {clip.kind === "audio" && (
+        <audio
+          controls
+          key={clip.id}
+          className="gift-recipient-player"
+          src={catalogMediaUrl(clip, "m4a")}
+          aria-label={"Выбранная музыка: " + clip.title}
+        />
+      )}
+      {children && <div className="gift-media-options">{children}</div>}
       {failed && (
         <p role="status">
           Библиотека временно недоступна.{" "}
@@ -194,7 +178,11 @@ type Props = {
   clip: GiftClip;
   setClip: (clip: GiftClip) => void;
   disabled: boolean;
-  prepare: (video: File | GiftClip, audio: GiftSound | "original") => Promise<boolean>;
+  artwork?: string | null;
+  viewport: GiftViewport;
+  onViewport: (value: GiftViewport) => void;
+  permission?: ReactNode;
+  prepare: (video: File | GiftClip, audio: GiftSound | "original", speed?: number) => Promise<boolean>;
   previewUrl?: string;
   duration?: number;
   onVideoError: () => void;
@@ -202,6 +190,10 @@ type Props = {
 };
 export function GiftRecipientEditor({
   editing,
+  artwork,
+  viewport,
+  onViewport,
+  permission,
   setEditing,
   clip,
   setClip,
@@ -213,8 +205,8 @@ export function GiftRecipientEditor({
   onVideoReady,
 }: Props) {
   const [chosen, setChosen] = useState<Sources>();
-  const [ownVideo, setOwnVideo] = useState<File>();
-  const [ownAudio, setOwnAudio] = useState<File>();
+  const [tool, setTool] = useState("Фото");
+  const [speed, setSpeed] = useState(1);
   const [playhead, setPlayhead] = useState(0);
   const video = useRef<HTMLVideoElement>(null);
   const files = useRef<HTMLInputElement>(null);
@@ -225,18 +217,11 @@ export function GiftRecipientEditor({
   const catalogSound = { title: clip.title, clip };
   const sourceIsFile = chosen?.picture instanceof File;
   const appliedClip = chosen && !(chosen.picture instanceof File) ? chosen.picture : undefined;
-  const catalogAudio =
-    chosen?.sound === "original"
-      ? appliedClip
-      : chosen?.sound && "clip" in chosen.sound
-        ? chosen.sound.clip
-        : undefined;
-  const ownTrack = ownAudio ?? ownVideo;
   function openFile(track: GiftSound | "original") {
     nextAudio.current = track;
     files.current?.click();
   }
-  async function apply(picture: File | GiftClip, sound: GiftSound | "original") {
+  async function apply(picture: File | GiftClip, sound: GiftSound | "original", rate = speed) {
     if (disabled) return;
     const normal =
       sound !== "original" &&
@@ -244,8 +229,8 @@ export function GiftRecipientEditor({
         ("file" in sound && sound.file === picture))
         ? "original"
         : sound;
-    if (await prepare(picture, normal)) {
-      if (picture instanceof File) setOwnVideo(picture);
+    if (await prepare(picture, normal, rate)) {
+      setSpeed(rate);
       setChosen({ picture, sound: normal });
       setEditing(true);
       setPlayhead(0);
@@ -257,48 +242,23 @@ export function GiftRecipientEditor({
     if (chosen.picture instanceof File) return { title: chosen.picture.name, file: chosen.picture };
     return { title: chosen.picture.title, clip: chosen.picture };
   }
-  function ownPicture(track: GiftSound | "original") {
-    if (ownVideo) void apply(ownVideo, track);
-    else openFile(track);
-  }
   const name = sourceIsFile ? (chosen!.picture as File).name : appliedClip?.title;
   const soundtrack = chosen?.sound === "original" ? name : chosen?.sound.title;
   return (
     <div className="gift-recipient-stage">
-      <GiftGuide stage={editing && chosen && previewUrl ? "timeline" : "video"} />
       {editing && chosen && previewUrl ? (
         <>
-          <video
-            className="gift-recipient-preview"
-            ref={video}
+          <GiftFrame
             key={previewUrl}
-            src={previewUrl}
-            controls
-            playsInline
-            preload="metadata"
-            aria-label="Предпросмотр монтажа"
+            artwork={artwork}
+            source={previewUrl}
+            viewport={viewport}
+            onViewport={disabled ? undefined : onViewport}
+            videoRef={video}
+            onTime={setPlayhead}
+            onReady={onVideoReady}
             onError={onVideoError}
-            onLoadedData={onVideoReady}
-            onTimeUpdate={(e) => setPlayhead(e.currentTarget.currentTime)}
           />
-          <fieldset disabled={disabled} className="gift-recipient-switch" aria-label="Источник видео">
-            <button type="button" aria-pressed={sourceIsFile} onClick={() => ownPicture(keepTrack())}>
-              Моё видео
-            </button>
-            <button
-              type="button"
-              aria-pressed={!sourceIsFile}
-              onClick={() => {
-                if (clip.kind === "video") void apply(clip, keepTrack());
-                else {
-                  priorClip.current = clip;
-                  setEditing(false);
-                }
-              }}
-            >
-              Видео из каталога
-            </button>
-          </fieldset>
           <div className="gift-editor-timeline" data-gift-guide="tracks">
             <div className="gift-editor-ruler" aria-hidden="true">
               {[0, 0.25, 0.5, 0.75, 1].map((fraction) => (
@@ -337,102 +297,143 @@ export function GiftRecipientEditor({
               />
             </div>
           </div>
-          <fieldset disabled={disabled} className="gift-recipient-switch" aria-label="Источник звука">
-            <button
-              type="button"
-              aria-pressed={Boolean(catalogAudio)}
-              onClick={() => void apply(chosen.picture, catalogSound)}
-            >
-              {clip.kind === "audio" ? "Музыка из библиотеки" : "Звук ролика"}
-            </button>
-            <button
-              type="button"
-              aria-pressed={!catalogAudio}
-              onClick={() => {
-                if (ownTrack)
-                  void apply(
-                    chosen.picture,
-                    ownTrack === chosen.picture ? "original" : { file: ownTrack, title: ownTrack.name },
-                  );
-                else audioFile.current?.click();
-              }}
-            >
-              Свой звук
-            </button>
+          <div className="gift-tool-rail" role="group" aria-label="Инструменты монтажа">
+            {[
+              { label: "Фото", icon: PhotoIcon },
+              { label: "Звук", icon: Music2 },
+              { label: "Видео", icon: Film },
+              { label: "Скорость", icon: Gauge },
+            ].map(({ label, icon: Icon }) => (
+              <button key={label} type="button" aria-pressed={tool === label} onClick={() => setTool(label)}>
+                <Icon size={18} />
+                {label}
+              </button>
+            ))}
+          </div>
+          <fieldset className="gift-tool-panel" disabled={disabled} aria-label={tool}>
+            {tool === "Фото" && (
+              <>
+                {(["width", "height"] as const).map((axis) => (
+                  <label key={axis}>
+                    {axis === "width" ? "Ширина видео" : "Высота видео"}
+                    <input
+                      type="range"
+                      min=".08"
+                      max="1"
+                      step=".01"
+                      value={viewport[axis]}
+                      onChange={(e) => {
+                        const value = Number(e.target.value);
+                        onViewport({
+                          ...viewport,
+                          [axis]: value,
+                          [axis === "width" ? "x" : "y"]: Math.min(viewport[axis === "width" ? "x" : "y"], 1 - value),
+                        });
+                      }}
+                    />
+                  </label>
+                ))}
+                <button type="button" onClick={() => onViewport(defaultGiftViewport)}>
+                  По центру
+                </button>
+                <button type="button" onClick={() => onViewport({ x: 0, y: 0, width: 1, height: 1 })}>
+                  На всё фото
+                </button>
+              </>
+            )}
+            {tool === "Видео" && (
+              <>
+                <button type="button" onClick={() => openFile(keepTrack())}>
+                  Видео с устройства
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    priorClip.current = clip;
+                    setEditing(false);
+                  }}
+                >
+                  Видео из библиотеки
+                </button>
+              </>
+            )}
+            {tool === "Звук" && (
+              <>
+                <button type="button" onClick={() => audioFile.current?.click()}>
+                  Загрузить звук
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    priorClip.current = clip;
+                    setEditing(false);
+                  }}
+                >
+                  Выбрать из библиотеки
+                </button>
+                <button type="button" onClick={() => void apply(chosen.picture, "original")}>
+                  Исходный звук
+                </button>
+              </>
+            )}
+            {tool === "Скорость" &&
+              [0.5, 1, 1.5, 2].map((rate) => (
+                <button
+                  type="button"
+                  aria-pressed={rate === speed}
+                  key={rate}
+                  onClick={() => void apply(chosen.picture, chosen.sound, rate)}
+                >
+                  {String(rate).replace(".", ",")}×
+                </button>
+              ))}
           </fieldset>
+          {permission}
+        </>
+      ) : (
+        <GiftClipPicker clip={clip} select={setClip}>
+          {clip.kind === "video" && (
+            <GiftFrame
+              key={clip.id}
+              artwork={artwork}
+              source={catalogMediaUrl(clip, "mp4")}
+              viewport={viewport}
+              onViewport={disabled ? undefined : onViewport}
+            />
+          )}
+          {permission}
           <fieldset disabled={disabled} className="gift-recipient-actions">
             <button
               type="button"
-              className="btn btn-ghost"
-              data-gift-guide="replace"
-              onClick={() => openFile(keepTrack())}
-            >
-              <Film size={16} />
-              Заменить видео, оставить звук
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={() => audioFile.current?.click()}>
-              <Music2 size={16} />
-              Выбрать аудиофайл
-            </button>
-            <button
-              type="button"
-              className="btn btn-quiet"
+              className="btn btn-primary"
               onClick={() => {
-                priorClip.current = clip;
-                setEditing(false);
+                if (chosen && tool === "Звук") void apply(chosen.picture, catalogSound);
+                else if (clip.kind === "video") void apply(clip, chosen ? keepTrack() : "original");
+                else if (chosen) void apply(chosen.picture, catalogSound);
+                else openFile(catalogSound);
               }}
             >
-              Выбрать другой ролик
+              Продолжить в редакторе
             </button>
+            {!chosen && clip.kind === "video" && (
+              <button type="button" className="btn btn-ghost" onClick={() => openFile("original")}>
+                Видео с устройства
+              </button>
+            )}
+            {chosen && (
+              <button
+                type="button"
+                className="btn btn-quiet"
+                onClick={() => {
+                  setClip(priorClip.current);
+                  setEditing(true);
+                }}
+              >
+                Вернуться в редактор
+              </button>
+            )}
           </fieldset>
-        </>
-      ) : (
-        <>
-          <GiftClipPicker clip={clip} select={setClip}>
-            <fieldset data-gift-guide="choose" disabled={disabled} className="gift-recipient-actions">
-              {clip.kind === "video" && (
-                <button type="button" className="btn btn-primary" onClick={() => void apply(clip, "original")}>
-                  <Film size={17} />
-                  Взять ролик целиком
-                </button>
-              )}
-              {chosen && clip.kind === "video" && (
-                <button type="button" className="btn btn-ghost" onClick={() => void apply(clip, keepTrack())}>
-                  Заменить видео, оставить звук
-                </button>
-              )}
-              {chosen && clip.kind === "audio" && (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => void apply(chosen.picture, catalogSound)}
-                >
-                  Применить музыку к выбранному видео
-                </button>
-              )}
-              <button type="button" className="btn btn-ghost" onClick={() => ownPicture(catalogSound)}>
-                <Music2 size={17} />
-                Моё видео с этим звуком
-              </button>
-              <button type="button" className="btn btn-ghost" onClick={() => ownPicture("original")}>
-                <Upload size={17} />
-                Добавить своё видео
-              </button>
-              {chosen && (
-                <button
-                  type="button"
-                  className="btn btn-quiet"
-                  onClick={() => {
-                    setClip(priorClip.current);
-                    setEditing(true);
-                  }}
-                >
-                  Вернуться в редактор
-                </button>
-              )}
-            </fieldset>
-          </GiftClipPicker>
-        </>
+        </GiftClipPicker>
       )}
       <input
         hidden
@@ -463,8 +464,7 @@ export function GiftRecipientEditor({
             return;
           }
           const track = { file, title: file.name };
-          if (await prepare(chosen.picture, track)) {
-            setOwnAudio(file);
+          if (await prepare(chosen.picture, track, speed)) {
             setChosen({ ...chosen, sound: track });
             setPlayhead(0);
             setAudioError("");

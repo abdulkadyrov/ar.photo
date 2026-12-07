@@ -265,8 +265,8 @@ export async function createPostcardPdf(
   pdf.setTitle("KHANZAMA postcards");
   pdf.catalog.getOrCreateViewerPreferences().setPrintScaling(PrintScaling.None);
   const width = options.stickerWidthMm ?? 100;
-  if (!Number.isFinite(width) || width < 50 || width > 100)
-    throw new Error("Ширина наклейки должна быть от 50 до 100 мм.");
+  if (!Number.isFinite(width) || width < (options.giftArtwork ? 10 : 50) || width > (options.giftArtwork ? 600 : 100))
+    throw new Error(options.giftArtwork ? "Укажите ширину от 10 до 600 мм." : "Ширина наклейки должна быть от 50 до 100 мм.");
   const mm = 72 / 25.4;
   const perPage = pageSize === "a4" ? 2 : pageSize === "a4-four" ? 4 : 1;
   for (const [index, card] of cards.entries()) {

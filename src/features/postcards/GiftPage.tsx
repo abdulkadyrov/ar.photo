@@ -22,6 +22,9 @@ import { batchSchema } from "./postcardModel";
 import { readPrintPngSize, createPostcardPdf } from "./postcardPrint";
 import { savePrintMarker } from "./savePrintMarker";
 
+import { GiftFrame } from "./buyer/GiftFrame";
+import { defaultGiftViewport } from "./buyer/postcardBuyerApi";
+import type { GiftViewport } from "./buyer/postcardBuyerApi";
 import type { PreparedGiftVideo } from "./PartnerGiftVideo";
 import { useBuyerDepartureGuard } from "./buyer/useBuyerDepartureGuard";
 import type { PendingUpload } from "./buyer/uploadGiftVideo";
@@ -220,6 +223,13 @@ function GiftEditor({
   const materials = useGiftMaterials(product?.format ?? null);
   const [file, setFile] = useState<File>();
   const [consent, setConsent] = useState(false);
+  const [needsConsent, setNeedsConsent] = useState(false);
+  const [viewport, setViewport] = useState<GiftViewport>(defaultGiftViewport);
+  const [showPreview, setShowPreview] = useState(false);
+  function remindConsent() {
+    setNeedsConsent(true);
+    document.querySelector<HTMLInputElement>(".gift-permission input")?.focus();
+  }
   const [placement, setPlacement] = useState(defaultQr);
   const [preview, setPreview] = useState("");
   const [readable, setReadable] = useState(false);
@@ -234,7 +244,10 @@ function GiftEditor({
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const [pdf, setPdf] = useState("");
-  const [width, setWidth] = useState(80);
+  const [customWidth, setWidth] = useState<number>();
+  const sizeLabel = product?.title.match(/(\d+(?:[.,]\d+)?)\s*[×xх]\s*\d+(?:[.,]\d+)?\s*см/i);
+  const catalogWidth = sizeLabel ? Math.round(Number(sizeLabel[1].replace(",", ".")) * 10) : 80;
+  const width = customWidth ?? catalogWidth;
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const lock = useRef(false);
@@ -265,10 +278,30 @@ function GiftEditor({
       return { card, blob: raw.type === "image/png" ? raw : raw.slice(0, raw.size, "image/png"), dimensions };
     },
   });
-  const code = useQuery({
-    queryKey: ["gift-activation", account, order],
-    enabled: canManage && !!saved.data?.blob && !saved.data.card.activated_at,
-    queryFn: async () => (await getPostcardRepository()).getShopCode(account, saved.data!.card.shop_id ?? account),
+  const ownVideo = useQuery({
+    queryKey: ["gift-partner-preview", account, order, saved.data?.card.ar_item_id],
+    enabled: Boolean(saved.data?.card.activated_at && saved.data.card.ar_item_id),
+    queryFn: async () => {
+      const client = getSupabaseBrowserClient()!;
+      const item = await client
+        .from("ar_items")
+        .select("video_asset_id,status")
+        .eq("account_id", account)
+        .eq("id", saved.data!.card.ar_item_id!)
+        .single();
+      if (item.error) throw item.error;
+      if (!item.data.video_asset_id) return { url: null, status: item.data.status };
+      const asset = await client
+        .from("media_assets")
+        .select("*")
+        .eq("account_id", account)
+        .eq("id", item.data.video_asset_id)
+        .maybeSingle();
+      if (asset.error) throw asset.error;
+      return { status: item.data.status, url: asset.data ? await getMediaRepository().getAssetUrl(asset.data) : null };
+    },
+    staleTime: 60000,
+    refetchInterval: (query) => (query.state.data?.status === "processing" ? 8000 : false),
   });
   useEffect(() => {
     let active = true,
@@ -293,7 +326,7 @@ function GiftEditor({
     let active = true,
       url = "";
     const data = saved.data;
-    if (data?.blob && width >= 50 && width <= 100)
+    if (data?.blob && width >= 10 && width <= 600)
       void createPostcardPdf("milka-gift", [{ publicToken: data.card.public_token, blob: data.blob }], "photo", {
         stickerWidthMm: width,
         giftArtwork: true,
@@ -312,7 +345,7 @@ function GiftEditor({
       if (url) URL.revokeObjectURL(url);
     };
   }, [saved.data, width]);
-  async function sendVideo(card: PostcardCard, shopId: string, signal: AbortSignal) {
+  async function sendVideo(card: PostcardCard, signal: AbortSignal) {
     if (!video) throw new Error("Выберите ролик.");
     const [{ PostcardBuyerApi }, { readEditToken, createEditToken }, { uploadGiftVideo }] = await Promise.all([
       import("./buyer/postcardBuyerApi"),
@@ -323,9 +356,8 @@ function GiftEditor({
     const api = new PostcardBuyerApi(getPublicRuntimeConfig(), session.data.session?.access_token);
     let token = readEditToken(card.public_token);
     if (!card.activated_at) {
-      const shopCode = code.data ?? (await (await getPostcardRepository()).getShopCode(account, shopId));
       token ??= createEditToken(card.public_token);
-      await api.claim(card.public_token, shopCode, token, signal);
+      await api.claim(card.public_token, "", token, signal);
     }
     if (!token) throw new Error("Подарок уже активирован. Откройте сохранённую личную ссылку управления.");
     await uploadGiftVideo(
@@ -333,8 +365,8 @@ function GiftEditor({
       card.public_token,
       token,
       "full",
-      video,
-      video.metadata.sha256 + ":full",
+      { ...video, metadata: { ...video.metadata, viewport } },
+      JSON.stringify([video.metadata.sha256, "full", viewport]),
       pendingUpload,
       signal,
       setUploadProgress,
@@ -359,7 +391,7 @@ function GiftEditor({
     try {
       if (existing && order) {
         setMarkerSaved(true);
-        await sendVideo(existing, existing.shop_id ?? account, operation.signal);
+        await sendVideo(existing, operation.signal);
         await allowInternalNavigation(() => onSaved(order, true));
         setMarkerSaved(false);
         setVideoNow(false);
@@ -436,24 +468,6 @@ function GiftEditor({
       </p>
     );
   const ready = saved.data?.blob;
-  const videoPicker = (
-    <section className="gift-partner-video gift-recipient" aria-label="Видео для оживления">
-      {(videoNow || video) && (
-        <div hidden={!videoNow}>
-          {!consent && <p>Для выбора видео отметьте согласие.</p>}
-          <Suspense fallback={<p role="status">Открываем редактор видео…</p>}>
-            <PartnerGiftVideo
-              consent={consent}
-              disabled={busy}
-              limits={limits}
-              onPreparing={setPreparing}
-              onPrepared={setVideo}
-            />
-          </Suspense>
-        </div>
-      )}
-    </section>
-  );
   const consentField = (
     <div className="gift-permission">
       <label>
@@ -461,6 +475,7 @@ function GiftEditor({
           type="checkbox"
           checked={consent}
           onChange={(e) => {
+            setNeedsConsent(false);
             setConsent(e.target.checked);
             if (!e.target.checked) {
               if (!saved.data?.blob) setPreview("");
@@ -474,15 +489,40 @@ function GiftEditor({
         />
         <span>Подтверждаю право на показ материалов по QR.</span>
       </label>
-      <nav aria-label="Документы сервиса" className="gift-document-links">
-        <a href={import.meta.env.BASE_URL + "offer.html#materials"} target="_blank" rel="noreferrer">
-          Публичная оферта
-        </a>
-        <Link to="/privacy" target="_blank" rel="noreferrer">
-          Конфиденциальность
-        </Link>
-      </nav>
+      <details>
+        <summary>Условия показа</summary>
+        <nav aria-label="Документы сервиса" className="gift-document-links">
+          <a href={import.meta.env.BASE_URL + "offer.html#materials"} target="_blank" rel="noreferrer">
+            Публичная оферта
+          </a>
+          <Link to="/privacy" target="_blank" rel="noreferrer">
+            Конфиденциальность
+          </Link>
+        </nav>
+      </details>
+      {needsConsent && <small role="alert">Чтобы выбрать файл, подтвердите право на показ.</small>}
     </div>
+  );
+  const videoPicker = (
+    <section className="gift-partner-video gift-recipient" aria-label="Видео для оживления">
+      {(videoNow || video) && (
+        <div hidden={!videoNow}>
+          <Suspense fallback={<p role="status">Открываем редактор видео…</p>}>
+            <PartnerGiftVideo
+              permission={consentField}
+              artwork={preview}
+              viewport={viewport}
+              onViewport={setViewport}
+              consent={consent}
+              disabled={busy}
+              limits={limits}
+              onPreparing={setPreparing}
+              onPrepared={setVideo}
+            />
+          </Suspense>
+        </div>
+      )}
+    </section>
   );
   return (
     <Panel className="gift-editor">
@@ -510,56 +550,74 @@ function GiftEditor({
         <>
           {!videoNow && (
             <>
-              <label>
-                Ширина наклейки, мм (50–100)
-                <input
-                  type="number"
-                  min="50"
-                  max="100"
-                  value={width || ""}
-                  onChange={(e) => {
-                    setPdf("");
-                    setWidth(Number(e.target.value));
-                  }}
-                />
-              </label>
-              <p>
-                Размер при печати {width} ×{" "}
-                {Math.round(((width * saved.data!.dimensions!.height) / saved.data!.dimensions!.width) * 10) / 10} мм.
-                Выберите масштаб 100%.
-              </p>
+              <details className="gift-print-size">
+                <summary>Размер для печати · {width || "—"} мм</summary>
+                <label>
+                  Ширина наклейки на бумаге, мм
+                  <input
+                    type="number"
+                    min="10"
+                    max="600"
+                    value={width || ""}
+                    onChange={(e) => {
+                      setPdf("");
+                      setWidth(Number(e.target.value));
+                    }}
+                  />
+                </label>
+                <p>
+                  Размер при печати {width} ×{" "}
+                  {Math.round(((width * saved.data!.dimensions!.height) / saved.data!.dimensions!.width) * 10) / 10} мм.
+                  Выберите масштаб 100%.
+                </p>
+              </details>
               {pdf && (
                 <a className="btn btn-primary" href={pdf} target="_blank" rel="noreferrer">
                   Открыть для печати / PDF
                 </a>
               )}
 
-              {saved.data.card.ar_item_id && <p>Работа уже учтена в пакете. Добавление видео не меняет остаток.</p>}
-              {code.data && !saved.data.card.activated_at && (
-                <p>
-                  Код для первой загрузки: <strong>{code.data}</strong>. Передайте его покупателю отдельно.
-                </p>
+              {ownVideo.data?.url && preview && (
+                <>
+                  <Button variant="ghost" onClick={() => setShowPreview((value) => !value)}>
+                    {showPreview ? "Закрыть предпросмотр" : "Предпросмотр подарка"}
+                  </Button>
+                  {showPreview && (
+                    <GiftFrame
+                      artwork={preview}
+                      source={ownVideo.data.url}
+                      viewport={
+                        (saved.data.card.video_viewport as GiftViewport | null) ?? { x: 0, y: 0, width: 1, height: 1 }
+                      }
+                    />
+                  )}
+                </>
               )}
-              {code.isError && <button onClick={() => void code.refetch()}>Повторить получение кода</button>}
+              {ownVideo.isError && (
+                <button onClick={() => void ownVideo.refetch()}>Повторить загрузку предпросмотра</button>
+              )}
             </>
           )}
           {saved.data.card.activated_at && !(markerSaved && videoNow) ? (
             <>
-              {location.state?.videoAttached && (
-                <p role="status">
-                  Видео отправлено на обработку. Проверьте предпросмотр и нажмите «Сохранить открытку», чтобы
-                  опубликовать подарок.
-                </p>
-              )}
-              <Button
-                onClick={() => navigate("/card/" + saved.data!.card.public_token, { state: { fromGiftOrder: order } })}
-              >
-                {location.state?.videoAttached ? "Проверить видео и опубликовать" : "Открыть подарок"}
-              </Button>
+              {ownVideo.data?.status === "processing" && <p role="status">Видео на обработке.</p>}
+              {ownVideo.data?.url ? (
+                <Button
+                  onClick={() =>
+                    navigate("/card/" + saved.data!.card.public_token, { state: { fromGiftOrder: order } })
+                  }
+                >
+                  {location.state?.videoAttached && ownVideo.data?.status !== "published"
+                    ? "Проверить видео и опубликовать"
+                    : "Открыть подарок"}
+                </Button>
+              ) : ownVideo.data ? (
+                <p>Подарок закреплён за получателем.</p>
+              ) : null}
             </>
           ) : (
             <>
-              {canManage && (code.data || markerSaved) && !videoNow && (
+              {canManage && !videoNow && (
                 <div className="gift-next-step">
                   <Button
                     onClick={() => {
@@ -573,8 +631,8 @@ function GiftEditor({
                   <Link to={giftLink(params, { order: null, draft: null, product: null })}>Завершить без видео</Link>
                 </div>
               )}
-              {canManage && videoNow && consentField}
-              {canManage && (code.data || markerSaved) && videoPicker}
+
+              {canManage && videoPicker}
               {canManage && videoNow && (
                 <>
                   <Button disabled={busy || preparing || !consent || !video} onClick={() => void save()}>
@@ -626,35 +684,47 @@ function GiftEditor({
               )}
             </div>
           </fieldset>
-          {product && <GiftMaterialsPanel product={product} />}
+          {product && (
+            <GiftMaterialsPanel
+              product={product}
+              onUpload={() => (consent ? document.getElementById("gift-image-file")?.click() : remindConsent())}
+            />
+          )}
           <fieldset className="gift-artwork-inputs" disabled={busy || markerSaved || (!writable && !!order)}>
             <div data-gift-guide="upload" className="gift-upload-controls">
               {consentField}
-              <label className="gift-upload">
+              <button
+                type="button"
+                className="gift-upload"
+                data-locked={!consent}
+                onClick={() => (consent ? document.getElementById("gift-image-file")?.click() : remindConsent())}
+              >
                 <ImagePlus aria-hidden="true" size={26} />
                 <strong>Готовое изображение</strong>
-                <small>{!consent ? "Сначала отметьте согласие" : file?.name || "JPEG, PNG или WebP"}</small>
+                <small>{file?.name || "JPEG, PNG или WebP"}</small>
                 <span>{file ? "Заменить изображение" : "Выбрать изображение"}</span>
-                <input
-                  id="gift-image-file"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  disabled={!consent}
-                  onChange={(e) => {
-                    setError("");
-                    setPreview("");
-                    const selected = e.target.files?.[0];
-                    e.target.value = "";
-                    uploadId.current = null;
-                    setReadable(false);
-                    setPlacement(defaultQr);
-                    if (selected && !["image/jpeg", "image/png", "image/webp"].includes(selected.type)) {
-                      setError("Выберите изображение JPEG, PNG или WebP.");
-                      setFile(undefined);
-                    } else setFile(selected);
-                  }}
-                />
-              </label>
+              </button>
+              <input
+                hidden
+                aria-label="Файл наклейки"
+                id="gift-image-file"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={!consent}
+                onChange={(e) => {
+                  setError("");
+                  setPreview("");
+                  const selected = e.target.files?.[0];
+                  e.target.value = "";
+                  uploadId.current = null;
+                  setReadable(false);
+                  setPlacement(defaultQr);
+                  if (selected && !["image/jpeg", "image/png", "image/webp"].includes(selected.type)) {
+                    setError("Выберите изображение JPEG, PNG или WebP.");
+                    setFile(undefined);
+                  } else setFile(selected);
+                }}
+              />
             </div>
           </fieldset>
           <p className="gift-cost">Сохранение наклейки — 1 работа из пакета.</p>

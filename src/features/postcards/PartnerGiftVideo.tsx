@@ -2,18 +2,26 @@ import { useEffect, useRef, useState } from "react";
 import { GiftRecipientEditor } from "./buyer/GiftRecipientEditor";
 import { collection, recordGiftUse, type GiftClip, type GiftSound } from "./buyer/giftMedia";
 import { prepareGiftVideo } from "./buyer/prepareGiftVideo";
-import type { BuyerVideoMetadata } from "./buyer/postcardBuyerApi";
+import type { GiftViewport, BuyerVideoMetadata } from "./buyer/postcardBuyerApi";
 import "./buyer/PostcardBuyerPage.css";
 
 export type PreparedGiftVideo = { file: File; metadata: BuyerVideoMetadata };
 export default function PartnerGiftVideo({
   consent,
+  artwork,
+  viewport,
+  onViewport,
+  permission,
   disabled,
   limits,
   onPrepared,
   onPreparing,
 }: {
   consent: boolean;
+  artwork: string;
+  viewport: GiftViewport;
+  onViewport: (value: GiftViewport) => void;
+  permission: React.ReactNode;
   disabled: boolean;
   limits: { maxVideoBytes: number; maxVideoSeconds: number };
   onPrepared: (video: PreparedGiftVideo) => void;
@@ -33,7 +41,7 @@ export default function PartnerGiftVideo({
     },
     [preview],
   );
-  async function prepare(input: File | GiftClip, audio: GiftSound | "original") {
+  async function prepare(input: File | GiftClip, audio: GiftSound | "original", speed = 1) {
     if (!consent || disabled || operation.current) return false;
     const controller = new AbortController();
     operation.current = controller;
@@ -48,6 +56,7 @@ export default function PartnerGiftVideo({
         limits,
         controller.signal,
         setProgress,
+        { speed },
       );
       if (!(input instanceof File)) recordGiftUse(input);
       else if (audio !== "original" && "clip" in audio) recordGiftUse(audio.clip);
@@ -69,6 +78,10 @@ export default function PartnerGiftVideo({
   return (
     <>
       <GiftRecipientEditor
+        artwork={artwork}
+        viewport={viewport}
+        onViewport={onViewport}
+        permission={permission}
         editing={editing}
         setEditing={setEditing}
         clip={clip}

@@ -675,3 +675,74 @@
   margin: 0.5rem auto;
   object-fit: contain;
 }
+.gift-catalog .gift-tile {
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: auto;
+  color: var(--gift-ink);
+  background: transparent;
+}
+.gift-catalog .gift-tile::after {
+  display: none;
+}
+.gift-catalog .gift-tile img {
+  aspect-ratio: 1.5;
+  height: auto;
+  border-radius: 0.7rem;
+  object-fit: cover;
+}
+.gift-catalog .gift-tile > span {
+  position: static;
+  color: inherit;
+  padding: 0.45rem 0.15rem;
+  font-size: 0.9rem;
+  text-shadow: none;
+}
+.gift-workspace .gift-permission {
+  display: block;
+  padding: 0.4rem 0;
+  border: 0;
+  font-size: 0.84rem;
+  line-height: 1.35;
+}
+.gift-workspace .gift-permission label {
+  display: flex;
+  gap: 0.45rem;
+  align-items: flex-start;
+  font: inherit;
+}
+.gift-permission input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.gift-permission details {
+  margin: 0.15rem 0 0 1.6rem;
+  font-size: 0.76rem;
+}
+.gift-permission small[role="alert"] {
+  display: block;
+  margin-top: 0.2rem;
+}
+.gift-workspace .gift-upload[data-locked="true"] {
+  border-color: #bfbaba;
+  color: #5e585c;
+  background: #f0eeee;
+}
+.gift-workspace .gift-upload[data-locked="true"] span {
+  color: #625e61;
+  background: #e1dddd;
+}
+.gift-upload[data-locked="true"] input {
+  pointer-events: none;
+}
+.gift-print-size {
+  margin: 0.65rem 0;
+  font-size: 0.9rem;
+}
+.gift-print-size summary,
+.gift-permission summary {
+  cursor: pointer;
+}
+.gift-workspace button.gift-upload { display: grid; gap: .45rem; width: 100%; font: inherit; }

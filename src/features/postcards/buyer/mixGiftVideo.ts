@@ -6,8 +6,9 @@ export async function mixGiftVideo(
   volume: number,
   signal: AbortSignal,
   mixOriginal = true,
+  speed = 1,
 ) {
-  if (music && !frame && !mixOriginal && volume === 1) {
+  if (music && !frame && !mixOriginal && volume === 1 && speed === 1) {
     const { replaceGiftAudio } = await import("./replaceGiftAudio");
     const result = await replaceGiftAudio(file, music, signal);
     if (result) return result;
@@ -75,6 +76,8 @@ export async function mixGiftVideo(
       audio.loop = true;
       context.createMediaElementSource(audio).connect(gain).connect(destination);
     }
+    video.playbackRate = speed;
+    audio.playbackRate = speed;
     paint();
     stream = canvas.captureStream(24);
     destination.stream.getAudioTracks().forEach((track) => stream!.addTrack(track));

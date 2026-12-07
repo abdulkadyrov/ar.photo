@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Maximize2, Play, X } from "lucide-react";
 import "./GiftVideoCard.css";
 
-type Props = { source: string | File; title: string; active: boolean; onActivate: () => void; playLabel?: string };
+type Props = { source: string | File; title: string; active: boolean; onActivate: () => void; selectionOnly?: boolean; playLabel?: string };
 
-export default function GiftVideoCard({ source, title, active, onActivate, playLabel }: Props) {
+export default function GiftVideoCard({ source, title, active, onActivate, playLabel, selectionOnly }: Props) {
   const card = useRef<HTMLDivElement>(null);
   const inlineVideo = useRef<HTMLVideoElement>(null);
   const expandedVideo = useRef<HTMLVideoElement>(null);
@@ -107,16 +107,16 @@ export default function GiftVideoCard({ source, title, active, onActivate, playL
       />
       {!playing && (
         <button
-          className="gift-video-start"
+          className={selectionOnly ? "gift-video-select" : "gift-video-start"}
           type="button"
           disabled={!nearViewport}
           aria-label={playLabel ?? "Воспроизвести " + title}
-          onClick={playInline}
+          onClick={selectionOnly ? onActivate : playInline}
         >
-          <Play size={20} fill="currentColor" />
+          {!selectionOnly && <Play size={20} fill="currentColor" />}
         </button>
       )}
-      <button
+      {!selectionOnly && <button
         className="gift-video-expand"
         type="button"
         disabled={!nearViewport}
@@ -124,7 +124,7 @@ export default function GiftVideoCard({ source, title, active, onActivate, playL
         onClick={openFull}
       >
         <Maximize2 size={17} />
-      </button>
+      </button>}
       {audioOnly && !error && <span className="gift-video-error">Браузер поддерживает только звук</span>}
       {error && !expanded && (
         <span className="gift-video-error" role="status">

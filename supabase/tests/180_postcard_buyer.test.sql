@@ -82,6 +82,7 @@ select is(public.postcard_buyer_claim(current_setting('test.pc_token_1'),'WRONG'
  public.postcard_buyer_claim(repeat('f',32),'WRONG',repeat('1',64))::text,'wrong code and unknown card produce the same generic response');
 select is(public.postcard_buyer_claim(current_setting('test.pc_token_4'),current_setting('test.pc_shop_code'),repeat('4',64))->>'error','invalid_card','unprinted stock cannot be activated');
 select is(public.postcard_buyer_claim(current_setting('test.pc_token_1'),'42',repeat('1',64))->>'error','invalid_card','claim requires all four digits including leading zeros');
+select is(public.postcard_buyer_claim(current_setting('test.pc_token_1'),'',repeat('1',64))->>'error','invalid_card','ordinary postcards still require their shop code');
 select set_config('test.pc_claim_1',public.postcard_buyer_claim(current_setting('test.pc_token_1'),current_setting('test.pc_shop_code'),repeat('1',64))::text,true);
 select ok((current_setting('test.pc_claim_1')::jsonb->>'owned')::boolean,'correct shop code atomically claims the specific card');
 select is(current_setting('test.pc_claim_1')::jsonb#>>'{card,state}','claimed','claim creates a draft, not an invented ready video');

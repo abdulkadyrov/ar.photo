@@ -11,6 +11,10 @@ const video = z
     width: z.number().int().min(1).max(16384),
     height: z.number().int().min(1).max(16384),
     durationSeconds: z.number().positive().max(120),
+    viewport: z.object({
+      x: z.number().min(0).max(1), y: z.number().min(0).max(1),
+      width: z.number().positive().max(1), height: z.number().positive().max(1),
+    }).strict().refine(r => r.x + r.width <= 1 && r.y + r.height <= 1).optional(),
     sha256: z.string().regex(/^[a-f0-9]{64}$/),
   })
   .strict();
@@ -18,7 +22,7 @@ export const buyerRequestSchema = z.discriminatedUnion("action", [
   z.object({ ...base, action: z.literal("lookup") }).strict(),
   z.object({ ...base, action: z.literal("state"), editToken: edit }).strict(),
   z
-    .object({ ...base, action: z.literal("claim"), editToken: edit, shopCode: z.string().trim().min(1).max(40) })
+    .object({ ...base, action: z.literal("claim"), editToken: edit, shopCode: z.string().trim().max(40) })
     .strict(),
   z
     .object({
