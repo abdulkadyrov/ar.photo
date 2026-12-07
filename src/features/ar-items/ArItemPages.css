@@ -1010,3 +1010,16 @@
     margin-bottom: 0.5rem;
   }
 }
+.ar-works-catalog { display: grid; grid-template-columns: repeat(auto-fill,minmax(220px,1fr)); gap: 18px; border: 0; border-radius: 0; background: transparent; overflow: visible; }
+.ar-works-catalog .ar-items-table-head { display: none; }
+.ar-works-catalog .ar-item-card { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); min-width: 0; }
+.ar-works-catalog .ar-item-card > a { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+.ar-works-catalog .ar-item-card-preview { width: 100%; height: auto; aspect-ratio: 3 / 4; border-radius: 10px; }
+.ar-works-catalog .ar-item-card-preview img { object-fit: contain; }
+.ar-works-catalog .ar-item-card-copy h2 { font-size: 15px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.35; }
+.ar-works-catalog .ar-item-card-meta, .ar-works-catalog .ar-item-card-copy time { display: none; }
+.ar-works-catalog .ar-item-card-group { margin: 0; align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.ar-works-catalog .ar-item-card-status { margin: 0; align-self: flex-start; font-size: 12px; }
+.ar-works-catalog .ar-item-card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: auto; }
+.ar-works-catalog .ar-item-card-actions .btn { padding: 8px 4px; min-height: 44px; font-size: 12px; gap: 4px; }
+@media(max-width:600px) { .ar-works-catalog { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; } .ar-works-catalog .ar-item-card { padding: 8px; } .ar-works-catalog .ar-item-card-actions { grid-template-columns: 1fr; } }
