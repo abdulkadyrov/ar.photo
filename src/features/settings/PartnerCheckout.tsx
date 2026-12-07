@@ -1,7 +1,7 @@
 import { PurchaseHistory } from "./PurchaseHistory";
 import { Clock3 } from "lucide-react";
 import "./partnerPay.css";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getSupabaseBrowserClient } from "../../shared/api/supabase";
 import { Button } from "../../shared/ui";
@@ -21,6 +21,8 @@ export function PartnerCheckout({ account }: { account: string }) {
     }
   });
 
+  const paymentDialog = useRef<HTMLDialogElement>(null);
+  const [selection, setSelection] = useState<Order | null>(null);
   const [method, setMethod] = useState<PaymentMethod>("sbp");
   const [quantity, setQuantity] = useState("1");
   const mode = useQuery({
@@ -84,24 +86,14 @@ export function PartnerCheckout({ account }: { account: string }) {
   });
   const disabled = checkout.isPending || !mode.isSuccess;
   const buy = (sku: Product, qty = 1) => {
-    checkout.mutate({ order: crypto.randomUUID(), sku, quantity: qty, method });
+    setSelection({ order: crypto.randomUUID(), sku, quantity: qty });
+    paymentDialog.current?.showModal();
   };
   const qty = Number(quantity);
   const unitPrice = qty >= 100 ? 90 : qty >= 50 ? 100 : qty >= 20 ? 110 : qty >= 10 ? 120 : 130;
   return (
     <section className="partner-pay">
-      <h3>{mode.data ? "Онлайн-оплата тестовыми средствами" : "Онлайн-оплата"}</h3>
-      {!pending || finished ? (
-        <fieldset className="pay-methods" disabled={checkout.isPending}>
-          <legend>Способ оплаты</legend>
-          {([["sbp", "СБП"], ["bank_card", "Банковская карта"], ["tinkoff_bank", "T-Pay"]] as const).map(([value, label]) => (
-            <label key={value}>
-              <input type="radio" name="payment-method" value={value} checked={method === value} onChange={() => setMethod(value)} />
-              <span>{label}</span>
-            </label>
-          ))}
-        </fieldset>
-      ) : null}
+      <h3>{mode.data ? "Тарифы · тестовая оплата" : "Выберите свой формат"}</h3>
       {pending && !finished ? (
         <div className="pay-pending">
           <span className="pay-status">
@@ -147,22 +139,24 @@ export function PartnerCheckout({ account }: { account: string }) {
               </Button>
             </article>
           )}
-          <article>
-            <h4>Разовая работа</h4>
-            <p>Один подарок с QR без подписки.</p>
+          <article className="tariff-choice">
+            <header><h4>Один подарок</h4><strong className="tariff-amount">{singlePrice.data ?? 200} ₽</strong><p>Разовая покупка без подписки</p></header>
+            <div className="tariff-allowance">1 работа с фото и QR</div>
+            <ul><li>Фото и видео в одной работе</li><li>QR-код для печати</li><li>Добавление видео сейчас или позже</li></ul>
             <Button disabled={disabled || !singlePrice.isSuccess || (!finished && !!reserved.data)} onClick={() => buy("single")}>
               Купить одну работу за {singlePrice.data ?? 200} ₽
             </Button>
           </article>
-          <article>
-            <h4>Подписка</h4>
-            <p>25 работ на 30 дней · 100 ₽ за работу. Остаток сохраняется.</p>
+          <article className="tariff-choice tariff-choice-featured">
+            <header><h4>Для партнёра</h4><strong className="tariff-amount">2 500 ₽ <small>/ 30 дней</small></strong><p>Для регулярных заказов</p></header>
+            <div className="tariff-allowance">25 работ · 100 ₽ за работу</div>
+            <ul><li>Создание работ с QR-кодом</li><li>Докупка фото со скидкой от объёма</li><li>Неиспользованный остаток сохраняется</li></ul>
             <Button disabled={disabled} onClick={() => buy("monthly")}>
               Оплатить 25 работ за 2 500 ₽
             </Button>
           </article>
-          <article>
-            <h4>Докупка работ</h4>
+          <article className="tariff-topup">
+            <h4>Пополнить баланс фото</h4>
             <p>Остаток сохраняется. Новые работы доступны при действующей подписке.</p>
             <label>
               Количество фото
@@ -188,6 +182,25 @@ export function PartnerCheckout({ account }: { account: string }) {
           </article>
         </div>
       )}
+      <dialog ref={paymentDialog} className="tariff-checkout-dialog" aria-labelledby="tariff-checkout-title" onClick={e => { if (e.target === e.currentTarget && !checkout.isPending) paymentDialog.current?.close(); }}>
+        <div className="tariff-checkout-heading">
+          <h3 id="tariff-checkout-title">Оплата заказа</h3>
+          <button type="button" aria-label="Закрыть оплату" disabled={checkout.isPending} onClick={() => paymentDialog.current?.close()}>×</button>
+        </div>
+        {selection && <>
+          <p>{selection.sku === "monthly" ? "Подписка · 25 работ на 30 дней" : selection.sku === "single" ? "Одна работа без подписки" : selection.quantity + " фото на баланс"}</p>
+          <strong className="tariff-amount">{(selection.sku === "monthly" ? 2500 : selection.sku === "single" ? singlePrice.data ?? 200 : selection.quantity * unitPrice).toLocaleString("ru-RU")} ₽</strong>
+          <fieldset className="pay-methods" disabled={checkout.isPending}>
+            <legend>Как вам удобно оплатить?</legend>
+            {([["sbp", "СБП"], ["bank_card", "Банковская карта"], ["tinkoff_bank", "T-Pay"]] as const).map(([value, label]) => (
+              <label key={value}><input type="radio" name="payment-method" checked={method === value} onChange={() => setMethod(value)} /><span>{label}</span></label>
+            ))}
+          </fieldset>
+          <Button disabled={disabled} onClick={() => checkout.mutate({ ...selection, method })}>{checkout.isPending ? "Открываем оплату…" : "Перейти к оплате"}</Button>
+          <p className="tariff-payment-note">Оплата через ЮKassa. Работы начисляются после подтверждения платежа.</p>
+          {checkout.isError && <p role="alert">Не удалось открыть оплату. Попробуйте ещё раз.</p>}
+        </>}
+      </dialog>
       <PurchaseHistory account={account} paymentState={state} />
       {message && <p role="status">{message}</p>}
       {(checkout.isError || completion.isError || mode.isError) && (

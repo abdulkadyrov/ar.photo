@@ -14,8 +14,8 @@ describe("public first visit", () => {
     expect(screen.getByRole("link", { name: /Оживить своё фото/ }).getAttribute("href")).toBe("/try");
     expect(screen.getByRole("link", { name: "Посмотреть пример" }).getAttribute("href")).toBe("/example");
     expect(screen.getByText(/Первая деморабота/).textContent).toContain("3 дня");
-    expect(screen.getByText(/25 оживлений на 30 дней — 2 500 ₽/).textContent).toContain("по 100 ₽ за фото");
-    expect(screen.getByRole("link", { name: "Как получить пакет" }).getAttribute("href")).toContain("offer.html");
+    expect(screen.getByText("25 работ · 100 ₽ за работу")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Условия получения и оферта" }).getAttribute("href")).toContain("offer.html");
   });
 
   it("loads the safe showcase video only after an explicit preview action", () => {

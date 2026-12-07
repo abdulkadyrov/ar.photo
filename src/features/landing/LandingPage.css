@@ -746,3 +746,22 @@
 
 .public-site-footer > div { flex-wrap: wrap; }
 .public-trial-details p a { color: inherit; text-decoration: underline; }
+.public-pricing { padding: clamp(48px,7vw,100px) clamp(20px,5vw,72px); background: #f2f0e7; color: #173f33; }
+.public-pricing h2 { font-size: clamp(32px,5vw,64px); line-height: 1.08; margin-bottom: 36px; }
+.public-pricing-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 22px; }
+.public-pricing-grid article { display: flex; flex-direction: column; gap: 20px; border-radius: 28px; padding: clamp(20px,3vw,36px); border: 1px solid #dcd7c7; background: #fffdf7; }
+.public-pricing-grid h3 { font-size: 20px; }
+.public-pricing-grid strong { font-size: clamp(32px,4vw,48px); line-height: 1.15; letter-spacing: -.04em; }
+.public-pricing-grid small { font-size: 14px; font-weight: 400; letter-spacing: 0; }
+.public-pricing-grid article > div { padding: 18px; border-radius: 16px; background: #efece0; }
+.public-pricing-grid ul { display: grid; gap: 16px; padding-left: 18px; line-height: 1.5; margin-bottom: 10px; }
+.public-pricing-grid .public-action { margin-top: auto; background: #173f33; color: #fffaf0; font-size: 15px; text-align: center; }
+.public-pricing-grid .public-pricing-featured { background: #173f33; color: #fffaf0; }
+.public-pricing-featured > div { background: #d5ad60 !important; color: #173f33; }
+.public-pricing-featured .public-action { background: #f6e9c9; color: #173f33; }
+.public-pricing-note { max-width: 750px; margin: 28px auto 0; text-align: center; line-height: 1.6; font-size: 14px; }
+.public-pricing-note a { text-decoration: underline; }
+@media(max-width:800px) { .public-pricing-grid { grid-template-columns: 1fr; } }
+.public-pricing h2, .public-pricing h3 { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 600; }
+.public-pricing-grid h3 { font-size: 30px; line-height: 1.1; }
+.public-pricing-grid strong { font-variant-numeric: tabular-nums; }
