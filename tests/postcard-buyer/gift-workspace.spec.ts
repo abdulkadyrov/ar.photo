@@ -79,7 +79,7 @@ function entitlements(used: number) {
   };
 }
 
-async function giftApi(page: Page, alreadyPrinted: boolean) {
+async function giftApi(page: Page, alreadyPrinted: boolean, markerWidth = 1800) {
   const state = { batches: Number(alreadyPrinted), attachments: Number(alreadyPrinted), puts: 0 };
   let videoState = "available";
   const uploadBodies: Buffer[] = [];
@@ -93,8 +93,9 @@ async function giftApi(page: Page, alreadyPrinted: boolean) {
     request_id: uuid(10),
     created_at: now,
   };
-  const sample = createCanvas(1200, 635);
+  const sample = createCanvas(markerWidth, Math.round(markerWidth * 635 / 1200));
   const ctx = sample.getContext("2d");
+  ctx.scale(sample.width / 1200, sample.height / 635);
   ctx.fillStyle = "#fff4db"; ctx.fillRect(0,0,sample.width,sample.height);
   ctx.fillStyle = "#9c3428"; ctx.fillRect(0,500,1200,135);
   ctx.font = "76px serif"; ctx.fillText("Именной подарок",40,110);
@@ -222,7 +223,8 @@ async function giftApi(page: Page, alreadyPrinted: boolean) {
 test("partner keeps the selected soundtrack and retries video on the same printed gift", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 319, height: 760 });
   await authenticated(page);
-  const { state, uploadBodies, writes } = await giftApi(page, false);
+  // An unsupported print size must never put the video form into retry mode.
+  const { state, uploadBodies, writes } = await giftApi(page, false, 1200);
   await page.goto("./gifts");
   await page.getByRole("searchbox", { name: "Найти подарок" }).fill("Kinder");
   await page.getByRole("link", { name: kinder.title, exact: true }).click();
@@ -248,6 +250,7 @@ test("partner keeps the selected soundtrack and retries video on the same printe
   await page.getByRole("checkbox", { name: /Подтверждаю право/ }).check();
   await page.locator('input[type=file][accept*="image"]').setInputFiles("public/gift-catalog/kinder-reference.webp");
   await page.getByRole("button", { name: "Сохранить наклейку с QR" }).click();
+  await expect(page.getByRole("button", { name: "Повторить подготовку PDF" })).toBeVisible();
   await page.getByText("Добавить видео сейчас", { exact: true }).click();
   await page.getByRole("checkbox", { name: /Подтверждаю право/ }).check();
   await page.getByRole("button", { name: "Тёплые пожелания", exact: true }).click();

@@ -244,6 +244,8 @@ function GiftEditor({
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const [pdf, setPdf] = useState("");
+  const [pdfFailed, setPdfFailed] = useState(false);
+  const [pdfAttempt, setPdfAttempt] = useState(0);
   const [customWidth, setWidth] = useState<number>();
   const sizeLabel = product?.title.match(/(\d+(?:[.,]\d+)?)\s*[×xх]\s*\d+(?:[.,]\d+)?\s*см/i);
   const catalogWidth = sizeLabel ? Math.round(Number(sizeLabel[1].replace(",", ".")) * 10) : 80;
@@ -326,7 +328,7 @@ function GiftEditor({
     let active = true,
       url = "";
     const data = saved.data;
-    if (data?.blob && width >= 10 && width <= 600)
+    if (!videoNow && data?.blob && width >= 10 && width <= 600)
       void createPostcardPdf("milka-gift", [{ publicToken: data.card.public_token, blob: data.blob }], "photo", {
         stickerWidthMm: width,
         giftArtwork: true,
@@ -334,17 +336,18 @@ function GiftEditor({
         .then((blob) => {
           if (active) {
             url = URL.createObjectURL(blob);
+            setPdfFailed(false);
             setPdf(url);
           }
         })
         .catch(() => {
-          if (active) setError("Не удалось подготовить PDF.");
+          if (active) setPdfFailed(true);
         });
     return () => {
       active = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [saved.data, width]);
+  }, [saved.data, width, videoNow, pdfAttempt]);
   async function sendVideo(card: PostcardCard, signal: AbortSignal) {
     if (!video) throw new Error("Выберите ролик.");
     const [{ PostcardBuyerApi }, { readEditToken, createEditToken }, { uploadGiftVideo }] = await Promise.all([
@@ -561,6 +564,7 @@ function GiftEditor({
                     value={width || ""}
                     onChange={(e) => {
                       setPdf("");
+                      setPdfFailed(false);
                       setWidth(Number(e.target.value));
                     }}
                   />
@@ -571,7 +575,19 @@ function GiftEditor({
                   Выберите масштаб 100%.
                 </p>
               </details>
-              {pdf && (
+              {pdfFailed && (
+                <button
+                  className="btn btn-ghost"
+                  type="button"
+                  onClick={() => {
+                    setPdfFailed(false);
+                    setPdfAttempt((previous) => previous + 1);
+                  }}
+                >
+                  Повторить подготовку PDF
+                </button>
+              )}
+              {pdf && !pdfFailed && (
                 <a className="btn btn-primary" href={pdf} target="_blank" rel="noreferrer">
                   Открыть для печати / PDF
                 </a>
@@ -622,6 +638,8 @@ function GiftEditor({
                   <Button
                     onClick={() => {
                       setError("");
+                      setPdf("");
+                      setPdfFailed(false);
                       setVideoNow(true);
                       window.scrollTo(0, 0);
                     }}
