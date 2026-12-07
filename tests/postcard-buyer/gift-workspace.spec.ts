@@ -510,7 +510,7 @@ test("administrator uploads video and music for partner and anonymous recipient 
           const item = [...body.values()].find((part) => typeof part !== "string");
           if (!item || typeof item === "string") throw new Error("Missing file in Storage upload");
           // Chromium omits file-backed bytes from intercepted multipart requests.
-          const fixture = item.name === "test.mp4" ? "public/test-assets/test.mp4"
+          const fixture = item.name === "wishes.mp4" ? "public/gift-media/wishes.mp4"
             : item.name === "moon.mp4" ? "public/gift-media/moon.mp4" : "public/gift-media/wishes.m4a";
           fileBytes = readFileSync(fixture);
           mime = item.type;
@@ -543,7 +543,7 @@ test("administrator uploads video and music for partner and anonymous recipient 
     ["audio", titleAudio, "public/gift-media/wishes.m4a"],
   ]) {
     await admin.getByLabel("Тип материала", { exact: true }).selectOption(kind);
-    await admin.getByLabel("Файл", { exact: true }).setInputFiles(kind === "video" ? [asset, "public/test-assets/test.mp4"] : asset);
+    await admin.getByLabel("Файл", { exact: true }).setInputFiles(kind === "video" ? [asset, "public/gift-media/wishes.mp4"] : asset);
     if (kind === "video") {
       await admin.setViewportSize({ width: 319, height: 844 });
       await expect(admin.getByRole("list", { name: "Выбранные материалы" }).getByRole("listitem")).toHaveCount(2);
@@ -561,7 +561,7 @@ test("administrator uploads video and music for partner and anonymous recipient 
     await admin.getByRole("button", { name: "Добавить в библиотеку", exact: true }).click();
     if (kind === "video") {
       await expect(admin.getByRole("button", { name: "Повторить незагруженные", exact: true })).toBeVisible();
-      await expect(admin.getByRole("heading", { name: "test", exact: true })).toBeVisible();
+      await expect(admin.getByRole("heading", { name: "wishes", exact: true })).toBeVisible();
       await admin.getByRole("button", { name: "Повторить незагруженные", exact: true }).click();
     }
     await expect(admin.getByText(title, { exact: true })).toBeVisible();
@@ -575,20 +575,20 @@ test("administrator uploads video and music for partner and anonymous recipient 
   await expect.poll(() => catalog.locator(".gift-video-card > video").evaluateAll((videos) =>
     videos.every(node => {
       const video = node as HTMLVideoElement;
-      return video.paused && video.readyState >= 2 && video.currentTime > 0;
+      return video.videoWidth > 0 && !video.seeking && video.paused && video.readyState >= 2 && video.currentTime > 0;
     }),
   )).toBe(true);
   await catalog.screenshot({path: test.info().outputPath("library-video-cards-390.png")});
   await checkVideoCard(savedCard);
   await admin.getByRole("button", { name: "Выбрать материалы" }).click();
-  for (const title of [titleVideo, "test"]) await admin.getByRole("checkbox", { name: "Выбрать " + title, exact: true }).check();
+  for (const title of [titleVideo, "wishes"]) await admin.getByRole("checkbox", { name: "Выбрать " + title, exact: true }).check();
   await admin.getByLabel("Переместить в группу").selectOption("none");
   await admin.getByRole("button", { name: "Переместить (2)" }).click();
   await expect(admin.getByRole("status").filter({ hasText: "Группа материалов изменена" })).toBeVisible();
   await expect(admin.locator(".gift-library-grid li")).toHaveCount(2);
   expect(rows).toHaveLength(3);
   expect(new Set(rows.map(row => row.id)).size).toBe(3);
-  expect(rows.filter(row => row.title === "test")).toHaveLength(1);
+  expect(rows.filter(row => row.title === "wishes")).toHaveLength(1);
   const partner = await browser.newPage({ baseURL, viewport: { width: 319, height: 760 } });
   const recipient = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 } });
   try {

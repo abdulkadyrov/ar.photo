@@ -12,9 +12,10 @@ export default function GiftVideoCard({ source, title, active, onActivate, playL
   const started = useRef(false);
   const fullStart = useRef(0);
   const [nearViewport, setVisible] = useState(false);
-  const [url, setUrl] = useState("");
+  const mediaUrl = useRef("");
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState(false);
+  const [audioOnly, setAudioOnly] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
@@ -34,10 +35,11 @@ export default function GiftVideoCard({ source, title, active, onActivate, playL
   useEffect(() => {
     if (!nearViewport) return;
     started.current = false;
-    setError(false);
     const next = typeof source === "string" ? source : URL.createObjectURL(source);
-    setUrl(next);
+    mediaUrl.current = next;
+    if (inlineVideo.current) inlineVideo.current.src = next;
     return () => {
+      mediaUrl.current = "";
       if (typeof source !== "string") URL.revokeObjectURL(next);
     };
   }, [nearViewport, source]);
@@ -55,7 +57,7 @@ export default function GiftVideoCard({ source, title, active, onActivate, playL
     });
   }
   function playInline() {
-    if (!inlineVideo.current || !url) return;
+    if (!inlineVideo.current || !mediaUrl.current) return;
     onActivate();
     if (!started.current) inlineVideo.current.currentTime = 0;
     started.current = true;
@@ -63,7 +65,7 @@ export default function GiftVideoCard({ source, title, active, onActivate, playL
     play(inlineVideo.current);
   }
   function openFull() {
-    if (!url || !dialog.current || !expandedVideo.current) return;
+    if (!mediaUrl.current || !dialog.current || !expandedVideo.current) return;
     onActivate();
     fullStart.current = started.current ? (inlineVideo.current?.currentTime ?? 0) : 0;
     started.current = true;
@@ -71,7 +73,7 @@ export default function GiftVideoCard({ source, title, active, onActivate, playL
     setExpanded(true);
     setError(false);
     dialog.current.showModal();
-    expandedVideo.current.src = url;
+    expandedVideo.current.src = mediaUrl.current;
     play(expandedVideo.current);
   }
   function closeFull() {
@@ -88,7 +90,6 @@ export default function GiftVideoCard({ source, title, active, onActivate, playL
     <div className="gift-video-card" ref={card}>
       <video
         ref={inlineVideo}
-        src={url || undefined}
         preload="metadata"
         muted={!active}
         playsInline
@@ -96,6 +97,7 @@ export default function GiftVideoCard({ source, title, active, onActivate, playL
         controls={active && playing}
         onLoadedMetadata={(event) => {
           const video = event.currentTarget;
+          setAudioOnly(video.videoWidth === 0);
           if (!started.current && Number.isFinite(video.duration))
             video.currentTime = Math.min(1.5, video.duration / 2);
         }}
@@ -107,7 +109,7 @@ export default function GiftVideoCard({ source, title, active, onActivate, playL
         <button
           className="gift-video-start"
           type="button"
-          disabled={!url}
+          disabled={!nearViewport}
           aria-label={playLabel ?? "Воспроизвести " + title}
           onClick={playInline}
         >
@@ -117,12 +119,13 @@ export default function GiftVideoCard({ source, title, active, onActivate, playL
       <button
         className="gift-video-expand"
         type="button"
-        disabled={!url}
+        disabled={!nearViewport}
         aria-label={"Открыть полностью " + title}
         onClick={openFull}
       >
         <Maximize2 size={17} />
       </button>
+      {audioOnly && !error && <span className="gift-video-error">Браузер поддерживает только звук</span>}
       {error && !expanded && (
         <span className="gift-video-error" role="status">
           Не удалось воспроизвести
