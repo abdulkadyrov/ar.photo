@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Film, Music2, Play, Upload, Volume2 } from "lucide-react";
+import { GiftGuide } from "../GiftGuide";
 import { useGiftLibrary } from "./useGiftLibrary";
 import { giftCover, catalogMediaUrl, type GiftClip, type GiftSound } from "./giftMedia";
 
@@ -12,8 +13,44 @@ export function GiftClipPicker({ clip, select }: { clip: GiftClip; select: (clip
   const [player, setPlayer] = useState<"mp4" | "m4a">();
   const { items, failed, retry } = useGiftLibrary();
   return (
-    <section className="gift-recipient-picker" aria-label="Шаблоны видео">
+    <section data-gift-guide="library" className="gift-recipient-picker" aria-label="Шаблоны видео">
       <h2>Выберите ролик или музыку</h2>
+      {!player && clip.kind === "video" && (
+        <button
+          type="button"
+          className="gift-editor-poster"
+          aria-label={"Предпросмотр: " + clip.title}
+          onClick={() => setPlayer("mp4")}
+        >
+          {clip.cover && <img src={giftCover(clip)} alt="" />}
+          <span>
+            <Play size={24} fill="currentColor" />
+          </span>
+          <strong>{clip.title}</strong>
+        </button>
+      )}
+      {player === "mp4" && clip.kind === "video" && (
+        <video
+          className="gift-recipient-player"
+          key={clip.id}
+          controls
+          autoPlay
+          playsInline
+          poster={giftCover(clip)}
+          src={catalogMediaUrl(clip, player)}
+          aria-label={"Посмотреть: " + clip.title}
+        />
+      )}
+      {player === "m4a" && (
+        <audio
+          className="gift-recipient-player"
+          key={clip.id}
+          controls
+          autoPlay
+          src={catalogMediaUrl(clip, player)}
+          aria-label={"Послушать: " + clip.title}
+        />
+      )}
       <div className="gift-recipient-clips">
         {items.map((item) => (
           <button
@@ -59,28 +96,6 @@ export function GiftClipPicker({ clip, select }: { clip: GiftClip; select: (clip
           Послушать музыку
         </button>
       </div>
-      {player === "mp4" && clip.kind === "video" && (
-        <video
-          className="gift-recipient-player"
-          key={clip.id}
-          controls
-          autoPlay
-          playsInline
-          poster={giftCover(clip)}
-          src={catalogMediaUrl(clip, player)}
-          aria-label={"Посмотреть: " + clip.title}
-        />
-      )}
-      {player === "m4a" && (
-        <audio
-          className="gift-recipient-player"
-          key={clip.id}
-          controls
-          autoPlay
-          src={catalogMediaUrl(clip, player)}
-          aria-label={"Послушать: " + clip.title}
-        />
-      )}
     </section>
   );
 }
@@ -129,6 +144,45 @@ function Filmstrip({ url, duration }: { url: string; duration: number }) {
     };
   }, [url, duration]);
   return <canvas className="gift-recipient-filmstrip" width="320" height="44" ref={canvas} aria-hidden="true" />;
+}
+
+// Keep waveform work bounded on phones. Larger files retain the named audio track.
+function Waveform({ url }: { url: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const context = canvas.current?.getContext("2d");
+    if (!context || !url.startsWith("blob:")) return;
+    const controller = new AbortController();
+    async function draw() {
+      const response = await fetch(url, { signal: controller.signal });
+      const blob = await response.blob();
+      if (blob.size > 12 * 1024 * 1024 || controller.signal.aborted) return;
+      const decoder = new OfflineAudioContext(1, 1, 8000);
+      const audio = await decoder.decodeAudioData(await blob.arrayBuffer());
+      if (controller.signal.aborted || !audio.numberOfChannels) return;
+      const samples = audio.getChannelData(0);
+      const bins = 120;
+      const peaks = Array.from({ length: bins }, (_, i) => {
+        let peak = 0;
+        const end = Math.floor(((i + 1) * samples.length) / bins);
+        for (let j = Math.floor((i * samples.length) / bins); j < end; j += 4) {
+          peak = Math.max(peak, Math.abs(samples[j]));
+        }
+        return peak;
+      });
+      const max = Math.max(0.01, ...peaks);
+      context!.fillStyle = "#982754";
+      peaks.forEach((peak, i) => {
+        const height = Math.max(1, (peak / max) * 32);
+        context!.fillRect(i * 3, (34 - height) / 2, 2, height);
+      });
+    }
+    void draw().catch(() => {
+      /* The track title remains available for unsupported codecs. */
+    });
+    return () => controller.abort();
+  }, [url]);
+  return <canvas aria-hidden="true" ref={canvas} width="360" height="34" className="gift-editor-wave" />;
 }
 
 type Sources = { picture: File | GiftClip; sound: GiftSound | "original" };
@@ -209,8 +263,22 @@ export function GiftRecipientEditor({
   const soundtrack = chosen?.sound === "original" ? name : chosen?.sound.title;
   return (
     <div className="gift-recipient-stage">
+      <GiftGuide stage={editing && chosen && previewUrl ? "timeline" : "video"} />
       {editing && chosen && previewUrl ? (
         <>
+          <video
+            className="gift-recipient-preview"
+            ref={video}
+            key={previewUrl}
+            src={previewUrl}
+            controls
+            playsInline
+            preload="metadata"
+            aria-label="Предпросмотр монтажа"
+            onError={onVideoError}
+            onLoadedData={onVideoReady}
+            onTimeUpdate={(e) => setPlayhead(e.currentTarget.currentTime)}
+          />
           <fieldset disabled={disabled} className="gift-recipient-switch" aria-label="Источник видео">
             <button type="button" aria-pressed={sourceIsFile} onClick={() => ownPicture(keepTrack())}>
               Моё видео
@@ -229,30 +297,28 @@ export function GiftRecipientEditor({
               Видео из каталога
             </button>
           </fieldset>
-          <video
-            className="gift-recipient-preview"
-            ref={video}
-            key={previewUrl}
-            src={previewUrl}
-            controls
-            playsInline
-            preload="metadata"
-            aria-label="Предпросмотр монтажа"
-            onError={onVideoError}
-            onLoadedData={onVideoReady}
-            onTimeUpdate={(e) => setPlayhead(e.currentTarget.currentTime)}
-          />
-          <div className="gift-recipient-tracks">
-            <div className="gift-recipient-track">
-              <Film size={18} />
-              <strong>Видео · {name}</strong>
-              <time>{clock(duration)}</time>
-              <Filmstrip url={previewUrl} duration={duration} />
+          <div className="gift-editor-timeline" data-gift-guide="tracks">
+            <div className="gift-editor-ruler" aria-hidden="true">
+              {[0, 0.25, 0.5, 0.75, 1].map((fraction) => (
+                <time key={fraction}>{clock(duration * fraction)}</time>
+              ))}
             </div>
-            <div className="gift-recipient-track">
-              <Music2 size={18} />
-              <strong>Звук · {soundtrack}</strong>
-              <time>{clock(duration)}</time>
+            <div className="gift-recipient-tracks">
+              <div className="gift-recipient-track">
+                <Film size={16} />
+                <strong>Видео · {name}</strong>
+                <Filmstrip key={previewUrl} url={previewUrl} duration={duration} />
+              </div>
+              <div className="gift-recipient-track">
+                <Music2 size={16} />
+                <strong>Звук · {soundtrack}</strong>
+                <Waveform key={previewUrl} url={previewUrl} />
+              </div>
+              <i
+                aria-hidden="true"
+                className="gift-editor-playhead"
+                style={{ left: (duration > 0 ? Math.min(1, playhead / duration) * 100 : 0) + "%" }}
+              />
               <input
                 type="range"
                 className="gift-recipient-scrubber"
@@ -293,9 +359,14 @@ export function GiftRecipientEditor({
             </button>
           </fieldset>
           <fieldset disabled={disabled} className="gift-recipient-actions">
-            <button type="button" className="btn btn-ghost" onClick={() => openFile(keepTrack())}>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              data-gift-guide="replace"
+              onClick={() => openFile(keepTrack())}
+            >
               <Film size={16} />
-              Заменить видео
+              Заменить видео, оставить звук
             </button>
             <button type="button" className="btn btn-ghost" onClick={() => audioFile.current?.click()}>
               <Music2 size={16} />
@@ -316,7 +387,7 @@ export function GiftRecipientEditor({
       ) : (
         <>
           <GiftClipPicker clip={clip} select={setClip} />
-          <fieldset disabled={disabled} className="gift-recipient-actions">
+          <fieldset data-gift-guide="choose" disabled={disabled} className="gift-recipient-actions">
             {clip.kind === "video" && (
               <button type="button" className="btn btn-primary" onClick={() => void apply(clip, "original")}>
                 <Film size={17} />
