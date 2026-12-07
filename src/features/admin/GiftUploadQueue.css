@@ -1,0 +1,61 @@
+.admin-gift-form .compact-upload-queue {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (min-width: 740px) {
+  .admin-gift-form .compact-upload-queue {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  }
+}
+.compact-upload-queue > li {
+  align-content: start;
+  background: #fffdf7;
+}
+.compact-upload-queue strong {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.compact-upload-queue :is(input, label, video, audio) {
+  min-width: 0;
+  width: 100%;
+}
+.compact-upload-queue video {
+  aspect-ratio: 16/10;
+  background: #122821;
+}
+.compact-upload-queue .queue-play {
+  min-height: 44px;
+  border-radius: 7px;
+  background: #e8eee8;
+  color: #0b4637;
+  font-weight: 650;
+}
+.compact-upload-queue .queue-preview-panel {
+  position: relative;
+  display: grid;
+  align-items: center;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  background: #e8eee8;
+}
+.compact-upload-queue .queue-play {
+  height: 100%;
+  padding: 0 2px;
+  font-size: 13px;
+}
+.compact-upload-queue .queue-play[aria-expanded="true"] {
+  position: absolute;
+  inset: 0 0 auto auto;
+  z-index: 1;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  border-radius: 50%;
+}
+.compact-upload-queue video {
+  height: 100%;
+  aspect-ratio: 16 / 9;
+}
