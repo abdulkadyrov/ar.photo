@@ -403,6 +403,13 @@ test("administrator adds four images, edits, cancels deletion and removes one ca
   await page.getByRole("button", { name: "Создать 3D-мокап" }).click();
   await expect(mockup).not.toHaveAttribute("src", box!);
   const bottle = await mockup.getAttribute("src");
+  const coverImage = page
+    .locator(".admin-gift-image-card")
+    .filter({ has: page.getByLabel("Обложка товара", { exact: true }) })
+    .locator("img");
+  const oldCover = await coverImage.getAttribute("src");
+  await page.getByRole("button", { name: "Взять из мокапа" }).click();
+  await expect(coverImage).not.toHaveAttribute("src", oldCover!);
   await page.getByRole("button", { name: "Сохранить карточку" }).click();
   await page.getByRole("button", { name: "Редактировать Подарочная плитка" }).click();
   await expect(page.getByLabel("Формат для QR")).toBeDisabled();
@@ -469,10 +476,12 @@ test("administrator uploads video and music for partner and anonymous recipient 
           if (!item || typeof item === "string") throw new Error("Missing file in Storage upload");
           // Chromium request interception omits file-backed multipart bytes.
           // Read the same selected File through the browser for the Storage fixture.
-          fileBytes = Buffer.from(await page.locator('input[type="file"]').evaluate(async (input) => {
-            const selected = (input as HTMLInputElement).files![0];
-            return Array.from(new Uint8Array(await selected.arrayBuffer()));
-          }));
+          fileBytes = Buffer.from(
+            await page.locator('input[type="file"]').evaluate(async (input) => {
+              const selected = (input as HTMLInputElement).files![0];
+              return Array.from(new Uint8Array(await selected.arrayBuffer()));
+            }),
+          );
           mime = item.type;
         }
         files.set(path, { bytes: fileBytes, type: mime });
