@@ -7,6 +7,7 @@ import { Button } from "../../shared/ui";
 import GiftVideoCard from "../../shared/ui/GiftVideoCard";
 import "./GiftUploadQueue.css";
 import "./GiftLibraryCatalog.css";
+import "./GiftLibraryChoices.css";
 
 type Entry = Tables<"gift_library">;
 type Kind = Entry["kind"];
@@ -298,38 +299,36 @@ export default function AdminGiftLibrary({ onBack }: { onBack: () => void }) {
       <form className="admin-surface admin-gift-form" onSubmit={upload}>
         <fieldset disabled={busy}>
           <legend>Загрузить материалы</legend>
-          <label>
-            Тип материала
-            <select
-              aria-label="Тип материала"
-              value={kind}
-              onChange={(event) => {
-                setKind(event.target.value === "audio" ? "audio" : "video");
-                setQueue([]);
-                setError("");
-                if (inputRef.current) inputRef.current.value = "";
-              }}
-            >
-              <option value="video">Видео</option>
-              <option value="audio">Музыка</option>
-            </select>
-          </label>
-          <label>
-            Группа для загрузки
-            <select
-              aria-label="Группа для загрузки"
-              value={uploadGroup}
-              onChange={(event) => setUploadGroup(event.target.value)}
-            >
-              <option value="">Без группы</option>
-              {groups.data?.map((group) => (
-                <option key={group.id} value={group.id}>
-                  {group.name}
-                </option>
+          <fieldset className="library-choice-field">
+            <legend>Тип материала</legend>
+            <div className="library-kind-options">
+              {([{ value: "video", title: "Видео", Icon: Film }, { value: "audio", title: "Музыка", Icon: Music2 }] as const).map(({ value, title, Icon }) => (
+                <label className="library-choice" key={value}>
+                  <input type="radio" name="library-material-kind" value={value} checked={kind === value}
+                    onChange={() => {
+                      setKind(value);
+                      setQueue([]);
+                      setError("");
+                      if (inputRef.current) inputRef.current.value = "";
+                    }} />
+                  <Icon size={20} aria-hidden="true" />
+                  <span>{title}</span>
+                </label>
               ))}
-              <option value="new">Новая группа…</option>
-            </select>
-          </label>
+            </div>
+          </fieldset>
+          <fieldset className="library-choice-field">
+            <legend>Группа для загрузки</legend>
+            <div className="library-group-options">
+              {[{ id: "", name: "Без группы" }, ...(groups.data ?? []), { id: "new", name: "Новая группа…" }].map((group) => (
+                <label className="library-choice" key={group.id}>
+                  <input type="radio" name="library-upload-group" value={group.id} checked={uploadGroup === group.id}
+                    onChange={() => setUploadGroup(group.id)} />
+                  <span>{group.name}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           {uploadGroup === "new" && (
             <>
               <label>

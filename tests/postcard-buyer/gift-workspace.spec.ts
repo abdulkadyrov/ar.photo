@@ -562,12 +562,12 @@ test("administrator uploads video and music for partner and anonymous recipient 
     ["video", titleVideo, "public/gift-media/moon.mp4"],
     ["audio", titleAudio, "public/gift-media/wishes.m4a"],
   ]) {
-    await admin.getByLabel("Тип материала", { exact: true }).selectOption(kind);
+    await admin.getByRole("group", { name: "Тип материала", exact: true }).getByRole("radio", { name: kind === "video" ? "Видео" : "Музыка", exact: true }).check();
     await admin.getByLabel("Файл", { exact: true }).setInputFiles(kind === "video" ? [asset, "public/gift-media/wishes.mp4"] : asset);
     if (kind === "video") {
       await admin.setViewportSize({ width: 319, height: 844 });
       await expect(admin.getByRole("list", { name: "Выбранные материалы" }).getByRole("listitem")).toHaveCount(2);
-      await admin.getByLabel("Группа для загрузки").selectOption({ label: "Праздники" });
+      await admin.getByRole("group", { name: "Группа для загрузки", exact: true }).getByRole("radio", { name: "Праздники", exact: true }).check();
       await checkVideoCard(admin.getByRole("list", { name: "Выбранные материалы" }).getByRole("listitem").first());
       const boxes = await admin.getByRole("list", { name: "Выбранные материалы" }).getByRole("listitem").evaluateAll(
         (items) => items.map(item => item.getBoundingClientRect().top),

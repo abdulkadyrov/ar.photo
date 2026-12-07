@@ -1,0 +1,63 @@
+.admin-gift-library .admin-gift-form .library-choice-field {
+  display: block;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  max-width: none;
+  border: 0;
+}
+.library-choice-field > legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.library-kind-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.library-group-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.admin-gift-library .admin-gift-form label.library-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--admin-line);
+  border-radius: 10px;
+  background: var(--admin-surface, #fffdf7);
+  color: var(--admin-text, #18352b);
+  cursor: pointer;
+}
+.admin-gift-library .admin-gift-form .library-choice > input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: 0;
+}
+.library-choice > svg { flex-shrink: 0; }
+.library-choice > span { overflow-wrap: anywhere; }
+.admin-gift-library .admin-gift-form .library-choice:has(input:checked) {
+  background: #073f30;
+  border-color: #073f30;
+  color: #fffdf7;
+}
+.library-choice:has(input:focus-visible) {
+  outline: 2px solid #073f30;
+  outline-offset: 3px;
+}
+.library-choice:has(input:disabled) { opacity: .6; cursor: default; }
+@media (hover: hover) {
+  .library-choice:not(:has(input:checked)):not(:has(input:disabled)):hover { background: #f1eadc; }
+}
