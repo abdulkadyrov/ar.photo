@@ -118,3 +118,27 @@
 .purchase-status-succeeded { color: #17623c; }
 .purchase-status-pending { color: #875315; }
 @media(max-width: 360px) { .purchase-entry { grid-template-columns: 1fr; } .purchase-status { text-align: left; } }
+.pay-options { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px; }
+.pay-options .tariff-choice { border-radius: 26px; padding: clamp(20px,3vw,32px); gap: 24px; }
+.tariff-choice header { display: grid; gap: 12px; }
+.tariff-amount { display: block; font-size: clamp(30px,4vw,46px); font-weight: 750; letter-spacing: -.04em; line-height: 1.15; }
+.tariff-amount small { font-size: 15px; letter-spacing: 0; font-weight: 450; }
+.pay-options .tariff-choice-featured { background: #173f33; color: #fffaf0; border-color: #173f33; }
+.partner-pay .tariff-choice-featured p { color: #d4e0d6; }
+.tariff-allowance { padding: 16px; border-radius: 16px; background: #eceee5; font-weight: 650; }
+.tariff-choice-featured .tariff-allowance { background: #d5ad60; color: #183d32; }
+.tariff-choice ul { display: grid; gap: 14px; padding: 0; list-style: none; font-size: 15px; line-height: 1.5; }
+.tariff-choice li { display: flex; gap: 10px; }
+.tariff-choice li::before { content: "✓"; color: #b28b40; font-weight: 700; }
+.tariff-choice-featured .btn { background: #f6e9c9; color: #183d32; border-color: #f6e9c9; }
+.pay-options .tariff-topup { grid-column: 1 / -1; border-radius: 26px; padding: clamp(20px,3vw,32px); }
+.tariff-checkout-dialog { width: min(480px,calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 28px; border: 1px solid #ddd6c8; border-radius: 24px; background: #fffdf7; color: #193d32; box-shadow: 0 24px 100px #102e3240; overflow: auto; }
+.tariff-checkout-dialog::backdrop { background: #0b251dc4; backdrop-filter: blur(5px); }
+.tariff-checkout-dialog > * + * { margin-top: 20px; }
+.tariff-checkout-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tariff-checkout-heading button { width: 44px; flex: none; font-size: 28px; border-radius: 50%; background: #eef0e8; }
+.tariff-payment-note { font-size: 13px !important; }
+@media(max-width:700px) { .pay-options { grid-template-columns: 1fr; } .tariff-checkout-dialog { padding: 20px; } }
+.partner-pay > h3, .tariff-checkout-heading h3 { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 600; font-size: clamp(30px,4vw,42px); line-height: 1.05; letter-spacing: -.02em; }
+.pay-options .tariff-choice h4 { font-family: "Cormorant Garamond", Georgia, serif; font-size: 30px; font-weight: 600; line-height: 1.1; }
+.tariff-amount, .pay-price, .pay-calculation strong { font-variant-numeric: tabular-nums; }
