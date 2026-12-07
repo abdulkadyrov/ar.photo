@@ -104,3 +104,17 @@
 .pay-methods label { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border: 1px solid #c9d4c9; border-radius: 12px; cursor: pointer; min-height: 52px; }
 .pay-methods label:has(input:checked) { border-color: #214b3d; background: #edf3ed; }
 .pay-methods input { accent-color: #214b3d; width: 18px; height: 18px; }
+.pay-quantities { display: flex; gap: 6px; flex-wrap: wrap; }
+.pay-quantities button { border: 1px solid #c9d4c9; border-radius: 9px; padding: 9px 12px; min-height: 44px; }
+.pay-quantities button[aria-pressed=true] { background: #214b3d; color: white; }
+.pay-options input[type=range] { width: 100%; accent-color: #214b3d; min-height: 44px; }
+.pay-calculation { display: grid; grid-template-columns: 1fr auto; gap: 10px; border-top: 1px solid #ddd6c8; padding-top: 16px; }
+.pay-calculation strong:last-child { font-size: 1.6rem; }
+.pay-volume-note { font-size: .8rem; line-height: 1.6; color: #5b6a60; }
+.purchase-history { margin-top: 24px; border-top: 1px solid #ddd6c8; padding-top: 24px; display: grid; gap: 12px; }
+.purchase-entry { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 16px 0; border-bottom: 1px solid #ddd6c8; align-items: start; }
+.purchase-entry p, .purchase-entry time { font-size: .85rem; color: #5b6a60; }
+.purchase-status { font-size: .85rem; text-align: right; }
+.purchase-status-succeeded { color: #17623c; }
+.purchase-status-pending { color: #875315; }
+@media(max-width: 360px) { .purchase-entry { grid-template-columns: 1fr; } .purchase-status { text-align: left; } }

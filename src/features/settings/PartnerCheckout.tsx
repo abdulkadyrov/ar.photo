@@ -1,3 +1,4 @@
+import { PurchaseHistory } from "./PurchaseHistory";
 import { Clock3 } from "lucide-react";
 import "./partnerPay.css";
 import { useEffect, useState } from "react";
@@ -86,6 +87,7 @@ export function PartnerCheckout({ account }: { account: string }) {
     checkout.mutate({ order: crypto.randomUUID(), sku, quantity: qty, method });
   };
   const qty = Number(quantity);
+  const unitPrice = qty >= 100 ? 90 : qty >= 50 ? 100 : qty >= 20 ? 110 : qty >= 10 ? 120 : 130;
   return (
     <section className="partner-pay">
       <h3>{mode.data ? "Онлайн-оплата тестовыми средствами" : "Онлайн-оплата"}</h3>
@@ -110,7 +112,7 @@ export function PartnerCheckout({ account }: { account: string }) {
               ? 2500
               : pending.sku === "single"
                 ? (pending.price ?? 200)
-                : pending.quantity * 100
+                : (pending.price ?? pending.quantity * 100)
             ).toLocaleString("ru-RU")}{" "}
             ₽
           </strong>
@@ -154,30 +156,42 @@ export function PartnerCheckout({ account }: { account: string }) {
           </article>
           <article>
             <h4>Подписка</h4>
-            <p>25 работ на 30 дней.</p>
+            <p>25 работ на 30 дней · 100 ₽ за работу. Остаток сохраняется.</p>
             <Button disabled={disabled} onClick={() => buy("monthly")}>
               Оплатить 25 работ за 2 500 ₽
             </Button>
           </article>
           <article>
             <h4>Докупка работ</h4>
-            <p>По 100 ₽ с действующей подпиской.</p>
+            <p>Остаток сохраняется. Новые работы доступны при действующей подписке.</p>
             <label>
-              Количество работ для докупки{" "}
-              <input type="number" min="1" step="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+              Количество фото
+              <input type="number" min="1" max="999999" step="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
             </label>
+            <input aria-label="Выбрать количество фото" type="range" min="1" max="200" value={Math.min(200, Math.max(1, qty || 1))} onChange={(e) => setQuantity(e.target.value)} />
+            <div className="pay-quantities">
+              {[1,10,20,50,100,200].map(n => <button type="button" aria-pressed={qty === n} key={n} onClick={() => setQuantity(String(n))}>{n}</button>)}
+            </div>
+            <div className="pay-calculation" aria-live="polite">
+              <span>{Number.isInteger(qty) && qty > 0 ? qty.toLocaleString("ru-RU") : "—"} фото</span>
+              <strong>{unitPrice} ₽ / фото</strong>
+              <span>Итого</span>
+              <strong>{Number.isInteger(qty) && qty > 0 ? (qty * unitPrice).toLocaleString("ru-RU") + " ₽" : "—"}</strong>
+            </div>
+            <p className="pay-volume-note">1–9 · 130 ₽ / 10–19 · 120 ₽ / 20–49 · 110 ₽ / 50–99 · 100 ₽ / от 100 · 90 ₽</p>
             <Button
               disabled={disabled || !Number.isInteger(qty) || qty < 1 || qty > 999999}
               onClick={() => buy("extra", qty)}
             >
-              Оплатить докупку{qty > 0 ? " · " + (100 * qty).toLocaleString("ru-RU") + " ₽" : ""}
+              Оплатить докупку{qty > 0 ? " · " + (unitPrice * qty).toLocaleString("ru-RU") + " ₽" : ""}
             </Button>
           </article>
         </div>
       )}
+      <PurchaseHistory account={account} paymentState={state} />
       {message && <p role="status">{message}</p>}
       {(checkout.isError || completion.isError || mode.isError) && (
-        <p role="alert">Не удалось проверить платёж. Для докупки по 100 ₽ нужна действующая подписка.</p>
+        <p role="alert">Не удалось проверить платёж. Для докупки нужна действующая подписка.</p>
       )}
     </section>
   );
