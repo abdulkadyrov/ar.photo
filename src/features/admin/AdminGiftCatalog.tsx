@@ -279,9 +279,15 @@ function CatalogForm({
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(mockup);
-      if (!response.ok) throw new Error();
-      const blob = await response.blob();
+      let blob: Blob;
+      if (mockup.startsWith("data:image/webp;base64,")) {
+        const bytes = atob(mockup.slice("data:image/webp;base64,".length));
+        blob = new Blob([Uint8Array.from(bytes, (character) => character.charCodeAt(0))], { type: "image/webp" });
+      } else {
+        const response = await fetch(mockup);
+        if (!response.ok) throw new Error();
+        blob = await response.blob();
+      }
       setCover(await readArtwork(new File([blob], "cover.webp", { type: blob.type }), 420, 70000));
       setMockupStatus("Обложка обновлена. Сохраните карточку.");
     } catch {
