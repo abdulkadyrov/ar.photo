@@ -464,7 +464,7 @@ export function ArItemDetailRoute() {
           <h2 id="ar-item-video-title">
             <Play size={18} /> Видео <span className="font-normal text-muted">(AR-контент)</span>
           </h2>
-          <SignedMedia asset={video} posterAsset={marker} kind="video" label="Видео AR-работы" />
+          {item.video_asset_id && !video ? <p className="p-4 text-sm text-muted">Клиент добавил видео. Просмотр доступен по QR-коду.</p> : <SignedMedia asset={video} posterAsset={marker} kind="video" label="Видео AR-работы" />}
         </section>
         <section className="ar-item-publication" aria-labelledby="ar-item-qr-title">
           <div className="ar-item-qr-summary">

@@ -274,6 +274,29 @@ function CatalogForm({
   const heightMm = autoHeight === undefined || !heightText.trim() ? autoHeight : Number(heightText.replace(",", "."));
   const validHeight = heightMm === undefined || (Number.isFinite(heightMm) && heightMm > 0);
 
+  async function useMockupAsCover() {
+    if (!mockup || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      let blob: Blob;
+      if (mockup.startsWith("data:image/webp;base64,")) {
+        const bytes = atob(mockup.slice("data:image/webp;base64,".length));
+        blob = new Blob([Uint8Array.from(bytes, (character) => character.charCodeAt(0))], { type: "image/webp" });
+      } else {
+        const response = await fetch(mockup);
+        if (!response.ok) throw new Error();
+        blob = await response.blob();
+      }
+      setCover(await readArtwork(new File([blob], "cover.webp", { type: blob.type }), 420, 70000));
+      setMockupStatus("Обложка обновлена. Сохраните карточку.");
+    } catch {
+      setError("Не удалось подготовить обложку из мокапа.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function generateMockup() {
     if (!reference || !referenceRatio || !validWidth || !validHeight || busy) return;
     setBusy(true);
@@ -439,6 +462,16 @@ function CatalogForm({
                   />
                 </span>
               </label>
+              {kind === "cover" && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={!mockup || busy}
+                  onClick={() => void useMockupAsCover()}
+                >
+                  Взять из мокапа
+                </Button>
+              )}
               {kind === "mockup" && (
                 <div className="admin-gift-mockup-tools">
                   <label>

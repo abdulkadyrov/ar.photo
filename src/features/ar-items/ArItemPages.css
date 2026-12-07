@@ -1033,3 +1033,14 @@
   .ar-item-detail .ar-media-open-photo span, .ar-item-detail .ar-media-open-video { font-size: 11px; gap: 4px; padding: 6px 2px; }
   .ar-item-detail .ar-media-open-photo svg, .ar-item-detail .ar-media-open-video svg { width: 15px; flex: none; }
 }
+.ar-works-catalog .ar-item-card { gap: 7px; }
+.ar-works-catalog .ar-item-card > a { gap: 8px; }
+.ar-works-catalog .ar-item-card-preview { aspect-ratio: 1; }
+.ar-works-catalog .ar-item-card-copy h2 { font-size: 13px; line-height: 1.3; min-height: 2.6em; }
+.ar-works-catalog .ar-item-card-group { font-size: 11px; padding: 3px 6px; }
+.ar-works-catalog .ar-item-card-status { font-size: 11px; }
+.ar-works-catalog .ar-item-card-actions { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 5px; }
+@media(max-width:600px) {
+  .ar-works-catalog .ar-item-card-actions .btn { font-size: 10px; padding: 6px 2px; min-width: 0; min-height: 40px; }
+  .ar-works-catalog .ar-item-card-actions svg { display: none; }
+}

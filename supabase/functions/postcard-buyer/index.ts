@@ -143,6 +143,16 @@ Deno.serve(async (request) => {
       ? await hashBuyerSecret(salt, `edit|${input.publicToken}|${input.editToken}`)
       : null;
     const rpc = buyerRpc(input, editHash);
+    if (input.action === "upload") {
+      let actor: string | null = null;
+      const authorization = request.headers.get("authorization");
+      if (authorization?.startsWith("Bearer ")) {
+        const { data } = await client.auth.getUser(authorization.slice(7));
+        actor = data.user?.id ?? null;
+      }
+      rpc.name = "postcard_start_upload_with_actor";
+      Object.assign(rpc.args, { p_actor: actor });
+    }
     const result = await client.rpc(rpc.name, rpc.args);
     if (result.error) {
       console.error("Postcard RPC rejected", { action: input.action, code: result.error.code });

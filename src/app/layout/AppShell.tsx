@@ -389,7 +389,7 @@ export function AppShell({
               detail: "Одна персональная наклейка с QR-кодом",
               icon: PackagePlus,
             },
-          ].map(({ to, title, detail, icon: Icon }) => (
+          ].filter(item => item.to !== "/postcards?new=batch" || canSwitchToAdmin || admin).map(({ to, title, detail, icon: Icon }) => (
             <Link key={to} to={to} onClick={() => createMenu.current?.close()}>
               <span className="creation-icon">
                 <Icon size={22} />

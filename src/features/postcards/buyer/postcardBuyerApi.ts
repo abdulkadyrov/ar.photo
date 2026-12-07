@@ -110,7 +110,7 @@ export class PostcardBuyerApi {
     this.previewCache.clear();
   }
 
-  constructor(private readonly config: PublicRuntimeConfig = getPublicRuntimeConfig()) {}
+  constructor(private readonly config: PublicRuntimeConfig = getPublicRuntimeConfig(), private readonly partnerToken?: string) {}
 
   private async request(action: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
     if (!this.config.supabaseUrl || !this.config.supabasePublishableKey)
@@ -119,7 +119,7 @@ export class PostcardBuyerApi {
     try {
       response = await fetch(`${this.config.supabaseUrl.replace(/\/$/, "")}/functions/v1/postcard-buyer`, {
         method: "POST",
-        headers: { "content-type": "application/json", apikey: this.config.supabasePublishableKey },
+        headers: { "content-type": "application/json", apikey: this.config.supabasePublishableKey, ...(this.partnerToken ? { authorization: "Bearer " + this.partnerToken } : {}) },
         body: JSON.stringify({ action, ...input }),
         signal,
         credentials: "omit",
