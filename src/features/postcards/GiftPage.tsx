@@ -494,7 +494,7 @@ function GiftEditor({
         </li>
       </ol>
       {!ready && <GiftGuide stage="print" />}
-      {ready ? !videoNow && <h2>Готовая наклейка</h2> : product ? <GiftMaterialsPanel product={product} /> : null}
+      {ready && !videoNow && <h2>Готовая наклейка</h2>}
       {ready && !videoNow && preview && (
         <img
           src={preview}
@@ -597,8 +597,8 @@ function GiftEditor({
           )}
         </>
       ) : (
-        <fieldset disabled={busy || (!writable && !!order)} className="gift-order-fields">
-          <fieldset className="gift-artwork-inputs" disabled={markerSaved}>
+        <div className="gift-order-fields">
+          <fieldset className="gift-artwork-inputs" disabled={busy || markerSaved || (!writable && !!order)}>
             <div className="gift-artboard" data-gift-guide="placement">
               {(!file || !preview) && product && (
                 <img
@@ -623,6 +623,9 @@ function GiftEditor({
                 />
               )}
             </div>
+          </fieldset>
+          {product && <GiftMaterialsPanel product={product} />}
+          <fieldset className="gift-artwork-inputs" disabled={busy || markerSaved || (!writable && !!order)}>
             <div data-gift-guide="upload" className="gift-upload-controls">
               {consentField}
               <label className="gift-upload">
@@ -655,12 +658,14 @@ function GiftEditor({
           <p className="gift-cost">Сохранение наклейки — 1 работа из пакета.</p>
           <Button
             data-gift-guide="save"
-            disabled={!writable || !preview || !file || !readable || !consent || preparing || (videoNow && !video)}
+            disabled={
+              busy || !writable || !preview || !file || !readable || !consent || preparing || (videoNow && !video)
+            }
             onClick={() => void save()}
           >
             {busy ? "Сохраняем…" : "Сохранить наклейку с QR"}
           </Button>
-        </fieldset>
+        </div>
       )}
       {!writable && !ready && <p>Для сохранения нужен рабочий кабинет с правом записи.</p>}
       {error && <p role="alert">{error}</p>}

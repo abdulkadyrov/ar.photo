@@ -578,23 +578,31 @@
 .gift-tools {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.4rem;
+  max-width: 26rem;
+  gap: 0.25rem;
+  margin-inline: auto;
+  width: 100%;
 }
 .gift-workspace .gift-tools .btn {
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.6rem 0.15rem;
+  gap: 0.15rem;
+  min-height: 44px;
+  padding: 0.2rem 0.1rem;
   min-width: 0;
-  font-size: clamp(0.72rem, 2.9vw, 0.9rem);
-  line-height: 1.15;
-  white-space: normal;
-  text-align: center;
+  font-size: 0.75rem;
+  line-height: 1.1;
+  white-space: nowrap;
   color: var(--gift-accent);
-  background: #fffcfd;
-  border: 1px solid var(--gift-line);
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+.gift-workspace .gift-tools .btn:hover,
+.gift-workspace .gift-tools .btn:focus-visible {
+  background: var(--gift-page);
 }
 .gift-editor .gift-prompt {
   background: transparent;

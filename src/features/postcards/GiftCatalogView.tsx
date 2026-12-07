@@ -157,7 +157,7 @@ export function GiftMaterialsPanel({ product }: { product: GiftProduct }) {
   const [message, setMessage] = useState("");
   const detail = materials.data;
   return (
-    <section className="gift-materials" data-gift-guide="materials" aria-label="Инструменты оформления">
+    <section className="gift-materials" aria-label="Инструменты оформления">
       {materials.isPending && <p role="status">Загружаем материалы…</p>}
       {materials.isError && (
         <p role="alert">
@@ -170,13 +170,21 @@ export function GiftMaterialsPanel({ product }: { product: GiftProduct }) {
       {detail && (
         <>
           <div className="gift-tools">
-            <a className="btn btn-ghost" href={detail.reference} download={product.format + "-референс.webp"}>
+            <a
+              data-gift-guide="ref"
+              aria-label="Скачать референс"
+              className="btn btn-ghost"
+              href={detail.reference}
+              download={product.format + "-референс.webp"}
+            >
               <ArrowDownToLine size={18} />
-              Скачать референс
+              Референс
             </a>
             <button
               type="button"
               className="btn btn-ghost"
+              aria-label="Скопировать промпт"
+              data-gift-guide="prompt"
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(detail.prompt);
@@ -187,22 +195,31 @@ export function GiftMaterialsPanel({ product }: { product: GiftProduct }) {
               }}
             >
               <Copy size={18} />
-              Скопировать промпт
+              Промпт
             </button>
-            <a className="btn btn-primary" href="https://chatgpt.com/" target="_blank" rel="noreferrer">
+            <a
+              data-gift-guide="chat"
+              aria-label="Открыть ChatGPT"
+              className="btn btn-ghost"
+              href="https://chatgpt.com/"
+              target="_blank"
+              rel="noreferrer"
+            >
               <ExternalLink size={18} />
-              Открыть ChatGPT
+              ChatGPT
             </a>
             <button
               type="button"
               className="btn btn-ghost"
+              aria-label="Загрузить макет"
+              data-gift-guide="uploadbtn"
               onClick={() => {
                 const input = document.getElementById("gift-image-file") as HTMLInputElement | null;
                 if (input && !input.disabled) input.click();
                 else document.querySelector<HTMLInputElement>(".gift-permission input")?.focus();
               }}
             >
-              <ImagePlus size={18} /> Загрузить макет
+              <ImagePlus size={18} /> Загрузить
             </button>
           </div>
           <details className="gift-prompt">
