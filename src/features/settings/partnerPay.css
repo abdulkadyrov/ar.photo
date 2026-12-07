@@ -142,3 +142,21 @@
 .partner-pay > h3, .tariff-checkout-heading h3 { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 600; font-size: clamp(30px,4vw,42px); line-height: 1.05; letter-spacing: -.02em; }
 .pay-options .tariff-choice h4 { font-family: "Cormorant Garamond", Georgia, serif; font-size: 30px; font-weight: 600; line-height: 1.1; }
 .tariff-amount, .pay-price, .pay-calculation strong { font-variant-numeric: tabular-nums; }
+.subscription-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin: 0 0 24px; padding: 12px 0 20px; border-bottom: 1px solid #dcd7c7; }
+.subscription-summary > span { display: flex; align-items: baseline; gap: 8px; }
+.subscription-summary small { color: #5b6a60; font-size: 13px; }
+.subscription-summary strong { font-size: 15px; font-weight: 650; }
+.topup-quantity-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.topup-stepper { display: flex; align-items: center; flex: none; border: 1px solid #b9c7bd; border-radius: 14px; padding: 4px; background: #fffdf7; }
+.partner-pay .topup-stepper button { width: 40px; min-width: 40px; border-radius: 10px; background: #edf0e8; font-size: 23px; }
+.pay-options .topup-stepper input { border: 0; width: 88px; padding: 8px 0; background: transparent; text-align: center; font-weight: 650; font-variant-numeric: tabular-nums; appearance: textfield; }
+.topup-stepper input::-webkit-inner-spin-button { appearance: none; }
+.partner-pay .pay-quantities { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px; }
+.partner-pay .pay-quantities button { width: auto; padding: 8px 2px; margin: 0; font-size: 14px; }
+.purchase-entry { grid-template-columns: minmax(0,1fr) 150px; align-items: baseline; column-gap: 24px; }
+.purchase-entry > strong { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.purchase-entry > div { min-width: 0; }
+.purchase-entry > div strong { overflow-wrap: anywhere; }
+.purchase-entry > time { font-variant-numeric: tabular-nums; }
+@media(max-width: 580px) { .purchase-entry { grid-template-columns: minmax(0,1fr) 110px; gap: 10px 14px; } .purchase-entry > time { font-size: 12px; } .purchase-status { font-size: 12px; } }
+@media(max-width: 380px) { .topup-quantity-row { align-items: flex-start; flex-direction: column; gap: 10px; } }

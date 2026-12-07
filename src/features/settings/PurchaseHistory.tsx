@@ -7,6 +7,8 @@ const entries = z.array(z.object({
   total: z.number(), state: z.enum(["pending", "succeeded", "canceled"]),
   sandbox: z.boolean(), source: z.string(),
 }));
+const workCount = new Intl.PluralRules("ru");
+const workWord = (count: number) => ({ one: "работа", few: "работы", many: "работ" })[workCount.select(count) as "one" | "few" | "many"] ?? "работ";
 const status = { pending: "Ожидает оплаты", succeeded: "Начислено", canceled: "Отменено" };
 
 export function PurchaseHistory({ account, paymentState }: { account: string; paymentState?: string }) {
@@ -26,7 +28,7 @@ export function PurchaseHistory({ account, paymentState }: { account: string; pa
       {history.data?.length === 0 ? <p>Здесь появятся ваши заказы и начисленные работы.</p> : null}
       {history.data?.map(entry => (
         <article key={entry.id} className="purchase-entry">
-          <div><strong>{entry.title}</strong><p>{entry.quantity} работ · {entry.source === "manual" ? "Через администратора" : "Онлайн-оплата"}{entry.sandbox ? " · Тест" : ""}</p></div>
+          <div><strong>{entry.title}</strong><p>{entry.quantity} {workWord(entry.quantity)} · {entry.source === "manual" ? "Через администратора" : "Онлайн-оплата"}{entry.sandbox ? " · Тест" : ""}</p></div>
           <strong>{(entry.total / 100).toLocaleString("ru-RU")} ₽</strong>
           <time dateTime={entry.created_at}>{new Date(entry.created_at).toLocaleString("ru-RU")}</time>
           <span className={"purchase-status purchase-status-" + entry.state}>{status[entry.state]}</span>
