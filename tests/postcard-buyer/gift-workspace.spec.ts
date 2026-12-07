@@ -435,6 +435,26 @@ test("administrator adds four images, edits, cancels deletion and removes one ca
   await expect(page.getByRole("heading", { name: kinder.title })).toBeVisible();
 });
 
+async function checkGiftVideoGrid(page: Page, title: string) {
+  const skipGuide = page.getByRole("button", { name: "Скрыть подсказки" });
+  if (await skipGuide.isVisible()) await skipGuide.click();
+  const card = page.getByRole("article", { name: title, exact: true });
+  const previews = page.getByRole("region", { name: "Шаблоны видео" }).locator(".gift-video-card");
+  const bounds = await previews.evaluateAll(nodes => nodes.slice(0, 2).map(node => {
+    const { top, right, width, height } = node.getBoundingClientRect();
+    return { top, right, width, height };
+  }));
+  expect(bounds).toHaveLength(2);
+  expect(bounds[0].top).toBeCloseTo(bounds[1].top, 0);
+  expect(bounds[0].width).toBeCloseTo(bounds[1].width, 0);
+  expect(bounds[0].width / bounds[0].height).toBeCloseTo(16 / 9, 1);
+  expect(bounds[1].right).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await checkVideoCard(card);
+  await page.getByRole("region", { name: "Шаблоны видео" }).screenshot({
+    path: test.info().outputPath("gift-clip-picker-" + page.viewportSize()!.width + ".png"),
+  });
+}
+
 async function checkVideoCard(card: Locator) {
   await card.scrollIntoViewIfNeeded();
   const video = card.locator("video:visible");
@@ -486,7 +506,7 @@ test("administrator uploads video and music for partner and anonymous recipient 
       const id = new URL(req.url()).searchParams.get("id")?.replace(/^eq\./, "");
       return route.fulfill({ json: id ? rows.filter(row => row.id === id) : rows });
     });
-    let publicDownloads = 0;
+    const downloadsByPath = new Map<string, number>();
     let failFirstUpload = adminWrite;
     await page.route(api + "/storage/v1/object/**", async (route) => {
       const req = route.request();
@@ -520,7 +540,7 @@ test("administrator uploads video and music for partner and anonymous recipient 
       }
       const media = files.get(path);
       if (!media) return route.fulfill({ status: 404 });
-      publicDownloads++;
+      downloadsByPath.set(path, (downloadsByPath.get(path) ?? 0) + 1);
       const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers().range ?? "");
       if (range) {
         const start = Number(range[1]);
@@ -532,7 +552,7 @@ test("administrator uploads video and music for partner and anonymous recipient 
       }
       return route.fulfill({ body: media.bytes, contentType: media.type });
     });
-    return () => publicDownloads;
+    return (path: string) => downloadsByPath.get(path) ?? 0;
   }
   await adminAccessApi(admin);
   await libraryApi(admin, true);
@@ -594,13 +614,13 @@ test("administrator uploads video and music for partner and anonymous recipient 
   try {
     await authenticated(partner);
     const partnerState = await giftApi(partner, true);
-    const partnerReads = await libraryApi(partner);
+    await libraryApi(partner);
     await partner.goto("./gifts?order=" + order);
     await partner.getByRole("button", { name: "Добавить видео сейчас" }).click();
     await partner.getByRole("checkbox", { name: /Подтверждаю право/ }).check();
     const clip = partner.getByRole("button", { name: titleVideo, exact: true });
     await expect(clip).toBeVisible();
-    expect(partnerReads()).toBe(0);
+    await checkGiftVideoGrid(partner, titleVideo);
     await clip.click();
     await partner.getByRole("button", { name: "Взять ролик целиком" }).click();
     await expect(partner.locator(".gift-recipient-track").first()).toContainText(titleVideo);
@@ -614,9 +634,11 @@ test("administrator uploads video and music for partner and anonymous recipient 
     await expect(recipient.getByRole("heading", { name: "Kinder", exact: true })).toBeVisible();
     const track = recipient.getByRole("button", { name: titleAudio, exact: true });
     await expect(track).toBeVisible();
-    expect(recipientReads()).toBe(0);
+    await checkGiftVideoGrid(recipient, titleVideo);
+    const audioPath = rows.find(row => row.title === titleAudio)!.path;
+    expect(recipientReads(audioPath)).toBe(0);
     await track.click();
-    await expect.poll(recipientReads).toBeGreaterThan(0);
+    await expect.poll(() => recipientReads(audioPath)).toBeGreaterThan(0);
     await recipient.getByLabel("Код с вкладыша").fill("0042");
     await recipient.getByRole("button", { name: "Активировать открытку", exact: true }).click();
     await recipient.getByRole("checkbox", { name: /Подтверждаю право/ }).check();

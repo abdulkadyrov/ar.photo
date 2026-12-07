@@ -4,7 +4,7 @@ import { ArrowLeft, Film, Music2, Play, Trash2, Upload } from "lucide-react";
 import { getSupabaseBrowserClient } from "../../shared/api/supabase";
 import type { Tables } from "../../shared/api/database.types";
 import { Button } from "../../shared/ui";
-import GiftVideoCard from "./GiftVideoCard";
+import GiftVideoCard from "../../shared/ui/GiftVideoCard";
 import "./GiftUploadQueue.css";
 import "./GiftLibraryCatalog.css";
 
