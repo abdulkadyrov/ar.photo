@@ -224,7 +224,7 @@ export function ArItemsRoute() {
         />
       </section>
       {itemsQuery.data.length ? (
-        <section className="ar-items-grid" aria-label="Список AR-работ">
+        <section className="ar-items-grid ar-works-catalog" aria-label="Список AR-работ">
           <div className="ar-items-table-head" aria-hidden="true">
             <span>
               <i>Фото</i>Название
