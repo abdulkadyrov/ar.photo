@@ -6,12 +6,9 @@ import {
   BadgeCheck,
   Check,
   ChevronRight,
-  CircleGauge,
   Clock3,
   EllipsisVertical,
-  HardDrive,
   KeyRound,
-  Layers3,
   MailPlus,
   Pencil,
   ShieldCheck,
@@ -19,7 +16,6 @@ import {
   UserMinus,
   UserPlus,
   Users,
-  WandSparkles,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -305,75 +301,19 @@ export function SubscriptionRoute() {
     <AppShell
       eyebrow={entitlements.accountName}
       title="Мой пакет"
-      description="Текущий пакет, остатки и дополнительные возможности для вашего аккаунта."
+      description="Тарифы и покупки для вашего аккаунта."
       compactMobile
     >
       <SubscriptionNotice entitlements={entitlements} />
 
-      <Panel className="package-overview">
-        <div className="package-current">
-          <p>Текущий пакет</p>
-          <h2>{entitlements.plan.name}</h2>
-          <span>
-            {entitlements.subscription.expiresAt
-              ? `Действует до ${formatDate(entitlements.subscription.expiresAt)}`
-              : "Без даты окончания"}
-          </span>
-          <StatePill ok={entitlements.canWrite}>{subscriptionLabels[entitlements.subscription.status]}</StatePill>
-        </div>
-        <div className="package-balances">
-          <UsageMeter
-            label="Осталось добавлений фото"
-            remaining
-            icon={<WandSparkles size={22} />}
-            used={
-              entitlements.limits.arItems === null
-                ? entitlements.usage.arItems
-                : Math.max(0, entitlements.limits.arItems - entitlements.usage.arItems)
-            }
-            limit={entitlements.limits.arItems}
-          />
-          <UsageMeter
-            label="Хранилище"
-            icon={<HardDrive size={22} />}
-            used={entitlements.usage.storageBytes}
-            limit={entitlements.limits.storageBytes}
-            formatter={formatBytes}
-          />
-        </div>
-      </Panel>
-      <div className="package-credit-notice">
-        <CircleGauge size={20} />
-        <span>Если вы удалите фото или проект, потраченные добавления не возвращаются.</span>
+      <div className="subscription-summary">
+        <span><small>Тариф</small><strong>{entitlements.plan.name}</strong></span>
+        <span><small>Фото</small><strong>{entitlements.limits.arItems === null ? "∞" : Math.max(0, entitlements.limits.arItems - entitlements.usage.arItems).toLocaleString("ru-RU")}</strong></span>
+        {entitlements.subscription.expiresAt && <span><small>Действует до</small><strong>{formatDate(entitlements.subscription.expiresAt)}</strong></span>}
       </div>
       {accountId && ["owner", "manager", "superadmin"].includes(data.workspace?.memberRole ?? "") && (
         <GiftPackageOrders accountId={accountId} />
       )}
-      <section className="package-addons">
-        <h2>Дополнительные возможности</h2>
-        <div>
-          <Panel>
-            <Layers3 size={25} />
-            <div>
-              <h3>Добавить фото</h3>
-              <p>Увеличить пакет добавлений для вашего аккаунта.</p>
-              <Link className="btn btn-primary" to="/support">
-                Условия и запрос
-              </Link>
-            </div>
-          </Panel>
-          <Panel>
-            <Clock3 size={25} />
-            <div>
-              <h3>Продлить доступ</h3>
-              <p>Продлить срок действия текущего пакета.</p>
-              <Link className="btn btn-primary" to="/support">
-                Условия и запрос
-              </Link>
-            </div>
-          </Panel>
-        </div>
-      </section>
       <section className="package-recent-projects" aria-labelledby="package-recent-title">
         <div className="section-heading-row">
           <h2 id="package-recent-title">Недавние проекты</h2>
@@ -785,57 +725,6 @@ function StatePill({ ok, children }: { ok: boolean; children: ReactNode }) {
       {ok ? <BadgeCheck size={15} /> : <Clock3 size={15} />}
       {children}
     </span>
-  );
-}
-
-function UsageMeter({
-  label,
-  icon,
-  used,
-  limit,
-  formatter = formatCount,
-  remaining = false,
-}: {
-  label: string;
-  icon: ReactNode;
-  used: number;
-  limit: number | null;
-  formatter?: (value: number) => string;
-  remaining?: boolean;
-}) {
-  const percent = limit && limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
-  const warning = !remaining && percent >= 85;
-  return (
-    <div>
-      <div className="flex items-center justify-between gap-4 text-sm">
-        <span className="flex items-center gap-2 font-semibold">
-          {icon}
-          {label}
-        </span>
-        <span className={warning ? "text-amber-700" : "text-muted"}>
-          {remaining && limit === null ? (
-            "Без лимита"
-          ) : (
-            <>
-              {formatter(used)} / {limit === null ? "без лимита по пакету" : formatter(limit)}
-            </>
-          )}
-        </span>
-      </div>
-      <div
-        aria-label={`${label}: ${percent}% от лимита`}
-        aria-valuemax={100}
-        aria-valuemin={0}
-        aria-valuenow={percent}
-        className="settings-usage-track"
-        role="progressbar"
-      >
-        <div
-          className={`h-full rounded-full ${warning ? "bg-amber-300" : "bg-primary"}`}
-          style={{ width: `${percent}%` }}
-        />
-      </div>
-    </div>
   );
 }
 

@@ -158,13 +158,17 @@ export function PartnerCheckout({ account }: { account: string }) {
           <article className="tariff-topup">
             <h4>Пополнить баланс фото</h4>
             <p>Остаток сохраняется. Новые работы доступны при действующей подписке.</p>
-            <label>
-              Количество фото
-              <input type="number" min="1" max="999999" step="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
-            </label>
-            <input aria-label="Выбрать количество фото" type="range" min="1" max="200" value={Math.min(200, Math.max(1, qty || 1))} onChange={(e) => setQuantity(e.target.value)} />
+            <div className="topup-quantity-row">
+              <label htmlFor="topup-quantity">Количество фото</label>
+              <div className="topup-stepper">
+                <button type="button" aria-label="Уменьшить количество фото" disabled={qty <= 1} onClick={() => setQuantity(String(Math.max(1, (qty || 1) - 1)))}>−</button>
+                <input id="topup-quantity" type="number" min="1" max="999999" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} />
+                <button type="button" aria-label="Увеличить количество фото" disabled={qty >= 999999} onClick={() => setQuantity(String(Math.min(999999, (qty || 0) + 1)))}>+</button>
+              </div>
+            </div>
+            <input aria-label="Выбрать количество фото" type="range" min="1" max="200" value={Math.min(200, Math.max(1, qty || 1))} onChange={e => setQuantity(e.target.value)} />
             <div className="pay-quantities">
-              {[1,10,20,50,100,200].map(n => <button type="button" aria-pressed={qty === n} key={n} onClick={() => setQuantity(String(n))}>{n}</button>)}
+              {[10,20,50,100,200].map(n => <button type="button" aria-pressed={qty === n} key={n} onClick={() => setQuantity(String(n))}>{n}</button>)}
             </div>
             <div className="pay-calculation" aria-live="polite">
               <span>{Number.isInteger(qty) && qty > 0 ? qty.toLocaleString("ru-RU") : "—"} фото</span>

@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ArrowLeft, Copy, ExternalLink, Search } from "lucide-react";
+import { ArrowDownToLine, ArrowLeft, Copy, ExternalLink, ImagePlus, Search } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams, useLocation, useNavigate } from "react-router-dom";
 import { useGiftMaterials, type GiftProduct } from "./giftCatalog";
@@ -129,7 +129,7 @@ export function GiftCatalogView({ products }: { products: GiftProduct[] }) {
   );
 }
 
-export function GiftDetailHeader({ title, back }: { title: string; back: ReturnType<typeof giftLink> }) {
+export function GiftDetailHeader({ back }: { back: ReturnType<typeof giftLink> }) {
   const location = useLocation();
   const navigate = useNavigate();
   return (
@@ -148,7 +148,6 @@ export function GiftDetailHeader({ title, back }: { title: string; back: ReturnT
         <ArrowLeft size={20} />
         Каталог
       </Link>
-      <h1>{title}</h1>
     </header>
   );
 }
@@ -158,16 +157,7 @@ export function GiftMaterialsPanel({ product }: { product: GiftProduct }) {
   const [message, setMessage] = useState("");
   const detail = materials.data;
   return (
-    <section className="gift-materials">
-      <div className="gift-hero-frame" style={{ backgroundImage: `url("${detail?.mockup || product.cover}")` }}>
-        <img
-          className="gift-detail-hero"
-          src={detail?.mockup || product.cover}
-          alt={"Мокап подарка «" + product.format + "»"}
-        />
-      </div>
-      <h2>Подготовьте изображение</h2>
-      <p>В ChatGPT добавьте референс, портрет и промпт.</p>
+    <section className="gift-materials" data-gift-guide="materials" aria-label="Инструменты оформления">
       {materials.isPending && <p role="status">Загружаем материалы…</p>}
       {materials.isError && (
         <p role="alert">
@@ -179,17 +169,11 @@ export function GiftMaterialsPanel({ product }: { product: GiftProduct }) {
       )}
       {detail && (
         <>
-          <div className="gift-actions">
+          <div className="gift-tools">
             <a className="btn btn-ghost" href={detail.reference} download={product.format + "-референс.webp"}>
               <ArrowDownToLine size={18} />
               Скачать референс
             </a>
-          </div>
-          <details className="gift-prompt">
-            <summary>Промпт для ChatGPT</summary>
-            <p style={{ whiteSpace: "pre-wrap" }}>{detail.prompt}</p>
-          </details>
-          <div className="gift-actions">
             <button
               type="button"
               className="btn btn-ghost"
@@ -206,10 +190,29 @@ export function GiftMaterialsPanel({ product }: { product: GiftProduct }) {
               Скопировать промпт
             </button>
             <a className="btn btn-primary" href="https://chatgpt.com/" target="_blank" rel="noreferrer">
+              <ExternalLink size={18} />
               Открыть ChatGPT
-              <ExternalLink size={16} />
             </a>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                const input = document.getElementById("gift-image-file") as HTMLInputElement | null;
+                if (input && !input.disabled) input.click();
+                else document.querySelector<HTMLInputElement>(".gift-permission input")?.focus();
+              }}
+            >
+              <ImagePlus size={18} /> Загрузить макет
+            </button>
           </div>
+          <details className="gift-prompt">
+            <summary>Промпт для ChatGPT</summary>
+            <p style={{ whiteSpace: "pre-wrap" }}>{detail.prompt}</p>
+          </details>
+          <details className="gift-mockup-detail">
+            <summary>Пример готового подарка</summary>
+            <img src={detail.mockup} loading="lazy" alt={"Мокап подарка «" + product.format + "»"} />
+          </details>
           {message && <p role="status">{message}</p>}
         </>
       )}
