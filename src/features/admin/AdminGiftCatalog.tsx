@@ -274,7 +274,7 @@ function CatalogForm({
   const heightMm = autoHeight === undefined || !heightText.trim() ? autoHeight : Number(heightText.replace(",", "."));
   const validHeight = heightMm === undefined || (Number.isFinite(heightMm) && heightMm > 0);
 
-  async function useMockupAsCover() {
+  async function applyMockupAsCover() {
     if (!mockup || busy) return;
     setBusy(true);
     setError("");
@@ -467,7 +467,7 @@ function CatalogForm({
                   type="button"
                   variant="ghost"
                   disabled={!mockup || busy}
-                  onClick={() => void useMockupAsCover()}
+                  onClick={() => void applyMockupAsCover()}
                 >
                   Взять из мокапа
                 </Button>
