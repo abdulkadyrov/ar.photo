@@ -2618,12 +2618,34 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
-.admin-gift-images > label {
+.admin-gift-image-card {
+  display: grid;
   align-content: start;
-  grid-template-rows: auto 1fr auto;
+  min-width: 0;
+  gap: 10px;
   background: #f8f5ec;
   padding: 10px;
   border-radius: 8px;
+}
+.admin-gift-image-card > label {
+  grid-template-rows: auto 1fr auto;
+}
+.admin-gift-mockup-tools {
+  display: grid;
+  gap: 8px;
+}
+.admin-gift-mockup-tools select {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px;
+  border: 1px solid var(--admin-line);
+  border-radius: 8px;
+  background: #fffefa;
+  color: inherit;
+}
+.admin-gift-image-card:has(.admin-gift-mockup-tools) img {
+  height: auto;
+  max-height: 220px;
 }
 .admin-gift-upload {
   position: relative;

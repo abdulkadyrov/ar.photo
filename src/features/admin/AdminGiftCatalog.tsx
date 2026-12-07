@@ -260,8 +260,46 @@ function CatalogForm({
   const [version] = useState(product && materials ? Math.min(product.version, materials.version) : 0);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [shapeChoice, setShapeChoice] = useState<"box" | "bottle" | null>(null);
+  const shape =
+    shapeChoice ?? (/(?:^|[^\p{L}])(?:cola|кола)(?!\p{L})|бутыл/iu.test(format + " " + category) ? "bottle" : "box");
+  const [widthText, setWidthText] = useState("");
+  const [heightText, setHeightText] = useState("");
+  const [referenceRatio, setReferenceRatio] = useState<number | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const [mockupStatus, setMockupStatus] = useState("");
+  const widthMm = widthText.trim() ? Number(widthText.replace(",", ".")) : undefined;
+  const validWidth = widthMm === undefined || (Number.isFinite(widthMm) && widthMm > 0);
+  const autoHeight = widthMm && validWidth && referenceRatio ? widthMm / referenceRatio : undefined;
+  const heightMm = autoHeight === undefined || !heightText.trim() ? autoHeight : Number(heightText.replace(",", "."));
+  const validHeight = heightMm === undefined || (Number.isFinite(heightMm) && heightMm > 0);
+
+  async function generateMockup() {
+    if (!reference || !referenceRatio || !validWidth || !validHeight || busy) return;
+    setBusy(true);
+    setGenerating(true);
+    setMockupStatus("");
+    setError("");
+    try {
+      const { renderGiftMockup } = await import("./renderGiftMockup");
+      const blob = await renderGiftMockup(reference, shape, widthMm, heightMm);
+      const file = new File([blob], "gift-mockup.webp", { type: blob.type });
+      const image = await readArtwork(file, 1920, 2000000);
+      const thumbnail = cover ? null : await readArtwork(file, 420, 70000);
+      setMockup(image);
+      if (thumbnail) setCover(thumbnail);
+      setMockupStatus("Мокап готов. Сохраните карточку, чтобы опубликовать его.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Не удалось создать мокап.");
+    } finally {
+      setBusy(false);
+      setGenerating(false);
+    }
+  }
+
   async function upload(file: File | undefined, kind: "reference" | "mockup" | "cover" | "categoryCover") {
     if (!file) return;
+    if (kind === "mockup") setMockupStatus("");
     setError("");
     setBusy(true);
     try {
@@ -271,8 +309,11 @@ function CatalogForm({
         else setCategoryCover(thumb);
       } else {
         const image = await readArtwork(file, 1920, 2000000);
-        if (kind === "reference") setReference(image);
-        else {
+        if (kind === "reference") {
+          if (image !== reference) setReferenceRatio(null);
+          setReference(image);
+          setMockupStatus("");
+        } else {
           if (!cover) setCover(await readArtwork(file, 420, 70000));
           setMockup(image);
         }
@@ -357,23 +398,111 @@ function CatalogForm({
               ["Обложка категории", categoryCover || cover, "categoryCover"],
             ] as const
           ).map(([label, image, kind]) => (
-            <label key={label}>
-              <span>{label}</span>
-              {image && <img height={90} src={image} alt="" />}
-              <span className="admin-gift-upload">
-                {image ? "Заменить изображение" : "Загрузить изображение"}
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  aria-label={label}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = "";
-                    void upload(file, kind);
-                  }}
-                />
-              </span>
-            </label>
+            <div key={label} className="admin-gift-image-card">
+              <label>
+                <span>{label}</span>
+                {image && (
+                  <img
+                    key={image}
+                    height={90}
+                    src={image}
+                    alt={kind === "mockup" ? label : ""}
+                    onLoad={
+                      kind === "reference"
+                        ? (e) => {
+                            const { naturalWidth, naturalHeight } = e.currentTarget;
+                            setReferenceRatio(naturalWidth && naturalHeight ? naturalWidth / naturalHeight : null);
+                          }
+                        : undefined
+                    }
+                    onError={
+                      kind === "reference"
+                        ? () => {
+                            setReferenceRatio(null);
+                            setError("Не удалось открыть референс. Загрузите изображение заново.");
+                          }
+                        : undefined
+                    }
+                  />
+                )}
+                <span className="admin-gift-upload">
+                  {image ? "Заменить изображение" : "Загрузить изображение"}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    aria-label={label}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      void upload(file, kind);
+                    }}
+                  />
+                </span>
+              </label>
+              {kind === "mockup" && (
+                <div className="admin-gift-mockup-tools">
+                  <label>
+                    Форма упаковки
+                    <select
+                      value={shape}
+                      onChange={(e) => {
+                        setShapeChoice(e.target.value === "bottle" ? "bottle" : "box");
+                        setMockupStatus("");
+                      }}
+                    >
+                      <option value="box">Коробка или плитка</option>
+                      <option value="bottle">Бутылка</option>
+                    </select>
+                  </label>
+                  <small>
+                    {shape === "bottle" ? "Модель бутылки диаметром от 65 мм." : "Модель коробки толщиной 12 мм."}
+                  </small>
+                  <label>
+                    Ширина наклейки, мм
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="По пропорциям референса"
+                      value={widthText}
+                      onChange={(e) => {
+                        setWidthText(e.target.value);
+                        setMockupStatus("");
+                      }}
+                      aria-invalid={!validWidth}
+                    />
+                  </label>
+                  {!validWidth && <small>Введите ширину больше нуля.</small>}
+                  {autoHeight !== undefined && (
+                    <label>
+                      Высота наклейки, мм
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={heightText}
+                        placeholder={autoHeight.toLocaleString("ru-RU", { maximumFractionDigits: 2 })}
+                        onChange={(e) => {
+                          setHeightText(e.target.value);
+                          setMockupStatus("");
+                        }}
+                        aria-invalid={!validHeight}
+                      />
+                      <small>По умолчанию — по пропорциям референса.</small>
+                    </label>
+                  )}
+                  {!validHeight && <small>Введите высоту больше нуля.</small>}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={!referenceRatio || !validWidth || !validHeight || busy}
+                    onClick={() => void generateMockup()}
+                  >
+                    {generating ? "Создаём мокап…" : "Создать 3D-мокап"}
+                  </Button>
+                  {!reference && <small>Сначала загрузите референс наклейки.</small>}
+                  {mockupStatus && <small role="status">{mockupStatus}</small>}
+                </div>
+              )}
+            </div>
           ))}
         </div>
         <label>
