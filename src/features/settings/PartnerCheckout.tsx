@@ -47,7 +47,11 @@ export function PartnerCheckout({ account }: { account: string }) {
     const { data, error } = await client.functions.invoke("yookassa", {
       body: { account, sandbox: mode.data, ...order },
     });
-    if (error) throw error;
+    if (error) {
+      const response = "context" in error ? error.context : null;
+      const detail = response instanceof Response ? await response.clone().json().catch(() => null) : null;
+      throw new Error(typeof detail?.error === "string" ? detail.error : "Не удалось связаться с сервисом оплаты. Проверьте соединение и повторите попытку.");
+    }
     return data;
   }
   const completion = useQuery({
@@ -86,6 +90,7 @@ export function PartnerCheckout({ account }: { account: string }) {
   });
   const disabled = checkout.isPending || !mode.isSuccess;
   const buy = (sku: Product, qty = 1) => {
+    setMethod(mode.data ? "bank_card" : "sbp");
     setSelection({ order: crypto.randomUUID(), sku, quantity: qty });
     paymentDialog.current?.showModal();
   };
@@ -196,19 +201,19 @@ export function PartnerCheckout({ account }: { account: string }) {
           <strong className="tariff-amount">{(selection.sku === "monthly" ? 2500 : selection.sku === "single" ? singlePrice.data ?? 200 : selection.quantity * unitPrice).toLocaleString("ru-RU")} ₽</strong>
           <fieldset className="pay-methods" disabled={checkout.isPending}>
             <legend>Как вам удобно оплатить?</legend>
-            {([["sbp", "СБП"], ["bank_card", "Банковская карта"], ["tinkoff_bank", "T-Pay"]] as const).map(([value, label]) => (
+            {([["sbp", "СБП"], ["bank_card", "Банковская карта"], ["tinkoff_bank", "T-Pay"]] as const).filter(([value]) => !mode.data || value === "bank_card").map(([value, label]) => (
               <label key={value}><input type="radio" name="payment-method" checked={method === value} onChange={() => setMethod(value)} /><span>{label}</span></label>
             ))}
           </fieldset>
           <Button disabled={disabled} onClick={() => checkout.mutate({ ...selection, method })}>{checkout.isPending ? "Открываем оплату…" : "Перейти к оплате"}</Button>
           <p className="tariff-payment-note">Оплата через ЮKassa. Работы начисляются после подтверждения платежа.</p>
-          {checkout.isError && <p role="alert">Не удалось открыть оплату. Попробуйте ещё раз.</p>}
+          {checkout.isError && <p role="alert">{checkout.error.message}</p>}
         </>}
       </dialog>
       <PurchaseHistory account={account} paymentState={state} />
       {message && <p role="status">{message}</p>}
       {(checkout.isError || completion.isError || mode.isError) && (
-        <p role="alert">Не удалось проверить платёж. Для докупки нужна действующая подписка.</p>
+        <p role="alert">{checkout.error?.message ?? completion.error?.message ?? "Не удалось загрузить настройки оплаты. Обновите страницу."}</p>
       )}
     </section>
   );
