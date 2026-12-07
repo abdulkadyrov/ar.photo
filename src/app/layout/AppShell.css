@@ -1,3 +1,28 @@
+@media (max-width: 1023px) {
+  .workspace-context .khanzama-logo {
+    width: 40px;
+    height: 50px;
+  }
+  .workspace-wordmark small {
+    max-width: 105px;
+    font-size: 11px;
+  }
+  .workspace-shell .app-topbar h1 {
+    font-size: 30px;
+  }
+}
+@media (max-width: 359px) {
+  .workspace-wordmark small {
+    max-width: 83px;
+  }
+  .workspace-context .workspace-wordmark {
+    gap: 8px;
+  }
+  .workspace-shell .app-topbar h1 {
+    font-size: 28px;
+  }
+}
+
 /* 1440px: 240px navigation + 2 × 28px gutters + 1144px working canvas. */
 .workspace-shell .app-sidebar {
   width: 240px;

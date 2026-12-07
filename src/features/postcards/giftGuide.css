@@ -10,53 +10,75 @@
   background: transparent;
   font-size: 0.85rem;
 }
-.gift-guide-anchor {
-  grid-column: 1 / -1;
-  flex-basis: 100%;
-  min-width: 0;
+
+.gift-guide-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  visibility: hidden;
+}
+.gift-guide-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 2px solid #9c1e60;
+  box-shadow:
+    0 0 0 3px #fff8,
+    0 0 0 100vmax #30152920;
 }
 .gift-guide-tip {
+  position: absolute;
   box-sizing: border-box;
-  max-width: 34rem;
-  margin: 8px 0 12px;
-  padding: 12px 15px;
-  border: 1px solid #d7acbe;
-  border-left: 4px solid #791549;
+  width: min(225px, calc(100vw - 18px));
+  padding: 9px 12px;
+  border: 1px solid #d5adc0;
   border-radius: 12px;
-  color: #371429;
-  background: #fff7fa;
+  background: #fffafb;
+  box-shadow: 0 4px 18px #43122b27;
+  color: #40142d;
   text-align: left;
 }
-.gift-guide-tip small,
-.gift-guide-tip strong {
-  display: block;
+.gift-guide-tip::before {
+  content: "";
+  position: absolute;
+  left: var(--guide-arrow);
+  top: -5px;
+  width: 8px;
+  height: 8px;
+  background: #fffafb;
+  border-left: 1px solid #d5adc0;
+  border-top: 1px solid #d5adc0;
+  transform: translateX(-50%) rotate(45deg);
+}
+.gift-guide-tip[data-side="above"]::before {
+  top: auto;
+  bottom: -5px;
+  transform: translateX(-50%) rotate(225deg);
 }
 .gift-guide-tip small {
-  color: #74435a;
-  font-size: 0.75rem;
+  font-size: 0.7rem;
+  color: #795368;
 }
 .gift-guide-tip p {
-  margin: 3px 0 7px;
-  color: #533849;
-  font-size: 0.86rem;
+  font-size: 0.84rem;
+  line-height: 1.3;
+  margin: 3px 0 5px;
 }
 .gift-guide-tip div {
   display: flex;
   justify-content: space-between;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
 }
 .gift-guide-tip button {
-  font-size: 0.82rem;
-  padding: 6px 9px;
-  border-radius: 8px;
-  background: white;
-  color: #64143d;
+  pointer-events: auto;
+  padding: 5px 8px;
+  border-radius: 7px;
+  color: #68123f;
+  background: transparent;
+  font-size: 0.8rem;
 }
 .gift-guide-tip button:last-child {
-  background: #601039;
+  background: #68123f;
   color: white;
-}
-.gift-guide-target {
-  outline: 2px solid #ab5080;
-  outline-offset: 2px;
 }

@@ -2075,27 +2075,3 @@ a {
 .app-boot-screen img {
   margin: 0 auto 12px;
 }
-@media (max-width: 1023px) {
-  .workspace-context .khanzama-logo {
-    width: 40px;
-    height: 50px;
-  }
-  .workspace-wordmark small {
-    max-width: 105px;
-    font-size: 11px;
-  }
-  .workspace-shell .app-topbar h1 {
-    font-size: 30px;
-  }
-}
-@media (max-width: 359px) {
-  .workspace-wordmark small {
-    max-width: 83px;
-  }
-  .workspace-context .workspace-wordmark {
-    gap: 8px;
-  }
-  .workspace-shell .app-topbar h1 {
-    font-size: 28px;
-  }
-}
