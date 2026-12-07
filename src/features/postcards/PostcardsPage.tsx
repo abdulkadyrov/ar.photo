@@ -1,3 +1,4 @@
+import { getAdminRepository } from "../admin/adminRepository";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -44,6 +45,12 @@ export function PostcardsRoute() {
     queryKey: ["catalog", "workspace", auth.session!.user.id],
     queryFn: () => getCatalogRepository().getWorkspace(auth.session!.user.id),
   });
+  const adminAccess = useQuery({
+    queryKey: ["admin", "navigation-access", auth.session!.user.id],
+    queryFn: () => getAdminRepository().getAccess(),
+    enabled: auth.mode === "supabase",
+    retry: false,
+  });
   return (
     <AppShell title="AR-открытки" description="Тиражи, магазины и учёт реализации" showDescriptionOnMobile>
       {workspace.isPending ? (
@@ -58,6 +65,7 @@ export function PostcardsRoute() {
           key={workspace.data.accountId + location.key}
           accountId={workspace.data.accountId}
           canManage={workspace.data.canWrite && ["owner", "manager", "superadmin"].includes(workspace.data.memberRole)}
+          canCreateBatch={adminAccess.data?.isSuperadmin === true}
           demo={auth.mode === "demo"}
         />
       )}
@@ -65,7 +73,7 @@ export function PostcardsRoute() {
   );
 }
 
-function PostcardsWorkspace({ accountId, canManage, demo }: { accountId: string; canManage: boolean; demo: boolean }) {
+function PostcardsWorkspace({ accountId, canManage, canCreateBatch, demo }: { accountId: string; canManage: boolean; canCreateBatch: boolean; demo: boolean }) {
   const cache = useQueryClient();
   const entitlements = useQuery({
     queryKey: ["settings", "entitlements", accountId],
@@ -80,7 +88,7 @@ function PostcardsWorkspace({ accountId, canManage, demo }: { accountId: string;
   const [form, setForm] = useState<CreationKind | null>(() =>
     activeCreationForms.has(draftScope)
       ? (activeCreationForms.get(draftScope) ?? null)
-      : canManage && new URLSearchParams(location.search).get("new") === "batch"
+      : canCreateBatch && new URLSearchParams(location.search).get("new") === "batch"
         ? "batch"
         : null,
   );
@@ -252,13 +260,13 @@ function PostcardsWorkspace({ accountId, canManage, demo }: { accountId: string;
       {demo && <p className="postcards-stage">Демо · данные только в этом браузере.</p>}
       {!canManage && <p className="postcards-stage">Только просмотр.</p>}
       <div className="postcards-actions">
-        <Button
+        {canCreateBatch && <Button
           icon={<PackagePlus size={18} />}
           disabled={!canManage || formBusy}
           onClick={() => closeForm(form === "batch" ? null : "batch")}
         >
           Создать тираж
-        </Button>
+        </Button>}
         <Button
           variant="ghost"
           icon={<Plus size={18} />}
@@ -268,7 +276,7 @@ function PostcardsWorkspace({ accountId, canManage, demo }: { accountId: string;
           Добавить магазин
         </Button>
       </div>
-      {form && (
+      {form && (form !== "batch" || canCreateBatch) && (
         <CreateForm
           key={form}
           kind={form}
