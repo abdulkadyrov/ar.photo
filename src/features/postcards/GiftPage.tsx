@@ -1,3 +1,4 @@
+import { getPublicRuntimeConfig } from "../../shared/config/env";
 import "./gift.css";
 import { Crown, ImagePlus } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, useRef } from "react";
@@ -318,7 +319,8 @@ function GiftEditor({
       import("./buyer/postcardBuyerAccess"),
       import("./buyer/uploadGiftVideo"),
     ]);
-    const api = new PostcardBuyerApi();
+    const session = await getSupabaseBrowserClient()!.auth.getSession();
+    const api = new PostcardBuyerApi(getPublicRuntimeConfig(), session.data.session?.access_token);
     let token = readEditToken(card.public_token);
     if (!card.activated_at) {
       const shopCode = code.data ?? (await (await getPostcardRepository()).getShopCode(account, shopId));
