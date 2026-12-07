@@ -507,6 +507,13 @@ test("administrator uploads video and music for partner and anonymous recipient 
   ]) {
     await admin.getByLabel("Тип материала", { exact: true }).selectOption(kind);
     await admin.getByLabel("Файл", { exact: true }).setInputFiles(kind === "video" ? [asset, "public/test-assets/test.mp4"] : asset);
+    if (kind === "video") {
+      await admin.setViewportSize({ width: 319, height: 844 });
+      await expect(admin.getByRole("list", { name: "Выбранные материалы" }).getByRole("listitem")).toHaveCount(2);
+      const bounds = await admin.getByRole("list", { name: "Выбранные материалы" }).boundingBox();
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(319);
+      await admin.setViewportSize({ width: 390, height: 844 });
+    }
     await admin.getByLabel("Название 1", { exact: true }).fill(title);
     await admin.getByRole("button", { name: "Добавить в библиотеку", exact: true }).click();
     if (kind === "video") {
