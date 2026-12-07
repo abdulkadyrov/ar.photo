@@ -2787,26 +2787,6 @@
   padding: 12px 0;
   border-top: 1px solid var(--admin-line);
 }
-.admin-gift-library-item {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-}
-.admin-gift-library-item h3 {
-  font-weight: 650;
-  overflow-wrap: anywhere;
-}
-.admin-gift-library-items :is(audio, video) {
-  margin-top: 8px;
-  width: 100%;
-  max-height: 24rem;
-}
-@media (max-width: 520px) {
-  .admin-gift-library-actions {
-    grid-column: 2/-1;
-  }
-}
 .library-upload-queue { display: grid; gap: 12px; list-style: none; padding: 0; margin: 0; }
 .library-upload-queue li { display: grid; gap: 8px; padding: 12px; border: 1px solid #dcd7c7; border-radius: 12px; min-width: 0; }
 .library-upload-queue strong { overflow-wrap: anywhere; font-size: 13px; }

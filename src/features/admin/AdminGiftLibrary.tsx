@@ -4,8 +4,8 @@ import { ArrowLeft, Film, Music2, Play, Trash2, Upload } from "lucide-react";
 import { getSupabaseBrowserClient } from "../../shared/api/supabase";
 import type { Tables } from "../../shared/api/database.types";
 import { Button } from "../../shared/ui";
+import GiftVideoCard from "./GiftVideoCard";
 import "./GiftUploadQueue.css";
-
 import "./GiftLibraryCatalog.css";
 
 type Entry = Tables<"gift_library">;
@@ -29,11 +29,10 @@ function client() {
   return instance;
 }
 
-function LocalMediaPreview({ file, kind }: { file: File; kind: Kind }) {
-  const mediaRef = useRef<HTMLVideoElement>(null);
+function LocalAudioPreview({ file }: { file: File }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   useEffect(() => {
-    const media = mediaRef.current ?? audioRef.current;
+    const media = audioRef.current;
     if (!media) return;
     const url = URL.createObjectURL(file);
     media.src = url;
@@ -47,11 +46,7 @@ function LocalMediaPreview({ file, kind }: { file: File; kind: Kind }) {
       URL.revokeObjectURL(url);
     };
   }, [file]);
-  return kind === "video" ? (
-    <video ref={mediaRef} controls playsInline aria-label={file.name} />
-  ) : (
-    <audio ref={audioRef} controls aria-label={file.name} />
-  );
+  return <audio ref={audioRef} controls aria-label={file.name} />;
 }
 
 export default function AdminGiftLibrary({ onBack }: { onBack: () => void }) {
@@ -105,7 +100,7 @@ export default function AdminGiftLibrary({ onBack }: { onBack: () => void }) {
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
   const [removing, setRemoving] = useState<Entry | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
+
   const [groupFilter, setGroupFilter] = useState("all");
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -118,7 +113,7 @@ export default function AdminGiftLibrary({ onBack }: { onBack: () => void }) {
   function filterGroup(id: string) {
     setGroupFilter(id);
     setSelected([]);
-    setPreview(null);
+    setPlayingId(null);
     setEditingGroup(null);
   }
   async function saveGroup(event: FormEvent) {
@@ -272,7 +267,7 @@ export default function AdminGiftLibrary({ onBack }: { onBack: () => void }) {
           throw new Error("Не удалось удалить материал. Проверьте доступ администратора.");
       }
       await clearFile(removing.path);
-      setPreview(null);
+      setPlayingId(null);
       await cache.invalidateQueries({ queryKey: ["gift-library"] });
       closeDelete();
       setFeedback("Материал удалён из библиотеки.");
@@ -405,18 +400,30 @@ export default function AdminGiftLibrary({ onBack }: { onBack: () => void }) {
             <ul className="library-upload-queue compact-upload-queue" aria-label="Выбранные материалы">
               {queue.map((entry, index) => (
                 <li key={entry.id}>
-                  <div className="queue-preview-panel">
-                    <button
-                      type="button"
-                      className="queue-play"
-                      aria-label={(playingId === entry.id ? "Закрыть " : "Воспроизвести ") + entry.file.name}
-                      aria-expanded={playingId === entry.id}
-                      onClick={() => setPlayingId(playingId === entry.id ? null : entry.id)}
-                    >
-                      {playingId === entry.id ? "×" : "▶ Проиграть"}
-                    </button>
-                    {playingId === entry.id && <LocalMediaPreview file={entry.file} kind={kind} />}
-                  </div>
+                  {kind === "video" ? (
+                    <GiftVideoCard
+                      source={entry.file}
+                      title={entry.file.name}
+                      playLabel={"Воспроизвести " + entry.file.name}
+                      active={playingId === "queue-" + entry.id}
+                      onActivate={() => setPlayingId("queue-" + entry.id)}
+                    />
+                  ) : (
+                    <div className="queue-preview-panel">
+                      <button
+                        type="button"
+                        className="queue-play"
+                        aria-label={
+                          (playingId === "queue-" + entry.id ? "Закрыть " : "Воспроизвести ") + entry.file.name
+                        }
+                        aria-expanded={playingId === "queue-" + entry.id}
+                        onClick={() => setPlayingId(playingId === "queue-" + entry.id ? null : "queue-" + entry.id)}
+                      >
+                        {playingId === "queue-" + entry.id ? "×" : "▶ Проиграть"}
+                      </button>
+                      {playingId === "queue-" + entry.id && <LocalAudioPreview file={entry.file} />}
+                    </div>
+                  )}
                   <strong title={entry.file.name}>{entry.file.name}</strong>
                   <label>
                     Название {index + 1}
@@ -593,27 +600,32 @@ export default function AdminGiftLibrary({ onBack }: { onBack: () => void }) {
             {visibleItems.map((item) => {
               const video = item.kind === "video";
               const Icon = video ? Film : Music2;
-              const url =
-                preview === item.id ? client().storage.from(bucketName).getPublicUrl(item.path).data.publicUrl : null;
+              const url = client().storage.from(bucketName).getPublicUrl(item.path).data.publicUrl;
               return (
                 <li key={item.id}>
-                  <div className="gift-library-player">
-                    {url ? (
-                      video ? (
-                        <video controls autoPlay playsInline src={url} aria-label={item.title} />
-                      ) : (
+                  {video ? (
+                    <GiftVideoCard
+                      source={url}
+                      title={item.title}
+                      playLabel={"Посмотреть " + item.title}
+                      active={playingId === item.id}
+                      onActivate={() => setPlayingId(item.id)}
+                    />
+                  ) : (
+                    <div className="gift-library-player">
+                      {playingId === item.id ? (
                         <audio controls autoPlay src={url} aria-label={item.title} />
-                      )
-                    ) : (
-                      <button
-                        className="gift-library-play"
-                        aria-label={(video ? "Посмотреть " : "Послушать ") + item.title}
-                        onClick={() => setPreview(item.id)}
-                      >
-                        <Play size={20} />
-                      </button>
-                    )}
-                  </div>
+                      ) : (
+                        <button
+                          className="gift-library-play"
+                          aria-label={"Послушать " + item.title}
+                          onClick={() => setPlayingId(item.id)}
+                        >
+                          <Play size={20} />
+                        </button>
+                      )}
+                    </div>
+                  )}
                   <h3 title={item.title}>{item.title}</h3>
                   <div className="gift-library-caption">
                     <Icon size={14} />

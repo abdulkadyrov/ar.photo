@@ -17,13 +17,9 @@
   white-space: nowrap;
   overflow: hidden;
 }
-.compact-upload-queue :is(input, label, video, audio) {
+.compact-upload-queue :is(input, label, audio) {
   min-width: 0;
   width: 100%;
-}
-.compact-upload-queue video {
-  aspect-ratio: 16/10;
-  background: #122821;
 }
 .compact-upload-queue .queue-play {
   min-height: 44px;
@@ -54,8 +50,4 @@
   height: 30px;
   min-height: 30px;
   border-radius: 50%;
-}
-.compact-upload-queue video {
-  height: 100%;
-  aspect-ratio: 16 / 9;
 }
