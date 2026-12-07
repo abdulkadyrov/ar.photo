@@ -1023,3 +1023,13 @@
 .ar-works-catalog .ar-item-card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: auto; }
 .ar-works-catalog .ar-item-card-actions .btn { padding: 8px 4px; min-height: 44px; font-size: 12px; gap: 4px; }
 @media(max-width:600px) { .ar-works-catalog { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; } .ar-works-catalog .ar-item-card { padding: 8px; } .ar-works-catalog .ar-item-card-actions { grid-template-columns: 1fr; } }
+.ar-item-detail { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }
+.ar-item-detail > .ar-item-publication { grid-column: 1 / -1; }
+.ar-item-detail > .ar-item-media-section { min-width: 0; }
+@media(max-width:639px) {
+  .ar-item-detail .ar-item-media-section h2 { flex-wrap: wrap; font-size: 12px; gap: 4px; }
+  .ar-item-detail .ar-item-media-section h2 span { font-size: 10px; }
+  .ar-item-detail .ar-item-media-preview { width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; background: #e9ede5; }
+  .ar-item-detail .ar-media-open-photo span, .ar-item-detail .ar-media-open-video { font-size: 11px; gap: 4px; padding: 6px 2px; }
+  .ar-item-detail .ar-media-open-photo svg, .ar-item-detail .ar-media-open-video svg { width: 15px; flex: none; }
+}
