@@ -206,11 +206,18 @@ export function LandingPage() {
             <LandingLink className="public-action public-action-cream" to="/try">
               Создать бесплатное демо <ArrowRight size={18} aria-hidden="true" />
             </LandingLink>
-            <p>
-              25 оживлений на 30 дней — 2 500 ₽. Дополнительные оживления — по 100 ₽ за фото. Одна работа без подписки —
-              200 ₽. <a href={base + "offer.html"}>Как получить пакет</a>
-            </p>
+
           </div>
+        </section>
+
+        <section id="pricing" className="public-pricing" aria-labelledby="public-pricing-title">
+          <h2 id="public-pricing-title">Для первой истории.<br />И для сотни следующих.</h2>
+          <div className="public-pricing-grid">
+            <article><h3>Попробовать</h3><strong>0 ₽</strong><p>Одна деморабота</p><div>3 дня с момента готовности работы</div><ul><li>Свои фото и видео</li><li>QR-код и AR-просмотр</li><li>Отметка «Демо»</li></ul><LandingLink to="/try" className="public-action">Попробовать бесплатно</LandingLink></article>
+            <article className="public-pricing-featured"><h3>Для партнёра</h3><strong>2 500 ₽ <small>/ 30 дней</small></strong><p>25 работ · 100 ₽ за работу</p><div>Докупка в любой момент</div><ul><li>Работы с фото, видео и QR</li><li>Докупка от 90 ₽ за фото</li><li>Остаток сохраняется</li></ul><LandingLink to="/settings/subscription" className="public-action">Выбрать подписку</LandingLink></article>
+            <article><h3>Один подарок</h3><strong>200 ₽</strong><p>Одна работа без подписки</p><div>Фото, видео и QR-код</div><ul><li>Для именного подарка</li><li>QR-код для печати</li><li>Видео сейчас или позже</li></ul><LandingLink to="/settings/subscription" className="public-action">Создать подарок</LandingLink></article>
+          </div>
+          <p className="public-pricing-note">Баланс подписки сохраняется. Новые работы из него можно создавать, пока действует подписка. <a href={base + "offer.html"}>Условия получения и оферта</a></p>
         </section>
 
         <section id="questions" className="public-faq" aria-labelledby="public-faq-title">

@@ -1,0 +1,62 @@
+.gift-guide-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: end;
+  width: fit-content;
+  padding: 7px 9px;
+  color: #681240;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 0.85rem;
+}
+.gift-guide-anchor {
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+  min-width: 0;
+}
+.gift-guide-tip {
+  box-sizing: border-box;
+  max-width: 34rem;
+  margin: 8px 0 12px;
+  padding: 12px 15px;
+  border: 1px solid #d7acbe;
+  border-left: 4px solid #791549;
+  border-radius: 12px;
+  color: #371429;
+  background: #fff7fa;
+  text-align: left;
+}
+.gift-guide-tip small,
+.gift-guide-tip strong {
+  display: block;
+}
+.gift-guide-tip small {
+  color: #74435a;
+  font-size: 0.75rem;
+}
+.gift-guide-tip p {
+  margin: 3px 0 7px;
+  color: #533849;
+  font-size: 0.86rem;
+}
+.gift-guide-tip div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.gift-guide-tip button {
+  font-size: 0.82rem;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: white;
+  color: #64143d;
+}
+.gift-guide-tip button:last-child {
+  background: #601039;
+  color: white;
+}
+.gift-guide-target {
+  outline: 2px solid #ab5080;
+  outline-offset: 2px;
+}
