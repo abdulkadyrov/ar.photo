@@ -2,10 +2,13 @@ import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "
 import { Maximize2, Minimize2, Pause, Play } from "lucide-react";
 import type { GiftViewport } from "./postcardBuyerApi";
 import "./giftFrame.css";
+import { GiftModelPreview } from "./GiftModelPreview";
 
 const clamp = (value: number, max: number) => Math.round(Math.max(0, Math.min(value, max)) * 1000) / 1000;
 
 type Props = {
+  format?: string;
+  widthMm?: number;
   artwork?: string | null;
   source: string;
   viewport: GiftViewport;
@@ -16,7 +19,8 @@ type Props = {
   onError?: () => void;
 };
 
-export function GiftFrame({ artwork, source, viewport, onViewport, videoRef, onTime, onReady, onError }: Props) {
+export function GiftFrame({ format, widthMm, artwork, source, viewport, onViewport, videoRef, onTime, onReady, onError }: Props) {
+  const [adjusting, setAdjusting] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const expandButton = useRef<HTMLButtonElement>(null);
@@ -53,7 +57,8 @@ export function GiftFrame({ artwork, source, viewport, onViewport, videoRef, onT
   }
   const content = (
     <div className="gift-frame-preview">
-      <div className="gift-frame-board" ref={box}>
+      {format && artwork && !adjusting && <GiftModelPreview artwork={artwork} format={format} widthMm={widthMm} viewport={viewport} video={video} />}
+      <div className="gift-frame-board" data-model={Boolean(format && artwork && !adjusting)} ref={box}>
         {artwork && <img src={artwork} alt="Макет подарка" draggable={false} />}
         <div
           className="gift-frame-film"
@@ -132,6 +137,7 @@ export function GiftFrame({ artwork, source, viewport, onViewport, videoRef, onT
         </div>
       </div>
       <div className="gift-frame-controls">
+        {format && artwork && onViewport && <button className="gift-frame-play" type="button" onClick={() => setAdjusting(!adjusting)}>{adjusting ? "На подарке" : "Размещение"}</button>}
         <button
           className="gift-frame-play"
           type="button"

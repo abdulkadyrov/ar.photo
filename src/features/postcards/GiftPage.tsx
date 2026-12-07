@@ -513,7 +513,8 @@ function GiftEditor({
           <Suspense fallback={<p role="status">Открываем редактор видео…</p>}>
             <PartnerGiftVideo
               permission={consentField}
-              artwork={preview}
+              format={format} widthMm={width}
+                      artwork={preview}
               viewport={viewport}
               onViewport={setViewport}
               consent={consent}
@@ -600,6 +601,7 @@ function GiftEditor({
                   </Button>
                   {showPreview && (
                     <GiftFrame
+                      format={format} widthMm={width}
                       artwork={preview}
                       source={ownVideo.data.url}
                       viewport={

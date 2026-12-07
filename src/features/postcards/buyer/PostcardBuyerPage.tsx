@@ -371,7 +371,7 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
       {!giftFormat && !giftEditing && permissions}
       {giftFormat ? (
         <GiftRecipientEditor
-          artwork={snapshot.previewImageUrl} viewport={viewport} onViewport={setViewport} permission={permissions}
+          format={giftFormat} artwork={snapshot.previewImageUrl} viewport={viewport} onViewport={setViewport} permission={permissions}
           editing={giftEditing}
           setEditing={setGiftEditing}
           clip={selectedClip}
@@ -654,7 +654,7 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
                 >
                   {giftFormat ? (
                     owned && videoUrl && !picked ? (
-                      <GiftFrame artwork={snapshot.previewImageUrl} source={videoUrl}
+                      <GiftFrame format={giftFormat} artwork={snapshot.previewImageUrl} source={videoUrl}
                         viewport={snapshot.card.videoViewport ?? {x:0,y:0,width:1,height:1}}
                         onReady={() => setFailedPreviewUrl(null)} onError={() => setFailedPreviewUrl(videoUrl)} />
                     ) : snapshot.previewImageUrl ? (

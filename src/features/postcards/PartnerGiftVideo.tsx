@@ -8,7 +8,7 @@ import "./buyer/PostcardBuyerPage.css";
 export type PreparedGiftVideo = { file: File; metadata: BuyerVideoMetadata };
 export default function PartnerGiftVideo({
   consent,
-  artwork,
+  format, widthMm, artwork,
   viewport,
   onViewport,
   permission,
@@ -18,6 +18,8 @@ export default function PartnerGiftVideo({
   onPreparing,
 }: {
   consent: boolean;
+  format?: string;
+  widthMm?: number;
   artwork: string;
   viewport: GiftViewport;
   onViewport: (value: GiftViewport) => void;
@@ -78,7 +80,7 @@ export default function PartnerGiftVideo({
   return (
     <>
       <GiftRecipientEditor
-        artwork={artwork}
+        format={format} widthMm={widthMm} artwork={artwork}
         viewport={viewport}
         onViewport={onViewport}
         permission={permission}

@@ -178,6 +178,8 @@ type Props = {
   clip: GiftClip;
   setClip: (clip: GiftClip) => void;
   disabled: boolean;
+  format?: string;
+  widthMm?: number;
   artwork?: string | null;
   viewport: GiftViewport;
   onViewport: (value: GiftViewport) => void;
@@ -190,7 +192,7 @@ type Props = {
 };
 export function GiftRecipientEditor({
   editing,
-  artwork,
+  format, widthMm, artwork,
   viewport,
   onViewport,
   permission,
@@ -250,7 +252,7 @@ export function GiftRecipientEditor({
         <>
           <GiftFrame
             key={previewUrl}
-            artwork={artwork}
+            format={format} widthMm={widthMm} artwork={artwork}
             source={previewUrl}
             viewport={viewport}
             onViewport={disabled ? undefined : onViewport}
@@ -395,7 +397,7 @@ export function GiftRecipientEditor({
           {clip.kind === "video" && (
             <GiftFrame
               key={clip.id}
-              artwork={artwork}
+              format={format} widthMm={widthMm} artwork={artwork}
               source={catalogMediaUrl(clip, "mp4")}
               viewport={viewport}
               onViewport={disabled ? undefined : onViewport}

@@ -191,15 +191,7 @@ export async function renderGiftMockup(
   canvas.height = 760;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Создание мокапа недоступно.");
-  ctx.fillStyle = gradient(ctx, 0, 0, 460, 760, [
-    [0, "#fffcf6"],
-    [0.54, "#f5eee7"],
-    [1, "#e6dcd3"],
-  ]);
-  ctx.fillRect(0, 0, 900, 760);
-  const physicalWidth = widthMm ?? (heightMm ? heightMm * ratio : 80);
-  if (shape === "bottle") bottle(ctx, texture, ratio, physicalWidth);
-  else box(ctx, texture, ratio, physicalWidth);
+  drawGiftModel(ctx, texture, shape, ratio, widthMm ?? (heightMm ? heightMm * ratio : 80));
   return new Promise((resolve, reject) =>
     canvas.toBlob(
       (blob) => (blob?.type === "image/webp" ? resolve(blob) : reject(new Error("Не удалось сохранить мокап в WebP."))),
@@ -207,4 +199,16 @@ export async function renderGiftMockup(
       0.92,
     ),
   );
+}
+
+export function drawGiftModel(ctx: Context, texture: HTMLCanvasElement, shape: Shape, ratio: number, physicalWidth: number) {
+  ctx.fillStyle = gradient(ctx, 0, 0, 460, 760, [
+    [0, "#fffcf6"],
+    [0.54, "#f5eee7"],
+    [1, "#e6dcd3"],
+  ]);
+  ctx.fillRect(0, 0, 900, 760);
+
+  if (shape === "bottle") bottle(ctx, texture, ratio, physicalWidth);
+  else box(ctx, texture, ratio, physicalWidth);
 }
