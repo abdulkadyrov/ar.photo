@@ -392,9 +392,21 @@ test("administrator adds four images, edits, cancels deletion and removes one ca
     await page.getByLabel(label, { exact: true }).setInputFiles("public/gift-catalog/kinder-" + asset + ".webp");
     await expect(page.locator(".admin-gift-form fieldset")).toBeEnabled();
   }
+  const mockup = page.getByAltText("Мокап готового подарка", { exact: true });
+  const manual = await mockup.getAttribute("src");
+  await page.getByLabel("Ширина наклейки, мм").fill("110");
+  await page.getByRole("button", { name: "Создать 3D-мокап" }).click();
+  await expect(mockup).not.toHaveAttribute("src", manual!);
+  await expect(mockup).toHaveAttribute("src", /^data:image\/webp;base64,/);
+  const box = await mockup.getAttribute("src");
+  await page.getByLabel("Форма упаковки").selectOption("bottle");
+  await page.getByRole("button", { name: "Создать 3D-мокап" }).click();
+  await expect(mockup).not.toHaveAttribute("src", box!);
+  const bottle = await mockup.getAttribute("src");
   await page.getByRole("button", { name: "Сохранить карточку" }).click();
   await page.getByRole("button", { name: "Редактировать Подарочная плитка" }).click();
   await expect(page.getByLabel("Формат для QR")).toBeDisabled();
+  await expect(mockup).toHaveAttribute("src", bottle!);
   await expect(page.getByLabel("Промпт для партнёра")).toHaveValue("Сохраните формат наклейки");
   await page.getByLabel("Название товара").fill("Плитка с именем");
   await page.getByRole("button", { name: "Сохранить карточку" }).click();
