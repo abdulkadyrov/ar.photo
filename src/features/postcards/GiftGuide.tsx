@@ -22,7 +22,7 @@ const lessons = {
 } as const;
 
 const controls: Record<string, string> = {
-  library: ".gift-recipient-clip",
+  library: ".gift-video-start",
   choose: "button",
   tracks: "input[type=range]",
 };

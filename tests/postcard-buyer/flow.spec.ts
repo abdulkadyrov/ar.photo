@@ -259,7 +259,9 @@ test("keeps the printed Kinder format and restores the recipient's video and sou
     .toBe(true);
   await expect(page.getByRole("heading", { name: "Выберите ролик" })).toBeVisible();
   await page.getByRole("button", { name: "Тёплые пожелания", exact: true }).click();
-  await expect(page.getByLabel("Посмотреть: Тёплые пожелания")).toHaveAttribute("src", /wishes.mp4$/);
+  const card = page.getByRole("article", { name: "Тёплые пожелания", exact: true });
+  await card.getByRole("button", { name: "Посмотреть Тёплые пожелания" }).click();
+  await expect(card.locator(".gift-video-card > video")).toHaveAttribute("src", /wishes.mp4$/);
   await page.getByRole("button", { name: "Послушать музыку" }).click();
   await expect(page.getByLabel("Послушать: Тёплые пожелания")).toHaveAttribute("src", /wishes.m4a$/);
   await page.getByLabel("Код с вкладыша").fill("0042");
