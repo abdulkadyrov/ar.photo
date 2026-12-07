@@ -455,15 +455,22 @@ test("administrator uploads video and music for partner and anonymous recipient 
         rows.push(row);
         return route.fulfill({ status: 201, json: row });
       }
-      return route.fulfill({ json: rows });
+      const id = new URL(req.url()).searchParams.get("id")?.replace(/^eq\./, "");
+      return route.fulfill({ json: id ? rows.filter(row => row.id === id) : rows });
     });
     let publicDownloads = 0;
+    let failFirstUpload = adminWrite;
     await page.route(api + "/storage/v1/object/**", async (route) => {
       const req = route.request();
+      if (req.url().includes("/object/list/")) return route.fulfill({ json: [] });
       const [, path] = new URL(req.url()).pathname.split("/gift-library/");
       if (!path) return route.fallback();
       if (req.method() === "POST") {
         expect(adminWrite).toBe(true);
+        if (failFirstUpload) {
+          failFirstUpload = false;
+          return route.fulfill({ status: 400, json: { error: "upload_failed" } });
+        }
         const contentType = req.headers()["content-type"];
         const binary = req.postDataBuffer()!;
         let fileBytes = binary;
@@ -474,14 +481,10 @@ test("administrator uploads video and music for partner and anonymous recipient 
           }).formData();
           const item = [...body.values()].find((part) => typeof part !== "string");
           if (!item || typeof item === "string") throw new Error("Missing file in Storage upload");
-          // Chromium request interception omits file-backed multipart bytes.
-          // Read the same selected File through the browser for the Storage fixture.
-          fileBytes = Buffer.from(
-            await page.locator('input[type="file"]').evaluate(async (input) => {
-              const selected = (input as HTMLInputElement).files![0];
-              return Array.from(new Uint8Array(await selected.arrayBuffer()));
-            }),
-          );
+          // Chromium omits file-backed bytes from intercepted multipart requests.
+          const fixture = item.name === "test.mp4" ? "public/test-assets/test.mp4"
+            : item.name === "moon.mp4" ? "public/gift-media/moon.mp4" : "public/gift-media/wishes.m4a";
+          fileBytes = readFileSync(fixture);
           mime = item.type;
         }
         files.set(path, { bytes: fileBytes, type: mime });
@@ -502,14 +505,29 @@ test("administrator uploads video and music for partner and anonymous recipient 
     ["video", titleVideo, "public/gift-media/moon.mp4"],
     ["audio", titleAudio, "public/gift-media/wishes.m4a"],
   ]) {
-    await admin.getByLabel("Название", { exact: true }).fill(title);
     await admin.getByLabel("Тип материала", { exact: true }).selectOption(kind);
-    await admin.getByLabel("Файл", { exact: true }).setInputFiles(asset);
+    await admin.getByLabel("Файл", { exact: true }).setInputFiles(kind === "video" ? [asset, "public/test-assets/test.mp4"] : asset);
+    if (kind === "video") {
+      await admin.setViewportSize({ width: 319, height: 844 });
+      await expect(admin.getByRole("list", { name: "Выбранные материалы" }).getByRole("listitem")).toHaveCount(2);
+      const bounds = await admin.getByRole("list", { name: "Выбранные материалы" }).boundingBox();
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(319);
+      await admin.setViewportSize({ width: 390, height: 844 });
+    }
+    await admin.getByLabel("Название 1", { exact: true }).fill(title);
     await admin.getByRole("button", { name: "Добавить в библиотеку", exact: true }).click();
+    if (kind === "video") {
+      await expect(admin.getByRole("button", { name: "Повторить незагруженные", exact: true })).toBeVisible();
+      await expect(admin.getByRole("heading", { name: "test", exact: true })).toBeVisible();
+      await admin.getByRole("button", { name: "Повторить незагруженные", exact: true }).click();
+    }
     await expect(admin.getByText(title, { exact: true })).toBeVisible();
     const row = rows.find((item) => item.title === title)!;
     expect(files.get(row.path)?.bytes.equals(readFileSync(asset))).toBe(true);
   }
+  expect(rows).toHaveLength(3);
+  expect(new Set(rows.map(row => row.id)).size).toBe(3);
+  expect(rows.filter(row => row.title === "test")).toHaveLength(1);
   const partner = await browser.newPage({ baseURL, viewport: { width: 319, height: 760 } });
   const recipient = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 } });
   try {

@@ -7,6 +7,8 @@ import { Button } from "../../shared/ui";
 
 type Entry = Tables<"gift_library">;
 type Kind = Entry["kind"];
+type UploadEntry = { id: string; file: File; title: string; status: "waiting" | "uploading" | "done" | "error"; error?: string };
+const uploadStatus = { waiting: "Готов к загрузке", uploading: "Загружается…", done: "Добавлен", error: "Не загружен" };
 const bucketName = "gift-library";
 const formats = {
   video: { mp4: "video/mp4" },
@@ -32,8 +34,7 @@ export default function AdminGiftLibrary({ onBack }: { onBack: () => void }) {
     },
   });
   const [kind, setKind] = useState<Kind>("video");
-  const [title, setTitle] = useState("");
-  const [file, setFile] = useState<File | null>(null);
+  const [queue, setQueue] = useState<UploadEntry[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
@@ -58,46 +59,65 @@ export default function AdminGiftLibrary({ onBack }: { onBack: () => void }) {
       setPendingFiles((files) => (files.includes(path) ? files : [...files, path]));
     }
   }
-  async function upload(event: FormEvent) {
-    event.preventDefault();
-    if (!file || !title.trim() || busy) return;
-    setError("");
-    setFeedback("");
+  async function uploadOne(entry: UploadEntry) {
+    const file = entry.file;
     const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
     const mime = Object.entries(formats[kind]).find(([format]) => format === ext)?.[1];
     if (!mime || file.size === 0 || file.size > 50 * 1024 * 1024) {
-      setError(kind === "video" ? "Выберите видео MP4 до 50 МБ." : "Выберите музыку MP3, M4A или WAV до 50 МБ.");
-      return;
+      throw new Error(kind === "video" ? "Нужно видео MP4 до 50 МБ." : "Нужна музыка MP3, M4A или WAV до 50 МБ.");
     }
+    const api = client();
+    const existing = await api.from("gift_library").select("id").eq("id", entry.id).maybeSingle();
+    if (existing.error) throw new Error("Не удалось проверить загрузку. Попробуйте ещё раз.");
+    if (existing.data) return;
+    if (kind === "video") {
+      const { inspectBuyerVideo } = await import("../postcards/buyer/postcardBuyerMedia");
+      await inspectBuyerVideo(file, { maxVideoBytes: 50 * 1024 * 1024, maxVideoSeconds: 120 });
+    }
+    const path = entry.id + "/source." + ext;
+    const uploaded = await api.storage.from(bucketName).upload(path, file, { contentType: mime, upsert: false });
+    if (uploaded.error) {
+      const objects = await api.storage.from(bucketName).list(entry.id);
+      if (objects.error || !objects.data.some(object => object.name === "source." + ext && Number(object.metadata?.size) === file.size)) {
+        throw new Error("Не удалось загрузить файл. Проверьте соединение и повторите.");
+      }
+    }
+    const fallback = file.name.replace(/\.[^.]+$/, "").trim() || (kind === "video" ? "Видео" : "Музыка");
+    const { error: insertError } = await api.from("gift_library").insert({
+      id: entry.id, kind, path, title: (entry.title.trim() || fallback).slice(0, 100),
+    });
+    if (insertError) {
+      const saved = await api.from("gift_library").select("id").eq("id", entry.id).maybeSingle();
+      if (saved.error) throw new Error("Проверить сохранение пока не удалось. Повторите загрузку.");
+      if (!saved.data) {
+        await clearFile(path);
+        throw new Error("Не удалось добавить материал в библиотеку.");
+      }
+    }
+  }
+  async function upload(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    const pending = queue.filter(entry => entry.status !== "done");
+    if (!pending.length) return;
     setBusy(true);
+    setError("");
+    setFeedback("");
+    let completed = 0;
     try {
-      if (kind === "video") {
-        const { inspectBuyerVideo } = await import("../postcards/buyer/postcardBuyerMedia");
-        await inspectBuyerVideo(file, { maxVideoBytes: 50 * 1024 * 1024, maxVideoSeconds: 120 });
-      }
-      const api = client();
-      const id = crypto.randomUUID();
-      const path = id + "/source." + ext;
-      const uploaded = await api.storage.from(bucketName).upload(path, file, { contentType: mime, upsert: false });
-      if (uploaded.error) {
-        throw new Error("Не удалось загрузить файл. Проверьте соединение и доступ администратора.");
-      }
-      const { error: insertError } = await api.from("gift_library").insert({ id, kind, path, title: title.trim() });
-      if (insertError) {
-        // A dropped response can follow a successful commit. A referenced object is protected by Storage RLS.
-        const existing = await api.from("gift_library").select("id").eq("id", id).maybeSingle();
-        if (!existing.data) {
-          await clearFile(path);
-          throw new Error("Не удалось добавить материал в библиотеку.");
+      for (const entry of pending) {
+        setQueue(current => current.map(item => item.id === entry.id ? { ...item, status: "uploading", error: undefined } : item));
+        try {
+          await uploadOne(entry);
+          completed += 1;
+          setQueue(current => current.map(item => item.id === entry.id ? { ...item, status: "done" } : item));
+        } catch (e) {
+          const message = e instanceof Error ? e.message : "Не удалось добавить материал.";
+          setQueue(current => current.map(item => item.id === entry.id ? { ...item, status: "error", error: message } : item));
         }
       }
-      setTitle("");
-      setFile(null);
-      if (inputRef.current) inputRef.current.value = "";
+      setFeedback("Добавлено материалов: " + completed + " из " + pending.length + ".");
       await cache.invalidateQueries({ queryKey: ["gift-library"] });
-      setFeedback("Материал добавлен в библиотеку.");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Не удалось добавить материал.");
     } finally {
       setBusy(false);
     }
@@ -140,11 +160,7 @@ export default function AdminGiftLibrary({ onBack }: { onBack: () => void }) {
       </header>
       <form className="admin-surface admin-gift-form" onSubmit={upload}>
         <fieldset disabled={busy}>
-          <legend>Новый материал</legend>
-          <label>
-            Название
-            <input required maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} />
-          </label>
+          <legend>Загрузить материалы</legend>
           <label>
             Тип материала
             <select
@@ -152,7 +168,7 @@ export default function AdminGiftLibrary({ onBack }: { onBack: () => void }) {
               value={kind}
               onChange={(event) => {
                 setKind(event.target.value === "audio" ? "audio" : "video");
-                setFile(null);
+                setQueue([]);
                 setError("");
                 if (inputRef.current) inputRef.current.value = "";
               }}
@@ -164,23 +180,46 @@ export default function AdminGiftLibrary({ onBack }: { onBack: () => void }) {
           <label>
             Файл{" "}
             <span className="admin-gift-upload">
-              {file?.name ?? (kind === "video" ? "Выбрать MP4" : "Выбрать MP3, M4A или WAV")}
+              {kind === "video" ? "Выбрать видео" : "Выбрать музыку"}
               <input
                 ref={inputRef}
                 aria-label="Файл"
                 type="file"
-                required
+                multiple
                 accept={
                   kind === "video" ? ".mp4,video/mp4" : ".mp3,.m4a,.wav,audio/mpeg,audio/mp4,audio/wav,audio/x-wav"
                 }
-                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                onChange={(event) => {
+                  const selected = Array.from(event.target.files ?? []);
+                  setQueue(current => {
+                    const added = selected.filter(file => !current.some(entry => entry.file.name === file.name && entry.file.size === file.size && entry.file.lastModified === file.lastModified));
+                    return [...current, ...added.map(file => ({ id: crypto.randomUUID(), file, title: "", status: "waiting" as const }))];
+                  });
+                  event.target.value = "";
+                }}
               />
             </span>
             <small>{kind === "video" ? "MP4 до 2 минут и 50 МБ" : "MP3, M4A или WAV до 50 МБ"}</small>
           </label>
-          <Button type="submit" disabled={!title.trim() || !file || busy} icon={<Upload size={16} />}>
-            Добавить в библиотеку
+          <p>Можно выбрать сразу несколько файлов. Название необязательно — используем имя файла.</p>
+          {queue.length > 0 && <ul className="library-upload-queue" aria-label="Выбранные материалы">
+            {queue.map((entry, index) => <li key={entry.id}>
+              <strong>{entry.file.name}</strong>
+              <label>Название {index + 1}
+                <input maxLength={100} disabled={entry.status === "done"} value={entry.title} placeholder={entry.file.name.replace(/\.[^.]+$/, "").slice(0,100)} onChange={event => {
+                  const title = event.target.value;
+                  setQueue(current => current.map(item => item.id === entry.id ? { ...item, title } : item));
+                }} />
+              </label>
+              <small role="status">{uploadStatus[entry.status]}</small>
+              {entry.error && <p role="alert">{entry.error}</p>}
+              {entry.status !== "done" && <button type="button" className="text-link" onClick={() => setQueue(current => current.filter(item => item.id !== entry.id))}>Убрать из списка</button>}
+            </li>)}
+          </ul>}
+          <Button type="submit" disabled={!queue.some(entry => entry.status !== "done") || busy} icon={<Upload size={16} />}>
+            {queue.some(entry => entry.status === "error") ? "Повторить незагруженные" : "Добавить в библиотеку"}
           </Button>
+          {queue.some(entry => entry.status === "done") && <button type="button" className="text-link" onClick={() => setQueue(current => current.filter(entry => entry.status !== "done"))}>Убрать завершённые из списка</button>}
         </fieldset>
       </form>
       {busy && <p role="status">Сохраняем изменения…</p>}
