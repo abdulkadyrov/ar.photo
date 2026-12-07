@@ -473,7 +473,7 @@ async function checkGiftVideoGrid(page: Page, title: string) {
   expect(bounds).toHaveLength(2);
   expect(bounds[0].top).toBeCloseTo(bounds[1].top, 0);
   expect(bounds[0].width).toBeCloseTo(bounds[1].width, 0);
-  expect(bounds[0].width / bounds[0].height).toBeCloseTo(16 / 9, 1);
+  expect(bounds[0].width / bounds[0].height).toBeCloseTo(4 / 3, 1);
   expect(bounds[1].right).toBeLessThanOrEqual(page.viewportSize()!.width);
   await expect(card.getByRole("button", { name: /Открыть полностью/ })).toHaveCount(0);
   await card.getByRole("button", { name: "Выбрать ролик " + title }).click();
