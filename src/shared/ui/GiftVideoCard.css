@@ -6,7 +6,7 @@
   background: #24372e;
   border-radius: 9px;
 }
-.admin-gift-library .gift-video-card > video {
+.gift-video-card > video {
   display: block;
   width: 100%;
   height: 100%;
