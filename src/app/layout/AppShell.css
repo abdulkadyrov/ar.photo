@@ -577,3 +577,13 @@
 .workspace-photo-balance > span:first-child { white-space: nowrap; }
 .workspace-photo-balance strong { font-variant-numeric: tabular-nums; margin-left: 4px; }
 .workspace-balance-plan { border-left: 1px solid #cad4c4; padding-left: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-context .workspace-photo-balance { margin: 0; padding: 6px 8px; flex: none; font-size: 11px; gap: 0; min-height: 36px; border-radius: 9px; }
+@media(max-width:1023px) {
+  .workspace-context .workspace-mobile-brand { flex: 1 1 auto; min-width: 0; }
+  .workspace-context .workspace-brand-lockup { gap: 5px; }
+  .workspace-context .workspace-brand-lockup .khanzama-logo-wordmark { width: clamp(72px,23vw,120px); max-width: 100%; }
+  .workspace-context .workspace-brand-lockup .khanzama-logo:not(.khanzama-logo-wordmark) { width: 28px; height: auto; }
+  .workspace-context .workspace-photo-balance { grid-column: auto; grid-row: 1; }
+  .workspace-context .workspace-sections-button { grid-row: 1; }
+  .workspace-context .workspace-profile { grid-row: 1; }
+}

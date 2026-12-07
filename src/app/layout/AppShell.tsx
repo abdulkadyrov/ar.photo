@@ -237,6 +237,12 @@ export function AppShell({
           <Link to={admin ? "/admin" : "/dashboard"} className="workspace-mobile-brand lg:hidden">
             {brand}
           </Link>
+        {!admin && (
+          <Link to="/settings/subscription" className="workspace-photo-balance" aria-label="Тариф и остаток фото">
+            <span>Фото <strong>{entitlements.data ? entitlements.data.limits.arItems === null ? "∞" : Math.max(0, entitlements.data.limits.arItems - entitlements.data.usage.arItems).toLocaleString("ru-RU") : "—"}</strong></span>
+
+          </Link>
+        )}
           {!admin ? (
             <span className="workspace-account-name">
               {location.pathname === "/settings" ? "Настройки › Настройки аккаунта" : accountName}
@@ -271,12 +277,6 @@ export function AppShell({
             </Link>
           )}
         </div>
-        {!admin && (
-          <Link to="/settings/subscription" className="workspace-photo-balance" aria-label="Тариф и остаток фото">
-            <span>Фото <strong>{entitlements.data ? entitlements.data.limits.arItems === null ? "∞" : Math.max(0, entitlements.data.limits.arItems - entitlements.data.usage.arItems).toLocaleString("ru-RU") : "—"}</strong></span>
-            <span className="workspace-balance-plan">{entitlements.data?.plan.name ?? "Тариф"}</span>
-          </Link>
-        )}
         {!hideHeader ? (
           <header className="app-topbar">
             <div>
