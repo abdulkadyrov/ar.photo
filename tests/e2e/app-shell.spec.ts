@@ -904,6 +904,8 @@ test("chooses a creation flow and previews a personal sticker before saving", as
   await expect(page.getByRole("link", { name: "Скачать мокап" })).toHaveCount(0);
   await expect(page.locator("input[type=file]")).toBeDisabled();
   const documents = page.getByRole("navigation", { name: "Документы сервиса" });
+  await expect(documents).toBeHidden();
+  await page.getByText("Условия показа", { exact: true }).click();
   await expect(documents.getByRole("link", { name: "Публичная оферта" })).toBeVisible();
   await expect(documents.getByRole("link", { name: "Конфиденциальность" })).toBeVisible();
   await expect(page.getByRole("checkbox")).not.toBeChecked();
