@@ -477,8 +477,11 @@ test("publishes the completed AR workflow and rotates a printable QR", async ({ 
     page.locator(".ar-items-grid").evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ")),
   ]);
   expect(firstCardBox).not.toBeNull();
-  expect(firstCardBox!.height).toBeLessThan(firstCardBox!.width);
-  expect(workGridColumns).toHaveLength(1);
+  expect(firstCardBox!.height).toBeLessThan(360);
+  expect(workGridColumns).toHaveLength(2);
+  const actionBoxes = await cards.first().locator(".ar-item-card-actions a").evaluateAll(elements => elements.map(element => element.getBoundingClientRect().top));
+  expect(actionBoxes).toHaveLength(2);
+  expect(Math.abs(actionBoxes[0] - actionBoxes[1])).toBeLessThan(1);
   await page.evaluate(() => {
     const style = document.createElement("style");
     style.textContent = ".ar-items-grid { padding-top: 720px; }";
@@ -508,7 +511,8 @@ test("publishes the completed AR workflow and rotates a printable QR", async ({ 
   expect(photoPreviewBox).not.toBeNull();
   expect(videoPreviewBox).not.toBeNull();
   expect(qrSummaryBox).not.toBeNull();
-  expect(videoSectionBox!.y).toBeGreaterThanOrEqual(photoSectionBox!.y + photoSectionBox!.height);
+  expect(videoSectionBox!.x).toBeGreaterThanOrEqual(photoSectionBox!.x + photoSectionBox!.width);
+  expect(Math.abs(videoSectionBox!.y - photoSectionBox!.y)).toBeLessThan(1);
   expect(photoPreviewBox!.width).toBeLessThanOrEqual(photoSectionBox!.width);
   expect(videoPreviewBox!.width).toBeLessThanOrEqual(videoSectionBox!.width);
   expect(qrSummaryBox!.y).toBeGreaterThan(photoSectionBox!.y + photoSectionBox!.height);
@@ -597,9 +601,9 @@ test("shows subscription usage and manages team permissions within the tariff", 
   await signInToDemo(page);
 
   await expect(page.getByRole("heading", { name: "Мой пакет", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Студия" })).toBeVisible();
-  await expect(page.getByRole("progressbar", { name: /Хранилище/ })).toBeVisible();
-  await expect(page.getByText("потраченные добавления не возвращаются", { exact: false })).toBeVisible();
+  await expect(page.locator(".subscription-summary")).toContainText("Студия");
+  await expect(page.getByRole("progressbar", { name: /Хранилище/ })).toHaveCount(0);
+  await expect(page.getByText("потраченные добавления не возвращаются", { exact: false })).toHaveCount(0);
 
   await page.getByRole("link", { name: "Команда", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Моя команда", exact: true })).toBeVisible();
@@ -891,9 +895,7 @@ test("chooses a creation flow and previews a personal sticker before saving", as
   await choices.getByRole("link", { name: /^AR-фото/ }).click();
   await expect(page.getByRole("heading", { name: "Новое AR-фото" })).toBeVisible();
   await create.click();
-  await choices.getByRole("link", { name: /^AR-открытка/ }).click();
-  await expect(page.getByRole("button", { name: "Создать экземпляры" })).toBeVisible();
-  await create.click();
+  await expect(choices.getByRole("link", { name: /^AR-открытка/ })).toHaveCount(0);
   await choices.getByRole("link", { name: /^Именной подарок/ }).click();
   await expect(page.getByRole("button", { name: /^Категория / })).toHaveCount(4);
   await page.getByRole("button", { name: "Категория Алёнка" }).click();
