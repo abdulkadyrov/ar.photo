@@ -12,8 +12,9 @@ import { getSettingsRepository } from "../settings/settingsRepository";
 import { getMediaRepository, MediaRepositoryError } from "../media/mediaRepository";
 import { getPostcardRepository } from "./postcardRepository";
 import { defaultQr, renderGift } from "./giftArtwork";
+import { GiftGuide } from "./GiftGuide";
 import { GiftQrEditor } from "./GiftQrEditor";
-import { useGiftProducts, type GiftProduct } from "./giftCatalog";
+import { useGiftMaterials, useGiftProducts, type GiftProduct } from "./giftCatalog";
 import { giftLink } from "./giftLink";
 import { GiftCatalogView, GiftDetailHeader, GiftMaterialsPanel } from "./GiftCatalogView";
 import { batchSchema } from "./postcardModel";
@@ -120,10 +121,7 @@ function GiftOrders({ account, writable, canManage }: { account: string; writabl
         </p>
       ) : detail ? (
         <section className="gift-detail">
-          <GiftDetailHeader
-            title={id ? orderData.data?.name || "Именной подарок" : product?.title || "Подарок"}
-            back={back}
-          />
+          <GiftDetailHeader back={back} />
           {selected && (id || product) ? (
             <GiftEditor
               key={id || selected}
@@ -218,6 +216,7 @@ function GiftEditor({
     const draft = params.get("draft");
     return draft && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(draft) ? draft : crypto.randomUUID();
   });
+  const materials = useGiftMaterials(product?.format ?? null);
   const [file, setFile] = useState<File>();
   const [consent, setConsent] = useState(false);
   const [placement, setPlacement] = useState(defaultQr);
@@ -413,7 +412,7 @@ function GiftEditor({
         );
       }
       setMarkerSaved(true);
-      if (videoNow) await sendVideo(card, card.shop_id ?? shop.id, operation.signal);
+
       if (order) await saved.refetch();
       operation.signal.throwIfAborted();
       await allowInternalNavigation(() => onSaved(id, videoNow));
@@ -437,20 +436,6 @@ function GiftEditor({
   const ready = saved.data?.blob;
   const videoPicker = (
     <section className="gift-partner-video gift-recipient" aria-label="Видео для оживления">
-      <h2>Видео для оживления</h2>
-      <div className="gift-filters" role="group" aria-label="Когда добавить видео">
-        <button
-          type="button"
-          aria-pressed={!videoNow}
-          disabled={busy || preparing || markerSaved}
-          onClick={() => setVideoNow(false)}
-        >
-          Получатель добавит позже
-        </button>
-        <button type="button" aria-pressed={videoNow} disabled={busy || preparing} onClick={() => setVideoNow(true)}>
-          Добавить видео сейчас
-        </button>
-      </div>
       {(videoNow || video) && (
         <div hidden={!videoNow}>
           {!consent && <p>Для выбора видео отметьте согласие.</p>}
@@ -499,48 +484,63 @@ function GiftEditor({
   );
   return (
     <Panel className="gift-editor">
-      {ready ? <h2>Готовая наклейка</h2> : product ? <GiftMaterialsPanel product={product} /> : null}
-      {ready && preview && (
+      <h1>{videoNow ? "Видео подарка" : "Наклейка " + format}</h1>
+      <ol className="gift-stepper" aria-label="Этапы оформления">
+        <li aria-current={!videoNow ? "step" : undefined}>
+          <span>{ready ? "✓" : "1"}</span>Печать
+        </li>
+        <li aria-current={videoNow ? "step" : undefined}>
+          <span>2</span>Видео
+        </li>
+      </ol>
+      {!ready && <GiftGuide stage="print" />}
+      {ready ? !videoNow && <h2>Готовая наклейка</h2> : product ? <GiftMaterialsPanel product={product} /> : null}
+      {ready && !videoNow && preview && (
         <img
           src={preview}
-          width="220"
+          className="gift-print-result"
+          width="320"
           style={{ maxWidth: "100%", height: "auto" }}
           alt="Готовая наклейка с QR-кодом для оживления"
         />
       )}
       {ready && saved.data ? (
         <>
-          <label>
-            Ширина наклейки, мм (50–100)
-            <input
-              type="number"
-              min="50"
-              max="100"
-              value={width || ""}
-              onChange={(e) => {
-                setPdf("");
-                setWidth(Number(e.target.value));
-              }}
-            />
-          </label>
-          <p>
-            Размер при печати {width} ×{" "}
-            {Math.round(((width * saved.data!.dimensions!.height) / saved.data!.dimensions!.width) * 10) / 10} мм.
-            Выберите масштаб 100%.
-          </p>
-          {pdf && (
-            <a className="btn btn-primary" href={pdf} target="_blank" rel="noreferrer">
-              Открыть для печати / PDF
-            </a>
+          {!videoNow && (
+            <>
+              <label>
+                Ширина наклейки, мм (50–100)
+                <input
+                  type="number"
+                  min="50"
+                  max="100"
+                  value={width || ""}
+                  onChange={(e) => {
+                    setPdf("");
+                    setWidth(Number(e.target.value));
+                  }}
+                />
+              </label>
+              <p>
+                Размер при печати {width} ×{" "}
+                {Math.round(((width * saved.data!.dimensions!.height) / saved.data!.dimensions!.width) * 10) / 10} мм.
+                Выберите масштаб 100%.
+              </p>
+              {pdf && (
+                <a className="btn btn-primary" href={pdf} target="_blank" rel="noreferrer">
+                  Открыть для печати / PDF
+                </a>
+              )}
+
+              {saved.data.card.ar_item_id && <p>Работа уже учтена в пакете. Добавление видео не меняет остаток.</p>}
+              {code.data && !saved.data.card.activated_at && (
+                <p>
+                  Код для первой загрузки: <strong>{code.data}</strong>. Передайте его покупателю отдельно.
+                </p>
+              )}
+              {code.isError && <button onClick={() => void code.refetch()}>Повторить получение кода</button>}
+            </>
           )}
-          <p>Ролик можно добавить сейчас или после печати. QR на наклейке останется тем же.</p>
-          {saved.data.card.ar_item_id && <p>Работа уже учтена в пакете. Добавление видео не меняет остаток.</p>}
-          {code.data && !saved.data.card.activated_at && (
-            <p>
-              Код для первой загрузки: <strong>{code.data}</strong>. Передайте его покупателю отдельно.
-            </p>
-          )}
-          {code.isError && <button onClick={() => void code.refetch()}>Повторить получение кода</button>}
           {saved.data.card.activated_at && !(markerSaved && videoNow) ? (
             <>
               {location.state?.videoAttached && (
@@ -557,13 +557,39 @@ function GiftEditor({
             </>
           ) : (
             <>
+              {canManage && (code.data || markerSaved) && !videoNow && (
+                <div className="gift-next-step">
+                  <Button
+                    onClick={() => {
+                      setError("");
+                      setVideoNow(true);
+                      window.scrollTo(0, 0);
+                    }}
+                  >
+                    Добавить видео сейчас
+                  </Button>
+                  <Link to={giftLink(params, { order: null, draft: null, product: null })}>Завершить без видео</Link>
+                </div>
+              )}
+              {canManage && videoNow && consentField}
               {canManage && (code.data || markerSaved) && videoPicker}
               {canManage && videoNow && (
                 <>
-                  {consentField}
                   <Button disabled={busy || preparing || !consent || !video} onClick={() => void save()}>
                     {busy ? "Загружаем…" : error ? "Повторить загрузку видео" : "Загрузить видео"}
                   </Button>
+                  <Button
+                    variant="ghost"
+                    disabled={busy || preparing || markerSaved}
+                    onClick={() => {
+                      setError("");
+                      setVideoNow(false);
+                      window.scrollTo(0, 0);
+                    }}
+                  >
+                    Пропустить
+                  </Button>
+                  <p className="gift-later">Видео можно добавить позже по QR.</p>
                   {uploadProgress !== null && <p role="status">Загружаем видео: {uploadProgress}%</p>}
                 </>
               )}
@@ -572,64 +598,67 @@ function GiftEditor({
         </>
       ) : (
         <fieldset disabled={busy || (!writable && !!order)} className="gift-order-fields">
-          <h2>Загрузите наклейку</h2>
           <fieldset className="gift-artwork-inputs" disabled={markerSaved}>
-            {consentField}
-            <label className="gift-upload">
-              <ImagePlus aria-hidden="true" size={26} />
-              <strong>Готовое изображение</strong>
-              <small>{!consent ? "Сначала отметьте согласие" : file?.name || "JPEG, PNG или WebP"}</small>
-              <span>{file ? "Заменить изображение" : "Выбрать изображение"}</span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                disabled={!consent}
-                onChange={(e) => {
-                  setError("");
-                  setPreview("");
-                  const selected = e.target.files?.[0];
-                  e.target.value = "";
-                  uploadId.current = null;
-                  setReadable(false);
-                  setPlacement(defaultQr);
-                  if (selected && !["image/jpeg", "image/png", "image/webp"].includes(selected.type)) {
-                    setError("Выберите изображение JPEG, PNG или WebP.");
-                    setFile(undefined);
-                  } else setFile(selected);
-                }}
-              />
-            </label>
-            {file && preview && (
-              <GiftQrEditor
-                url={preview}
-                qr={placement}
-                onChange={(next) => {
-                  uploadId.current = null;
-                  setPlacement(next);
-                }}
-                onLoad={() => setReadable(true)}
-                onError={(message) => {
-                  setReadable(false);
-                  setError(message);
-                }}
-              />
-            )}
+            <div className="gift-artboard" data-gift-guide="placement">
+              {(!file || !preview) && product && (
+                <img
+                  className="gift-artboard-example"
+                  src={materials.data?.reference ?? product.cover}
+                  alt={"Референс наклейки " + format}
+                />
+              )}
+              {file && preview && (
+                <GiftQrEditor
+                  url={preview}
+                  qr={placement}
+                  onChange={(next) => {
+                    uploadId.current = null;
+                    setPlacement(next);
+                  }}
+                  onLoad={() => setReadable(true)}
+                  onError={(message) => {
+                    setReadable(false);
+                    setError(message);
+                  }}
+                />
+              )}
+            </div>
+            <div data-gift-guide="upload" className="gift-upload-controls">
+              {consentField}
+              <label className="gift-upload">
+                <ImagePlus aria-hidden="true" size={26} />
+                <strong>Готовое изображение</strong>
+                <small>{!consent ? "Сначала отметьте согласие" : file?.name || "JPEG, PNG или WebP"}</small>
+                <span>{file ? "Заменить изображение" : "Выбрать изображение"}</span>
+                <input
+                  id="gift-image-file"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={!consent}
+                  onChange={(e) => {
+                    setError("");
+                    setPreview("");
+                    const selected = e.target.files?.[0];
+                    e.target.value = "";
+                    uploadId.current = null;
+                    setReadable(false);
+                    setPlacement(defaultQr);
+                    if (selected && !["image/jpeg", "image/png", "image/webp"].includes(selected.type)) {
+                      setError("Выберите изображение JPEG, PNG или WebP.");
+                      setFile(undefined);
+                    } else setFile(selected);
+                  }}
+                />
+              </label>
+            </div>
           </fieldset>
-          {videoPicker}
-          {uploadProgress !== null && <p role="status">Загружаем видео: {uploadProgress}%</p>}
-          {markerSaved && error && <p>Наклейка сохранена. Повторная загрузка видео не расходует работу.</p>}
           <p className="gift-cost">Сохранение наклейки — 1 работа из пакета.</p>
           <Button
+            data-gift-guide="save"
             disabled={!writable || !preview || !file || !readable || !consent || preparing || (videoNow && !video)}
             onClick={() => void save()}
           >
-            {busy
-              ? "Сохраняем…"
-              : videoNow
-                ? markerSaved
-                  ? "Повторить загрузку видео"
-                  : "Сохранить наклейку и видео"
-                : "Сохранить наклейку с QR"}
+            {busy ? "Сохраняем…" : "Сохранить наклейку с QR"}
           </Button>
         </fieldset>
       )}
