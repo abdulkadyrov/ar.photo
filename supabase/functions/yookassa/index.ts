@@ -9,6 +9,9 @@ const reply = (value: unknown, status = 200) => Response.json(value, { status, h
 const api = Deno.env.get("SUPABASE_URL")!;
 const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
+class CheckoutError extends Error {
+  constructor(message: string, readonly status = 503) { super(message); }
+}
 async function rpc(name: string, args: unknown, token?: string) {
   const res = await fetch(api + "/rest/v1/rpc/" + name, {
     method: "POST",
@@ -18,20 +21,32 @@ async function rpc(name: string, args: unknown, token?: string) {
       "Content-Type": "application/json",
     },
     body: JSON.stringify(args),
+    signal: AbortSignal.timeout(15000),
   });
-  if (!res.ok) throw new Error("database");
+  if (!res.ok) {
+    const failure = await res.json().catch(() => ({}));
+    if (failure.message === "Active partner subscription required")
+      throw new CheckoutError("Для докупки фото нужна действующая подписка. Разовую работу можно купить без подписки.", 409);
+    if (res.status === 401) throw new CheckoutError("Войдите в кабинет заново и повторите оплату.", 401);
+    throw new CheckoutError("Не удалось проверить заказ. Повторите попытку; повторное начисление исключено.");
+  }
   const raw = await res.text();
   return raw ? JSON.parse(raw) : null;
 }
 async function provider(sandbox: boolean, path: string, options: RequestInit = {}) {
   const secret = Deno.env.get(sandbox ? "YUKASSA_TEST_SECRET" : "YUKASSA_LIVE_SECRET") ?? "";
-  if (!secret.startsWith(sandbox ? "test_" : "live_")) throw new Error("shop unavailable");
+  if (!secret.startsWith(sandbox ? "test_" : "live_")) throw new CheckoutError("Этот магазин пока не готов к оплате. Обратитесь в поддержку.");
   const shop = sandbox ? "1556585" : "1554929";
   const res = await fetch("https://api.yookassa.ru/v3/payments" + path, {
     ...options, signal: AbortSignal.timeout(15000),
     headers: { "Content-Type": "application/json", Authorization: "Basic " + btoa(shop + ":" + secret), ...options.headers },
   });
-  if (!res.ok) throw new Error("provider");
+  if (!res.ok) {
+    const failure = await res.json().catch(() => ({}));
+    if (res.status === 400 && failure.code === "invalid_request" && failure.parameter === "payment_method_data.type")
+      throw new CheckoutError("Этот способ оплаты недоступен. Выберите банковскую карту или другой способ.", 409);
+    throw new CheckoutError("ЮKassa сейчас не смогла открыть платёж. Повторите попытку немного позже.");
+  }
   return await res.json();
 }
 async function record(payment: Awaited<ReturnType<typeof provider>>, order: string, sandbox: boolean) {
@@ -73,5 +88,8 @@ Deno.serve(async (req) => {
     });
     await record(payment,ord.id,body.sandbox);
     return reply({state:payment.status,total:ord.total,url:payment.confirmation?.confirmation_url});
-  } catch { return reply({error:"Не удалось оформить или проверить платёж"},503); }
+  } catch (error) {
+    if (error instanceof CheckoutError) return reply({error:error.message},error.status);
+    return reply({error:"Сервис оплаты не ответил вовремя. Повторите попытку: существующий заказ будет проверен перед оплатой."},503);
+  }
 });
