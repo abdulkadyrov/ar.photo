@@ -448,12 +448,23 @@ test("administrator uploads video and music for partner and anonymous recipient 
   async function libraryApi(page: Page, adminWrite = false) {
     await page.route(api + "/rest/v1/gift_library**", async (route) => {
       const req = route.request();
+      if (new URL(req.url()).pathname.endsWith("/gift_library_groups")) {
+        return route.fulfill({ json: [{ id: "a755f3a2-63ab-49e5-8c0a-64efdd662197", name: "Праздники" }] });
+      }
       if (req.method() === "POST") {
         expect(adminWrite).toBe(true);
         const row = req.postDataJSON();
         expect(files.has(row.path)).toBe(true);
+        if (row.kind === "video") expect(row.group_id).toBe("a755f3a2-63ab-49e5-8c0a-64efdd662197");
         rows.push(row);
         return route.fulfill({ status: 201, json: row });
+      }
+      if (req.method() === "PATCH") {
+        expect(adminWrite).toBe(true);
+        const ids = new URL(req.url()).searchParams.get("id")!;
+        const moved = rows.filter(row => ids.includes(row.id));
+        moved.forEach(row => Object.assign(row, req.postDataJSON()));
+        return route.fulfill({ json: moved.map(row => ({ id: row.id })) });
       }
       const id = new URL(req.url()).searchParams.get("id")?.replace(/^eq\./, "");
       return route.fulfill({ json: id ? rows.filter(row => row.id === id) : rows });
@@ -510,6 +521,14 @@ test("administrator uploads video and music for partner and anonymous recipient 
     if (kind === "video") {
       await admin.setViewportSize({ width: 319, height: 844 });
       await expect(admin.getByRole("list", { name: "Выбранные материалы" }).getByRole("listitem")).toHaveCount(2);
+      await admin.getByLabel("Группа для загрузки").selectOption({ label: "Праздники" });
+      await admin.getByRole("button", { name: "Воспроизвести moon.mp4", exact: true }).click();
+      const player = admin.getByRole("list", { name: "Выбранные материалы" }).locator("video");
+      await expect.poll(() => player.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(0);
+      const boxes = await admin.getByRole("list", { name: "Выбранные материалы" }).getByRole("listitem").evaluateAll(
+        (items) => items.map(item => item.getBoundingClientRect().top),
+      );
+      expect(boxes[0]).toBe(boxes[1]);
       const bounds = await admin.getByRole("list", { name: "Выбранные материалы" }).boundingBox();
       expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(319);
       await admin.setViewportSize({ width: 390, height: 844 });
@@ -525,6 +544,14 @@ test("administrator uploads video and music for partner and anonymous recipient 
     const row = rows.find((item) => item.title === title)!;
     expect(files.get(row.path)?.bytes.equals(readFileSync(asset))).toBe(true);
   }
+  await admin.getByRole("button", { name: "Посмотреть " + titleVideo }).click();
+  await expect.poll(() => admin.locator(".gift-library-grid video").evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(0);
+  await admin.getByRole("button", { name: "Выбрать материалы" }).click();
+  for (const title of [titleVideo, "test"]) await admin.getByRole("checkbox", { name: "Выбрать " + title, exact: true }).check();
+  await admin.getByLabel("Переместить в группу").selectOption("none");
+  await admin.getByRole("button", { name: "Переместить (2)" }).click();
+  await expect(admin.getByRole("status").filter({ hasText: "Группа материалов изменена" })).toBeVisible();
+  await expect(admin.locator(".gift-library-grid li")).toHaveCount(2);
   expect(rows).toHaveLength(3);
   expect(new Set(rows.map(row => row.id)).size).toBe(3);
   expect(rows.filter(row => row.title === "test")).toHaveLength(1);

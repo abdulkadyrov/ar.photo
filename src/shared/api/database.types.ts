@@ -48,10 +48,16 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      gift_library_groups: {
+        Row: { id: string; name: string };
+        Insert: { name: string };
+        Update: { name?: string };
+        Relationships: [];
+      };
       gift_library: {
-        Row: { id: string; title: string; kind: "video" | "audio"; path: string; created_at: string };
-        Insert: { id: string; title: string; kind: "video" | "audio"; path: string };
-        Update: never;
+        Row: { id: string; title: string; kind: "video" | "audio"; path: string; created_at: string; group_id: string | null };
+        Insert: { id: string; title: string; kind: "video" | "audio"; path: string; group_id?: string | null };
+        Update: { title?: string; group_id?: string | null };
         Relationships: [];
       };
       postcard_shops: PostcardTable<PostcardShop>;
