@@ -124,6 +124,15 @@ export function AppShell({
     enabled: Boolean(auth.session) && !admin,
     retryOnMount: false,
   });
+  const entitlements = useQuery({
+    queryKey: ["settings", "entitlements", workspace.data?.accountId],
+    queryFn: async () => {
+      const { getSettingsRepository } = await import("../../features/settings/settingsRepository");
+      return getSettingsRepository().getEntitlements(workspace.data!.accountId);
+    },
+    enabled: Boolean(workspace.data?.accountId) && !admin,
+    refetchInterval: 15000,
+  });
   const access = useQuery({
     queryKey: ["admin", "navigation-access", auth.session?.user.id],
     queryFn: () => getAdminRepository().getAccess(),
@@ -262,6 +271,12 @@ export function AppShell({
             </Link>
           )}
         </div>
+        {!admin && (
+          <Link to="/settings/subscription" className="workspace-photo-balance" aria-label="Тариф и остаток фото">
+            <span>Фото <strong>{entitlements.data ? entitlements.data.limits.arItems === null ? "∞" : Math.max(0, entitlements.data.limits.arItems - entitlements.data.usage.arItems).toLocaleString("ru-RU") : "—"}</strong></span>
+            <span className="workspace-balance-plan">{entitlements.data?.plan.name ?? "Тариф"}</span>
+          </Link>
+        )}
         {!hideHeader ? (
           <header className="app-topbar">
             <div>

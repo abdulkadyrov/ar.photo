@@ -573,3 +573,7 @@
   font-size: 0.85rem;
   line-height: 1.35;
 }
+.workspace-photo-balance { display: flex; align-items: center; gap: 12px; width: fit-content; max-width: 100%; margin: 10px 0 16px; padding: 8px 12px; border: 1px solid #d5ddcf; border-radius: 12px; background: #edf1e7; color: #193d32; font-size: 13px; text-decoration: none; }
+.workspace-photo-balance > span:first-child { white-space: nowrap; }
+.workspace-photo-balance strong { font-variant-numeric: tabular-nums; margin-left: 4px; }
+.workspace-balance-plan { border-left: 1px solid #cad4c4; padding-left: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
