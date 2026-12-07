@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("protects a dirty creation form and restores it after browser Back", async ({ page }) => {
   await page.goto("./login");
+  await page.locator("input[type=email]").fill("admin@example.com");
   await page.getByPlaceholder("Не менее 8 символов").fill("demo-password");
   await page.getByRole("button", { name: "Войти", exact: true }).click();
   await page.goto("./postcards");
@@ -28,6 +29,7 @@ for (const width of [319, 390, 1440]) {
   test(`tracks postcard stock, a shop code, sale and return at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto("./login");
+  await page.locator("input[type=email]").fill("admin@example.com");
     await page.getByPlaceholder("Не менее 8 символов").fill("demo-password");
     await page.getByRole("button", { name: "Войти", exact: true }).click();
     await page.goto("./postcards");
@@ -89,6 +91,7 @@ for (const width of [319, 390, 1440]) {
   test(`chooses visual templates with search and an accessible preview at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto("./login");
+  await page.locator("input[type=email]").fill("admin@example.com");
     await page.getByPlaceholder("Не менее 8 символов").fill("demo-password");
     await page.getByRole("button", { name: "Войти", exact: true }).click();
     await page.goto("./postcards");
@@ -169,6 +172,7 @@ for (const width of [319, 390, 1440]) {
   test(`adds a Milka-style card to a gift-basket batch at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 319 ? 619 : 1000 });
     await page.goto("./login");
+  await page.locator("input[type=email]").fill("admin@example.com");
     await page.getByPlaceholder("Не менее 8 символов").fill("demo-password");
     await page.getByRole("button", { name: "Войти", exact: true }).click();
     await page.goto("./postcards");
@@ -213,3 +217,14 @@ for (const width of [319, 390, 1440]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+test("partners cannot create postcard batches", async ({ page }) => {
+  await page.goto("./login");
+  await page.locator("input[type=email]").fill("partner@example.com");
+  await page.getByPlaceholder("Не менее 8 символов").fill("demo-password");
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await page.goto("./postcards?new=batch");
+  await expect(page.getByRole("heading", { name: "AR-открытки", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Создать тираж", exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Название тиража *", { exact: true })).toHaveCount(0);
+});

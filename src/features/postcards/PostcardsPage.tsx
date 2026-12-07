@@ -65,7 +65,7 @@ export function PostcardsRoute() {
           key={workspace.data.accountId + location.key}
           accountId={workspace.data.accountId}
           canManage={workspace.data.canWrite && ["owner", "manager", "superadmin"].includes(workspace.data.memberRole)}
-          canCreateBatch={adminAccess.data?.isSuperadmin === true}
+          canCreateBatch={auth.mode === "demo" ? auth.session?.user.email?.startsWith("admin") === true : adminAccess.data?.isSuperadmin === true}
           demo={auth.mode === "demo"}
         />
       )}
