@@ -405,17 +405,18 @@ export default function AdminGiftLibrary({ onBack }: { onBack: () => void }) {
             <ul className="library-upload-queue compact-upload-queue" aria-label="Выбранные материалы">
               {queue.map((entry, index) => (
                 <li key={entry.id}>
-                  <button
-                    type="button"
-                    className="queue-play"
-                    aria-label={(playingId === entry.id ? "Закрыть " : "Воспроизвести ") + entry.file.name}
-                    aria-expanded={playingId === entry.id}
-                    onClick={() => setPlayingId(playingId === entry.id ? null : entry.id)}
-                  >
-                    {playingId === entry.id ? "×" : "▶ Проиграть"}
-                  </button>
-                  {playingId === entry.id && <LocalMediaPreview file={entry.file} kind={kind} />}
-              </div>
+                  <div className="queue-preview-panel">
+                    <button
+                      type="button"
+                      className="queue-play"
+                      aria-label={(playingId === entry.id ? "Закрыть " : "Воспроизвести ") + entry.file.name}
+                      aria-expanded={playingId === entry.id}
+                      onClick={() => setPlayingId(playingId === entry.id ? null : entry.id)}
+                    >
+                      {playingId === entry.id ? "×" : "▶ Проиграть"}
+                    </button>
+                    {playingId === entry.id && <LocalMediaPreview file={entry.file} kind={kind} />}
+                  </div>
                   <strong title={entry.file.name}>{entry.file.name}</strong>
                   <label>
                     Название {index + 1}
