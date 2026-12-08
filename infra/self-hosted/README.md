@@ -31,6 +31,15 @@ This skips scheduled CI queue draining while retaining worker image checks
 on pushes and pull requests. Remove the variable to restore the hosted
 runner fallback; do not run both with different concurrency assumptions.
 
+Place `media-capacity.caddy` beside either Caddyfile template. For an existing
+installation, import it inside the API handler with the current gateway
+address as its argument. Include both files in configuration backups, or embed
+the fragment as a named Caddy snippet in the backed-up main file.
+The independent HTTP/1.1 upstream pools admit three password requests, two
+QR video streams and three card control requests at a time per site. Other
+API routes retain their usual transport. Large uploads wait at the proxy
+while the application continues to check the edit token and declared size.
+
 Use `Caddyfile.example` with `AR_PHOTO_HOST` set to the HTTPS hostname.
 Deploy the built site under `/srv/ar-photo/current/ar.photo/`. Only API
 routes are proxied publicly; Studio remains reachable through an SSH tunnel.

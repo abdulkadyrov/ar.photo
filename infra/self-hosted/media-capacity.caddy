@@ -1,0 +1,37 @@
+# Each transport has its own connection pool. HTTP/1.1 makes the connection
+# limit bound active requests, including streaming bodies. Waiting callers
+# keep their original request, cancellation and authorization.
+route {
+	@passwordLogin {
+		method POST
+		path /auth/v1/token
+		query grant_type=password
+	}
+	reverse_proxy @passwordLogin {args.0} {
+		transport http {
+			versions 1.1
+			max_conns_per_host 3
+		}
+	}
+	@cardUpload {
+		method PUT
+		path /functions/v1/postcard-buyer/upload/*
+	}
+	reverse_proxy @cardUpload {args.0} {
+		transport http {
+			versions 1.1
+			max_conns_per_host 2
+		}
+	}
+	@cardActions {
+		method POST
+		path /functions/v1/postcard-buyer /functions/v1/postcard-buyer/
+	}
+	reverse_proxy @cardActions {args.0} {
+		transport http {
+			versions 1.1
+			max_conns_per_host 3
+		}
+	}
+	reverse_proxy {args.0}
+}
