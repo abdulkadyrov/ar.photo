@@ -405,3 +405,15 @@
   max-height: none;
   overflow: visible;
 }
+
+.gift-browse-preview { display:grid; gap:.5rem; min-width:0; }
+@media (max-width: 767px) {
+  .gift-recipient-stage:has(.gift-browse-preview[data-browsing="true"]) { padding-bottom:52dvh; }
+  .gift-browse-preview[data-browsing="true"] {
+    position:fixed; z-index:20; inset-inline:.5rem; bottom:calc(.5rem + env(safe-area-inset-bottom));
+    padding:.5rem; border-radius:14px; background:#fffafd; box-shadow:0 -3px 16px #32142524;
+    max-height:49dvh; overflow:auto;
+  }
+  .gift-workspace .gift-browse-preview[data-browsing="true"] { bottom:calc(4.5rem + env(safe-area-inset-bottom)); }
+  .gift-browse-preview[data-browsing="true"] .gift-frame-window { height:clamp(70px,20dvh,180px); }
+}

@@ -291,9 +291,9 @@ test("partner adds a whole catalog video to a previously printed gift", async ({
   await page.getByRole("button", { name: "Добавить видео сейчас" }).click();
   await page.getByRole("checkbox", { name: /Подтверждаю право/ }).check();
   await page.getByRole("button", { name: "Каталог", exact:true }).click();
-  await expect(page.getByRole("dialog",{name:"Каталог материалов"})).toBeVisible();
+  await expect(page.getByRole("region",{name:"Шаблоны видео"})).toBeVisible();
   await page.getByRole("button", { name: "Под луной", exact: true }).click();
-  await expect(page.getByRole("dialog",{name:"Каталог материалов"})).toHaveCount(0);
+  await expect(page.getByRole("region",{name:"Шаблоны видео"})).toBeVisible();
   await page.setViewportSize({width:389,height:604});
   const actions = page.locator(".gift-action-strip > button");
   const tops = await actions.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));

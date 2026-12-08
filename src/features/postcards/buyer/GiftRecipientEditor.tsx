@@ -5,7 +5,6 @@ import {
   Upload,
   Undo2,
   Redo2,
-  X,
   Check,
   Film,
   Gauge,
@@ -97,37 +96,6 @@ export function GiftClipPicker({
         </p>
       )}
     </section>
-  );
-}
-
-function GiftCatalogSheet({
-  clip,
-  select,
-  close,
-}: {
-  clip: GiftClip;
-  select: (clip: GiftClip) => void;
-  close: () => void;
-}) {
-  const sheet = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    sheet.current?.showModal();
-  }, []);
-  return (
-    <dialog ref={sheet} className="gift-catalog-sheet" onClose={close} aria-label="Каталог материалов">
-      <button type="button" autoFocus aria-expanded="true" onClick={() => sheet.current?.close()}>
-        <FolderOpen size={17} />
-        Каталог
-        <X size={17} />
-      </button>
-      <GiftClipPicker
-        clip={clip}
-        select={(item) => {
-          select(item);
-          sheet.current?.close();
-        }}
-      />
-    </dialog>
   );
 }
 
@@ -539,12 +507,8 @@ export function GiftRecipientEditor({
               Каталог
             </button>
           </div>
-          {initialCatalog && catalog && (
-            <GiftClipPicker clip={clip} select={(item) => {
-              setClip(item);
-              setCatalog(false);
-            }} />
-          )}
+          {catalog && <GiftClipPicker clip={clip} select={setClip} />}
+          <div className="gift-browse-preview" data-browsing={catalog}>
           {clip.kind === "video" && (
             <GiftFrame
               key={clip.id}
@@ -597,6 +561,7 @@ export function GiftRecipientEditor({
                 className="btn btn-quiet"
                 onClick={() => {
                   setClip(priorClip.current);
+                  setCatalog(false);
                   setEditing(true);
                 }}
               >
@@ -606,9 +571,10 @@ export function GiftRecipientEditor({
             {actions}
           </div>
           {permission}
+          </div>
         </>
       )}
-      {catalog && !initialCatalog && <GiftCatalogSheet clip={clip} select={setClip} close={() => setCatalog(false)} />}
+
       <input
         hidden
         ref={files}

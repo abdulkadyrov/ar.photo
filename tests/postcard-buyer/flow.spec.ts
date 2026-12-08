@@ -255,7 +255,6 @@ test("keeps the printed Kinder format and restores the recipient's video and sou
 
   await expect(page.getByRole("button", { name: "Продолжить в редакторе" })).toBeDisabled();
   await page.getByLabel("Подтверждаю право использовать эти материалы в подарке").check();
-  await page.getByRole("button", { name: "Каталог", exact: true }).click();
   await expect(page.getByRole("button", { name: "Тёплые пожелания", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -269,13 +268,13 @@ test("keeps the printed Kinder format and restores the recipient's video and sou
       return rect.height >= rect.width * 0.7 && el.parentElement!.clientHeight >= rect.height;
     })).toBe(true);
   }
-  await page.getByRole("dialog").getByRole("button", { name: "Каталог" }).click();
+  await page.getByRole("button", { name: "Каталог", exact: true }).click();
   await page.getByRole("button", { name: "Продолжить в редакторе" }).click();
   await expect(page.getByRole("heading", { name: "Редактор", exact: true })).toBeVisible();
   await expect(page.getByRole("img", { name: "Ваша печатная открытка" })).toHaveCount(0);
   await page.getByRole("button", { name: "Видео", exact: true }).click();
   await page.getByRole("button", { name: "Видео из библиотеки" }).click();
-  await expect(page.getByRole("dialog",{name:"Каталог материалов"})).toBeVisible();
+  await expect(page.getByRole("region",{name:"Шаблоны видео"})).toBeVisible();
   await page.getByRole("button", { name: "Под луной", exact: true }).click();
   await page.getByRole("button", { name: "Вернуться в редактор" }).click();
   const chooser = page.waitForEvent("filechooser");
