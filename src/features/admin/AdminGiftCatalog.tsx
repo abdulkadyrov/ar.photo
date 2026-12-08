@@ -1,3 +1,4 @@
+import "./GiftCardEditor.css";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getSupabaseBrowserClient } from "../../shared/api/supabase";
@@ -107,6 +108,7 @@ export default function AdminGiftCatalog() {
         {editor === "new" || (product && materials.data) ? (
           <CatalogForm
             key={editor === "new" ? "new" : "edit:" + format}
+            groups={[...new Set((list.data ?? []).map(item => item.category))]}
             product={editor === "edit" ? product : undefined}
             materials={editor === "edit" ? materials.data : undefined}
             onSaved={() => {
@@ -237,20 +239,25 @@ export default function AdminGiftCatalog() {
   );
 }
 function CatalogForm({
+  groups,
   product,
   materials,
   onSaved,
 }: {
+  groups: string[];
   product?: GiftProduct;
   materials?: GiftMaterials;
   onSaved: () => void;
 }) {
   const cache = useQueryClient();
-  const [format, setFormat] = useState(product?.format ?? ""),
+  const [format] = useState(() => product?.format ?? "gift-" + crypto.randomUUID());
+  const [section, setSection] = useState("Карточка");
+  const [addingGroup, setAddingGroup] = useState(false);
+  const
     [title, setTitle] = useState(product?.title ?? ""),
     [category, setCategory] = useState(product?.category ?? "");
   const [featured, setFeatured] = useState(product?.featured ?? false),
-    [prompt, setPrompt] = useState(materials?.prompt ?? "");
+    [prompt, setPrompt] = useState(materials?.prompt ?? "Разместите фото и имя на наклейке, сохранив пропорции референса.");
   const [reference, setReference] = useState(materials?.reference ?? ""),
     [mockup, setMockup] = useState(materials?.mockup ?? ""),
     [cover, setCover] = useState(product?.cover ?? "");
@@ -390,29 +397,30 @@ function CatalogForm({
       }}
     >
       <fieldset disabled={busy}>
-        <label>
-          Формат для QR
-          <input
-            required
-            maxLength={44}
-            disabled={!!product}
-            value={format}
-            onChange={(e) => setFormat(e.target.value)}
-          />
-        </label>
+        <nav className="gift-form-sections" aria-label="Разделы карточки">
+          {["Карточка","Макет","Обложки"].map(name => <button key={name} type="button" aria-pressed={section === name}
+            onClick={() => setSection(name)}>{name}</button>)}
+        </nav>
+        <div className="gift-form-basics" hidden={section !== "Карточка"}>
         <label>
           Название товара
           <input required maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
-        <label>
-          Категория
-          <input required maxLength={40} value={category} onChange={(e) => setCategory(e.target.value)} />
-        </label>
+        <div role="group" aria-label="Группа подарка">
+          <strong>Группа подарка</strong>
+          <div className="gift-group-picks">
+            {groups.map(name => <button key={name} type="button" aria-pressed={!addingGroup && category === name}
+              onClick={() => {setCategory(name);setAddingGroup(false);}}>{name}</button>)}
+            <button type="button" aria-pressed={addingGroup} onClick={() => {if (!addingGroup) setCategory("");setAddingGroup(true);}}>+ Новая группа</button>
+          </div>
+          {addingGroup && <label>Название новой группы<input autoFocus maxLength={40} value={category} onChange={e => setCategory(e.target.value)} /></label>}
+        </div>
         <label>
           <input type="checkbox" checked={featured} onChange={(e) => setFeatured(e.target.checked)} /> Показать в
           «Популярном»
         </label>
-        <div className="admin-gift-images">
+        </div>
+        <div className="admin-gift-images" hidden={section === "Карточка"}>
           {(
             [
               ["Референс наклейки", reference, "reference"],
@@ -421,7 +429,7 @@ function CatalogForm({
               ["Обложка категории", categoryCover || cover, "categoryCover"],
             ] as const
           ).map(([label, image, kind]) => (
-            <div key={label} className="admin-gift-image-card">
+            <div key={label} hidden={section !== (kind === "reference" || kind === "mockup" ? "Макет" : "Обложки")} className="admin-gift-image-card">
               <label>
                 <span>{label}</span>
                 {image && (
@@ -538,10 +546,12 @@ function CatalogForm({
             </div>
           ))}
         </div>
+        <details hidden={section !== "Карточка"}><summary>Инструкция партнёру</summary>
         <label>
           Промпт для партнёра
           <textarea required rows={5} maxLength={8000} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
-        </label>
+        </label></details>
+        {section === "Карточка" && !mockup && <Button type="button" disabled={!title.trim() || !category.trim()} onClick={() => setSection("Макет")}>Перейти к макету</Button>}
         <Button
           type="submit"
           disabled={

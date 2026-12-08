@@ -476,7 +476,7 @@ test("administrator adds four images, edits, cancels deletion and removes one ca
       }
       case "admin_delete_gift_catalog": {
         const data = req.postDataJSON();
-        expect(data).toEqual({ p_format: "Тестовый формат", p_version: 2 });
+        expect(data).toEqual({ p_format: products.find(p => p.title === "Плитка с именем")!.format, p_version: 2 });
         products.splice(
           products.findIndex((p) => p.format === data.p_format),
           1,
@@ -491,20 +491,26 @@ test("administrator adds four images, edits, cancels deletion and removes one ca
   await adminAccessApi(page);
   await page.goto("./admin?section=gifts");
   await page.getByRole("button", { name: "Добавить карточку" }).click();
-  await page.getByLabel("Формат для QR").fill("Тестовый формат");
+
   await page.getByLabel("Название товара").fill("Подарочная плитка");
-  await page.getByLabel("Категория", { exact: true }).fill("Шоколад");
+  await page.getByRole("button",{name:"+ Новая группа"}).click();
+  await page.getByLabel("Название новой группы").fill("Шоколад");
+  await page.screenshot({path:testInfo.outputPath("compact-gift-card.png")});
+  await page.getByText("Инструкция партнёру",{exact:true}).click();
   await page.getByLabel("Промпт для партнёра").fill("Сохраните формат наклейки");
+  await page.getByRole("button",{name:"Макет",exact:true}).click();
   for (const [label, asset] of [
     ["Референс наклейки", "reference"],
     ["Мокап готового подарка", "mockup"],
     ["Обложка товара", "cover"],
     ["Обложка категории", "category"],
   ]) {
+    if (asset === "cover") await page.getByRole("button",{name:"Обложки",exact:true}).click();
     await page.getByLabel(label, { exact: true }).setInputFiles("public/gift-catalog/kinder-" + asset + ".webp");
     await expect(page.locator(".admin-gift-form fieldset")).toBeEnabled();
   }
   const mockup = page.getByAltText("Мокап готового подарка", { exact: true });
+  await page.getByRole("button",{name:"Макет",exact:true}).click();
   const manual = await mockup.getAttribute("src");
   await page.getByLabel("Ширина наклейки, мм").fill("110");
   await page.getByRole("button", { name: "Создать 3D-мокап" }).click();
@@ -519,12 +525,13 @@ test("administrator adds four images, edits, cancels deletion and removes one ca
     .locator(".admin-gift-image-card")
     .filter({ has: page.getByLabel("Обложка товара", { exact: true }) })
     .locator("img");
+  await page.getByRole("button",{name:"Обложки",exact:true}).click();
   const oldCover = await coverImage.getAttribute("src");
   await page.getByRole("button", { name: "Взять из мокапа" }).click();
   await expect(coverImage).not.toHaveAttribute("src", oldCover!);
   await page.getByRole("button", { name: "Сохранить карточку" }).click();
   await page.getByRole("button", { name: "Редактировать Подарочная плитка" }).click();
-  await expect(page.getByLabel("Формат для QR")).toBeDisabled();
+  await expect(page.getByRole("button",{name:"Шоколад",exact:true})).toHaveAttribute("aria-pressed","true");
   await expect(mockup).toHaveAttribute("src", bottle!);
   await expect(page.getByLabel("Промпт для партнёра")).toHaveValue("Сохраните формат наклейки");
   await page.getByLabel("Название товара").fill("Плитка с именем");

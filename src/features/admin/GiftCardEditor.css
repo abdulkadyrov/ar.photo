@@ -1,0 +1,7 @@
+.admin-gift-form [hidden] { display:none !important; }
+.gift-form-sections { display:grid; grid-template-columns:repeat(3,1fr); gap:3px; padding:3px; border-radius:12px; background:#eeeadf; }
+.gift-form-sections button,.gift-group-picks button { min-height:40px; padding:4px 8px; border-radius:9px; color:inherit; }
+.gift-form-sections button[aria-pressed="true"],.gift-group-picks button[aria-pressed="true"] { background:#134636; color:white; }
+.gift-form-basics { display:grid; gap:12px; }
+.gift-group-picks { display:flex; flex-wrap:wrap; gap:5px; margin:5px 0; }
+.gift-group-picks button { border:1px solid #cfcabb; border-radius:20px; }
