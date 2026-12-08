@@ -54,6 +54,27 @@ describe("bounded video PUT", () => {
     await done;
     expect(progress).toHaveBeenLastCalledWith(100);
   });
+  it("keeps a queued PUT alive during a long progress gap and bounds the total wait", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("XMLHttpRequest", FakeUploadRequest);
+      const done = uploadSignedBlob(
+        "https://khanzama.ru/upload",
+        new Blob(["test"]),
+        vi.fn(),
+        new AbortController().signal,
+      );
+      const request = FakeUploadRequest.last;
+      request.upload.onprogress?.({ lengthComputable: true, loaded: 1, total: 4 });
+      vi.advanceTimersByTime(120_000);
+      expect(request.abort).not.toHaveBeenCalled();
+      expect(request.timeout).toBe(15 * 60_000);
+      request.ontimeout?.();
+      await expect(done).rejects.toMatchObject({ code: "upload_failed" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("fails a partial/server-rejected upload and aborts when its page unmounts", async () => {
     vi.stubGlobal("XMLHttpRequest", FakeUploadRequest);
     const abort = new AbortController();
