@@ -257,15 +257,16 @@ test("keeps the printed Kinder format and restores the recipient's video and sou
       }),
     )
     .toBe(true);
-  await expect(page.getByRole("heading", { name: "Выберите ролик" })).toBeVisible();
-  await page.getByRole("button", { name: "Тёплые пожелания", exact: true }).click();
+  await expect(page.getByRole("region", {name:"Шаблоны видео"})).toHaveCount(0);
+  await page.getByRole("button", { name: "Каталог", exact: true }).click();
   const card = page.getByRole("article", { name: "Тёплые пожелания", exact: true });
   await card.getByRole("button", { name: "Выбрать ролик Тёплые пожелания" }).click();
-  await expect(card.locator(".gift-video-card > video")).toHaveAttribute("src", /wishes.mp4$/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByLabel("Код с вкладыша")).toHaveCount(0);
   await page.getByRole("button", { name: "Добавить видео к подарку", exact: true }).click();
   await expect(page.getByRole("button", { name: "Продолжить в редакторе" })).toBeDisabled();
   await page.getByLabel("Подтверждаю право использовать эти материалы в подарке").check();
+  await page.getByRole("button", { name: "Каталог", exact: true }).click();
   await expect(page.getByRole("button", { name: "Тёплые пожелания", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -279,12 +280,13 @@ test("keeps the printed Kinder format and restores the recipient's video and sou
       return rect.height >= rect.width * 0.7 && el.parentElement!.clientHeight >= rect.height;
     })).toBe(true);
   }
+  await page.getByRole("dialog").getByRole("button", { name: "Каталог" }).click();
   await page.getByRole("button", { name: "Продолжить в редакторе" }).click();
   await expect(page.getByRole("heading", { name: "Редактор", exact: true })).toBeVisible();
   await expect(page.getByRole("img", { name: "Ваша печатная открытка" })).toHaveCount(0);
   await page.getByRole("button", { name: "Видео", exact: true }).click();
   await page.getByRole("button", { name: "Видео из библиотеки" }).click();
-  await expect(page.getByRole("heading", { name: "Kinder", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog",{name:"Каталог материалов"})).toBeVisible();
   await page.getByRole("button", { name: "Под луной", exact: true }).click();
   await page.getByRole("button", { name: "Вернуться в редактор" }).click();
   const chooser = page.waitForEvent("filechooser");
@@ -301,10 +303,19 @@ test("keeps the printed Kinder format and restores the recipient's video and sou
   await expect(page.getByRole("button", { name: "2×", exact:true })).toHaveAttribute("aria-pressed","true",{timeout:30000});
   await page.getByRole("button", { name: "Фото", exact: true }).click();
   await expect(page.locator(".gift-model-surface")).toBeVisible();
-  await page.getByRole("button", {name:"Размещение"}).click();
+  await page.getByRole("button",{name:/Повернуть (горизонтально|вертикально)/}).click();
+  await expect(page.locator(".gift-frame-window")).toHaveAttribute("data-turned","true",{timeout:30000});
+  await page.getByRole("button", {name:"Уменьшить видео"}).click();
+  await expect(page.getByLabel("Ширина видео")).toHaveValue("0.8");
+  await page.getByRole("button", {name:"Увеличить видео"}).click();
+  await page.getByRole("button", {name:"Редактировать"}).click();
   await page.getByLabel("Переместить видео").press("ArrowLeft");
   await expect(page.locator(".gift-frame-film")).toHaveCSS("left", /px/);
   await page.getByLabel("Ширина видео").fill("0.52");
+  await page.getByRole("button", {name:"Назад",exact:true}).click();
+  await expect(page.getByLabel("Ширина видео")).toHaveValue("1");
+  await page.getByRole("button", {name:"Вперёд",exact:true}).click();
+  await expect(page.getByLabel("Ширина видео")).toHaveValue("0.52");
   for (const width of [319, 390, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

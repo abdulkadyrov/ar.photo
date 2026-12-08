@@ -3,12 +3,14 @@ import { drawGiftModel } from "../../admin/renderGiftMockup";
 import type { GiftViewport } from "./postcardBuyerApi";
 
 export function GiftModelPreview({
+  rotateSource,
   artwork,
   video,
   viewport,
   format,
   widthMm,
 }: {
+  rotateSource: boolean;
   artwork: string;
   video: RefObject<HTMLVideoElement | null>;
   viewport: GiftViewport;
@@ -34,20 +36,16 @@ export function GiftModelPreview({
       if (player!.readyState >= 2 && player!.videoWidth) {
         const dw = viewport.width * w,
           dh = viewport.height * h;
-        const scale = Math.max(dw / player!.videoWidth, dh / player!.videoHeight);
-        const sw = dw / scale,
-          sh = dh / scale;
-        paint!.drawImage(
-          player!,
-          (player!.videoWidth - sw) / 2,
-          (player!.videoHeight - sh) / 2,
-          sw,
-          sh,
-          viewport.x * w,
-          viewport.y * h,
-          dw,
-          dh,
-        );
+        const scale = rotateSource
+          ? Math.min(dh / player!.videoWidth, dw / player!.videoHeight)
+          : Math.min(dw / player!.videoWidth, dh / player!.videoHeight);
+        const width = player!.videoWidth * scale,
+          height = player!.videoHeight * scale;
+        paint!.save();
+        paint!.translate(viewport.x * w + dw / 2, viewport.y * h + dh / 2);
+        if (rotateSource) paint!.rotate(-Math.PI / 2);
+        paint!.drawImage(player!, -width / 2, -height / 2, width, height);
+        paint!.restore();
       }
       drawGiftModel(ctx!, texture, /cola|кола|бутыл/i.test(format) ? "bottle" : "box", w / h, widthMm || 80);
       if (!player!.paused && !player!.ended) frame = requestAnimationFrame(render);
@@ -66,7 +64,7 @@ export function GiftModelPreview({
       cancelAnimationFrame(frame);
       events.forEach((event) => player.removeEventListener(event, render));
     };
-  }, [artwork, video, viewport, format, widthMm]);
+  }, [artwork, video, viewport, format, widthMm, rotateSource]);
   return (
     <canvas
       ref={surface}

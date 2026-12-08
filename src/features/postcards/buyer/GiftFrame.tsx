@@ -1,5 +1,15 @@
 import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
-import { Maximize2, Minimize2, Pause, Play } from "lucide-react";
+import {
+  RectangleHorizontal,
+  RectangleVertical,
+  Pencil,
+  ZoomIn,
+  ZoomOut,
+  Maximize2,
+  Minimize2,
+  Pause,
+  Play,
+} from "lucide-react";
 import type { GiftViewport } from "./postcardBuyerApi";
 import "./giftFrame.css";
 import { GiftModelPreview } from "./GiftModelPreview";
@@ -7,6 +17,9 @@ import { GiftModelPreview } from "./GiftModelPreview";
 const clamp = (value: number, max: number) => Math.round(Math.max(0, Math.min(value, max)) * 1000) / 1000;
 
 type Props = {
+  rotateSource?: boolean;
+  turned?: boolean;
+  onTurn?: (turned: boolean) => void;
   format?: string;
   widthMm?: number;
   artwork?: string | null;
@@ -19,8 +32,23 @@ type Props = {
   onError?: () => void;
 };
 
-export function GiftFrame({ format, widthMm, artwork, source, viewport, onViewport, videoRef, onTime, onReady, onError }: Props) {
+export function GiftFrame({
+  rotateSource = false,
+  turned = false,
+  onTurn,
+  format,
+  widthMm,
+  artwork,
+  source,
+  viewport,
+  onViewport,
+  videoRef,
+  onTime,
+  onReady,
+  onError,
+}: Props) {
   const [adjusting, setAdjusting] = useState(false);
+  const [landscape, setLandscape] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const expandButton = useRef<HTMLButtonElement>(null);
@@ -42,8 +70,8 @@ export function GiftFrame({ format, widthMm, artwork, source, viewport, onViewpo
     const g = gesture.current;
     const rect = box.current?.getBoundingClientRect();
     if (!rect || !g || g.id !== e.pointerId || !onViewport) return;
-    const dx = (e.clientX - g.x) / rect.width;
-    const dy = (e.clientY - g.y) / rect.height;
+    const dx = turned ? (e.clientY - g.y) / rect.height : (e.clientX - g.x) / rect.width;
+    const dy = turned ? (g.x - e.clientX) / rect.width : (e.clientY - g.y) / rect.height;
     const v = g.start;
     onViewport(
       g.resize
@@ -57,88 +85,157 @@ export function GiftFrame({ format, widthMm, artwork, source, viewport, onViewpo
   }
   const content = (
     <div className="gift-frame-preview">
-      {format && artwork && !adjusting && <GiftModelPreview artwork={artwork} format={format} widthMm={widthMm} viewport={viewport} video={video} />}
-      <div className="gift-frame-board" data-model={Boolean(format && artwork && !adjusting)} ref={box}>
-        {artwork && <img src={artwork} alt="Макет подарка" draggable={false} />}
-        <div
-          className="gift-frame-film"
-          data-editable={Boolean(onViewport)}
-          style={{
-            left: viewport.x * 100 + "%",
-            top: viewport.y * 100 + "%",
-            width: viewport.width * 100 + "%",
-            height: viewport.height * 100 + "%",
-          }}
-        >
-          <video
-            ref={video}
-            src={source}
-            playsInline
-            preload="metadata"
-            aria-label="Предпросмотр монтажа"
-            onLoadedMetadata={(e) => {
-              if (Number.isFinite(e.currentTarget.duration))
-                e.currentTarget.currentTime = Math.min(0.06, e.currentTarget.duration / 2);
-            }}
-            onLoadedData={() => {
-              setFailed(false);
-              onReady?.();
-            }}
-            onError={() => {
-              setFailed(true);
-              onError?.();
-            }}
-            onTimeUpdate={(e) => onTime?.(e.currentTarget.currentTime)}
-            onPlay={() => setPlaying(true)}
-            onPause={() => setPlaying(false)}
-            onEmptied={() => setPlaying(false)}
-          />
-          {onViewport && (
-            <>
-              <button
-                type="button"
-                className="gift-frame-move"
-                aria-label="Переместить видео"
-                onPointerDown={(e) => start(e, false)}
-                onPointerMove={move}
-                onLostPointerCapture={() => {
-                  gesture.current = null;
-                }}
-                onKeyDown={(e) => {
-                  const shift = {
-                    ArrowLeft: [-0.01, 0],
-                    ArrowRight: [0.01, 0],
-                    ArrowUp: [0, -0.01],
-                    ArrowDown: [0, 0.01],
-                  }[e.key];
-                  if (shift) {
-                    e.preventDefault();
-                    onViewport({
-                      ...viewport,
-                      x: clamp(viewport.x + shift[0], 1 - viewport.width),
-                      y: clamp(viewport.y + shift[1], 1 - viewport.height),
-                    });
-                  }
-                }}
-              />
-              <button
-                type="button"
-                tabIndex={-1}
-                aria-label="Потянуть за угол видео"
-                className="gift-frame-resize"
-                onPointerDown={(e) => start(e, true)}
-                onPointerMove={move}
-                onLostPointerCapture={() => {
-                  gesture.current = null;
-                }}
-              />
-            </>
+      <div className="gift-frame-window" data-turned={turned}>
+        <div className="gift-frame-scene">
+          {format && artwork && !adjusting && (
+            <GiftModelPreview
+              rotateSource={rotateSource}
+              artwork={artwork}
+              format={format}
+              widthMm={widthMm}
+              viewport={viewport}
+              video={video}
+            />
           )}
+          <div className="gift-frame-board" data-model={Boolean(format && artwork && !adjusting)} ref={box}>
+            {artwork && (
+              <img
+                src={artwork}
+                onLoad={(e) => setLandscape(e.currentTarget.naturalWidth > e.currentTarget.naturalHeight)}
+                alt="Макет подарка"
+                draggable={false}
+              />
+            )}
+            <div
+              className="gift-frame-film"
+              data-editable={Boolean(onViewport)}
+              style={{
+                left: viewport.x * 100 + "%",
+                top: viewport.y * 100 + "%",
+                width: viewport.width * 100 + "%",
+                height: viewport.height * 100 + "%",
+              }}
+            >
+              <video
+                data-rotate={rotateSource}
+                ref={video}
+                src={source}
+                playsInline
+                preload="metadata"
+                aria-label="Предпросмотр монтажа"
+                onLoadedMetadata={(e) => {
+                  if (Number.isFinite(e.currentTarget.duration))
+                    e.currentTarget.currentTime = Math.min(0.06, e.currentTarget.duration / 2);
+                }}
+                onLoadedData={() => {
+                  setFailed(false);
+                  onReady?.();
+                }}
+                onError={() => {
+                  setFailed(true);
+                  onError?.();
+                }}
+                onTimeUpdate={(e) => onTime?.(e.currentTarget.currentTime)}
+                onPlay={() => setPlaying(true)}
+                onPause={() => setPlaying(false)}
+                onEmptied={() => setPlaying(false)}
+              />
+              {onViewport && (
+                <>
+                  <button
+                    type="button"
+                    className="gift-frame-move"
+                    aria-label="Переместить видео"
+                    onPointerDown={(e) => start(e, false)}
+                    onPointerMove={move}
+                    onLostPointerCapture={() => {
+                      gesture.current = null;
+                    }}
+                    onKeyDown={(e) => {
+                      const shift = {
+                        ArrowLeft: [-0.01, 0],
+                        ArrowRight: [0.01, 0],
+                        ArrowUp: [0, -0.01],
+                        ArrowDown: [0, 0.01],
+                      }[e.key];
+                      if (shift) {
+                        e.preventDefault();
+                        onViewport({
+                          ...viewport,
+                          x: clamp(viewport.x + shift[0], 1 - viewport.width),
+                          y: clamp(viewport.y + shift[1], 1 - viewport.height),
+                        });
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    aria-label="Потянуть за угол видео"
+                    className="gift-frame-resize"
+                    onPointerDown={(e) => start(e, true)}
+                    onPointerMove={move}
+                    onLostPointerCapture={() => {
+                      gesture.current = null;
+                    }}
+                  />
+                </>
+              )}
+            </div>
+          </div>
         </div>
       </div>
       <div className="gift-frame-controls">
-        {format && artwork && onViewport && <button className="gift-frame-play" type="button" onClick={() => setAdjusting(!adjusting)}>{adjusting ? "На подарке" : "Размещение"}</button>}
+        {onViewport && (
+          <>
+            {[
+              { factor: 0.8, Icon: ZoomOut, label: "Уменьшить видео" },
+              { factor: 1.25, Icon: ZoomIn, label: "Увеличить видео" },
+            ].map(({ factor, Icon, label }) => (
+              <button
+                type="button"
+                key={label}
+                aria-label={label}
+                title={label}
+                disabled={
+                  factor > 1
+                    ? viewport.width >= 1 && viewport.height >= 1
+                    : viewport.width <= 0.08 && viewport.height <= 0.08
+                }
+                onClick={() => {
+                  const width = Math.min(1, Math.max(0.08, viewport.width * factor));
+                  const height = Math.min(1, Math.max(0.08, viewport.height * factor));
+                  onViewport({
+                    width,
+                    height,
+                    x: clamp(viewport.x + (viewport.width - width) / 2, 1 - width),
+                    y: clamp(viewport.y + (viewport.height - height) / 2, 1 - height),
+                  });
+                }}
+              >
+                <Icon size={16} />
+              </button>
+            ))}
+          </>
+        )}
+        {onTurn && (
+          <button
+            type="button"
+            aria-label={landscape !== turned ? "Повернуть вертикально" : "Повернуть горизонтально"}
+            title={landscape !== turned ? "Повернуть вертикально" : "Повернуть горизонтально"}
+            onClick={() => onTurn(!turned)}
+          >
+            {landscape !== turned ? <RectangleVertical size={17} /> : <RectangleHorizontal size={17} />}
+          </button>
+        )}
+        {format && artwork && onViewport && (
+          <button className="gift-frame-play" type="button" onClick={() => setAdjusting(!adjusting)}>
+            <Pencil size={15} />
+            {adjusting ? "Готово" : "Редактировать"}
+          </button>
+        )}
         <button
+          aria-label={playing ? "Пауза" : "Посмотреть результат"}
           className="gift-frame-play"
           type="button"
           onClick={() => {
@@ -146,7 +243,7 @@ export function GiftFrame({ format, widthMm, artwork, source, viewport, onViewpo
             else void video.current?.play().catch(() => setFailed(true));
           }}
         >
-          {playing ? <Pause size={16} /> : <Play size={16} />} {playing ? "Пауза" : "Посмотреть результат"}
+          {playing ? <Pause size={16} /> : <Play size={16} />}
         </button>
         <button
           type="button"

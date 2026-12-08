@@ -1,6 +1,7 @@
+import { fitGiftViewport } from "./buyer/fitGiftViewport";
 import { getPublicRuntimeConfig } from "../../shared/config/env";
 import "./gift.css";
-import { Crown, ImagePlus } from "lucide-react";
+import { Crown, ImagePlus, Upload, SkipForward, Pencil } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams, useLocation } from "react-router-dom";
@@ -368,7 +369,7 @@ function GiftEditor({
       card.public_token,
       token,
       "full",
-      { ...video, metadata: { ...video.metadata, viewport } },
+      { ...video, metadata: { ...video.metadata, viewport: await fitGiftViewport(viewport, preview, video.metadata) } },
       JSON.stringify([video.metadata.sha256, "full", viewport]),
       pendingUpload,
       signal,
@@ -512,6 +513,10 @@ function GiftEditor({
         <div hidden={!videoNow}>
           <Suspense fallback={<p role="status">Открываем редактор видео…</p>}>
             <PartnerGiftVideo
+              actions={<>
+                <button type="button" aria-label={error ? "Повторить загрузку видео" : "Загрузить видео"} disabled={busy || preparing || !consent || !video} onClick={() => void save()}><Upload size={18}/>{busy ? "Отправка…" : error ? "Повторить" : "Загрузить"}</button>
+                <button type="button" disabled={busy || preparing || markerSaved} onClick={() => {setError(""); setVideoNow(false); window.scrollTo(0,0);}}><SkipForward size={18}/>Пропустить</button>
+              </>}
               permission={consentField}
               format={format} widthMm={width}
                       artwork={preview}
@@ -655,20 +660,6 @@ function GiftEditor({
               {canManage && videoPicker}
               {canManage && videoNow && (
                 <>
-                  <Button disabled={busy || preparing || !consent || !video} onClick={() => void save()}>
-                    {busy ? "Загружаем…" : error ? "Повторить загрузку видео" : "Загрузить видео"}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    disabled={busy || preparing || markerSaved}
-                    onClick={() => {
-                      setError("");
-                      setVideoNow(false);
-                      window.scrollTo(0, 0);
-                    }}
-                  >
-                    Пропустить
-                  </Button>
                   <p className="gift-later">Видео можно добавить позже по QR.</p>
                   {uploadProgress !== null && <p role="status">Загружаем видео: {uploadProgress}%</p>}
                 </>
@@ -715,14 +706,14 @@ function GiftEditor({
               {consentField}
               <button
                 type="button"
-                className="gift-upload"
+                className={file ? "gift-upload-done" : "gift-upload"}
                 data-locked={!consent}
                 onClick={() => (consent ? document.getElementById("gift-image-file")?.click() : remindConsent())}
               >
-                <ImagePlus aria-hidden="true" size={26} />
+                {file ? <><img src={preview || undefined} alt="" hidden={!preview}/><strong>{file.name}</strong><span><Pencil size={15}/>Заменить</span></> : <><ImagePlus aria-hidden="true" size={26} />
                 <strong>Готовое изображение</strong>
-                <small>{file?.name || "JPEG, PNG или WebP"}</small>
-                <span>{file ? "Заменить изображение" : "Выбрать изображение"}</span>
+                <small>JPEG, PNG или WebP</small>
+                <span>Выбрать изображение</span></>}
               </button>
               <input
                 hidden

@@ -11,7 +11,7 @@ export default function PartnerGiftVideo({
   format, widthMm, artwork,
   viewport,
   onViewport,
-  permission,
+  permission, actions,
   disabled,
   limits,
   onPrepared,
@@ -24,6 +24,7 @@ export default function PartnerGiftVideo({
   viewport: GiftViewport;
   onViewport: (value: GiftViewport) => void;
   permission: React.ReactNode;
+  actions: React.ReactNode;
   disabled: boolean;
   limits: { maxVideoBytes: number; maxVideoSeconds: number };
   onPrepared: (video: PreparedGiftVideo) => void;
@@ -43,7 +44,7 @@ export default function PartnerGiftVideo({
     },
     [preview],
   );
-  async function prepare(input: File | GiftClip, audio: GiftSound | "original", speed = 1) {
+  async function prepare(input: File | GiftClip, audio: GiftSound | "original", speed = 1, quarterTurn = false) {
     if (!consent || disabled || operation.current) return false;
     const controller = new AbortController();
     operation.current = controller;
@@ -58,7 +59,7 @@ export default function PartnerGiftVideo({
         limits,
         controller.signal,
         setProgress,
-        { speed },
+        { speed, quarterTurn },
       );
       if (!(input instanceof File)) recordGiftUse(input);
       else if (audio !== "original" && "clip" in audio) recordGiftUse(audio.clip);
@@ -83,7 +84,7 @@ export default function PartnerGiftVideo({
         format={format} widthMm={widthMm} artwork={artwork}
         viewport={viewport}
         onViewport={onViewport}
-        permission={permission}
+        permission={permission} actions={actions}
         editing={editing}
         setEditing={setEditing}
         clip={clip}

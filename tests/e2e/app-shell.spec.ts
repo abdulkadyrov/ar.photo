@@ -445,7 +445,7 @@ test("publishes the completed AR workflow and rotates a printable QR", async ({ 
     buffer: Buffer.from(markerBase64, "base64"),
   });
   await expect(page.getByText("Маркер загружен", { exact: true })).toBeVisible();
-  await workflowFileInputs.nth(1).setInputFiles("test-assets/fixtures/h264-aac.mp4");
+  await page.getByRole("region", {name:"Каталог видео"}).getByRole("button", {name:"Выбрать ролик Под луной"}).click();
   await expect(page.getByText("Видео загружено", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Сохранить изменения", exact: true }).click();
 

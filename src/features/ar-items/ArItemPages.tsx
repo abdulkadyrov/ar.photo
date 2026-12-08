@@ -24,7 +24,7 @@ import {
   Timer,
   Upload,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode, type MouseEvent } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode, type MouseEvent } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AppShell } from "../../app/layout/AppShell";
@@ -40,6 +40,8 @@ import { analyzeMarkerFile, type MarkerQualityResult } from "./markerQuality";
 import { captureWorkspaceOrigin, rememberWorkspaceFocus, useWorkspaceBack } from "./itemNavigation";
 import { formatProcessingDuration, getProcessingTiming } from "./processingTiming";
 import "./ArItemPages.css";
+
+const ArVideoLibrary = lazy(() => import("./ArVideoLibrary"));
 
 const catalogRepository = getCatalogRepository();
 const mediaRepository = getMediaRepository();
@@ -1501,6 +1503,7 @@ function MediaStep({
   onSelect: (id: string) => void;
   onUpload: (file?: File) => void;
 }) {
+  const [showCatalog, setShowCatalog] = useState(!selectedId);
   const marker = kind === "marker";
   const selected = assets.find((asset) => asset.id === selectedId);
   return (
@@ -1514,10 +1517,11 @@ function MediaStep({
           />
         </div>
       ) : null}
-      <details open={!selected} className="rounded-xl border border-line p-3">
+      <details open={!selected} onToggle={e => setShowCatalog(e.currentTarget.open)} className="rounded-xl border border-line p-3">
         <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-primary">
           {selected ? (marker ? "Заменить фото" : "Заменить видео") : marker ? "Добавить фото" : "Добавить видео"}
         </summary>
+        {!marker && showCatalog && <Suspense fallback={<p>Открываем каталог…</p>}><ArVideoLibrary onUpload={onUpload} disabled={Boolean(uploadState)}/></Suspense>}
         <div className="rounded-2xl border border-dashed border-primary/40 bg-primary/5 p-5 text-center">
           <span className="metric-icon mx-auto">{marker ? <ImageIcon size={22} /> : <FileVideo2 size={22} />}</span>
           <h3 className="mt-3 font-semibold">

@@ -7,7 +7,7 @@ export async function prepareGiftVideo(
   limits: { maxVideoBytes: number; maxVideoSeconds: number },
   signal: AbortSignal,
   progress: (value: number) => void,
-  options: { frame?: File; speed?: number; volume?: number; mixOriginal?: boolean } = {},
+  options: { quarterTurn?: boolean; frame?: File; speed?: number; volume?: number; mixOriginal?: boolean } = {},
 ) {
   const source = input instanceof File ? input : await loadGiftMedia(input, "mp4", signal);
   const maxBytes = Math.min(limits.maxVideoBytes, postcardVideoMaxBytes);
@@ -17,7 +17,7 @@ export async function prepareGiftVideo(
   const speed = options.speed ?? 1;
   if (original.durationSeconds / speed > limits.maxVideoSeconds + 0.05)
     throw new Error("С такой скоростью видео превысит допустимую длительность.");
-  if (soundtrack || options.frame || speed !== 1) {
+  if (soundtrack || options.frame || options.quarterTurn || speed !== 1) {
     const music =
       soundtrack && ("file" in soundtrack ? soundtrack.file : await loadGiftMedia(soundtrack.clip, "m4a", signal));
     const { mixGiftVideo } = await import("./mixGiftVideo");
@@ -29,6 +29,7 @@ export async function prepareGiftVideo(
       signal,
       options.mixOriginal ?? false,
       speed,
+      options.quarterTurn,
     );
   }
   const edited = file === source ? original : await inspectBuyerVideo(file, inputLimits, signal);

@@ -1,4 +1,5 @@
-import { GiftClipPicker, GiftRecipientEditor } from "./GiftRecipientEditor";
+import { fitGiftViewport } from "./fitGiftViewport";
+import { GiftCatalogButton, GiftRecipientEditor } from "./GiftRecipientEditor";
 import { GiftFrame } from "./GiftFrame";
 import { defaultGiftViewport } from "./postcardBuyerApi";
 import { GiftMediaCatalog } from "./GiftMediaCatalog";
@@ -186,6 +187,7 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
     input?: File | GiftClip,
     audioChoice: GiftSound | "original" | "previous" | undefined = sound,
     speed = 1,
+    quarterTurn = false,
   ) => {
     const keepCurrentAudio = audioChoice === "previous";
     let soundtrack = typeof audioChoice === "object" ? audioChoice : undefined;
@@ -209,7 +211,7 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
         file: prepared,
         metadata,
       } = await prepareGiftVideo(input, soundtrack, snapshot.limits, controller.signal, setCompressionProgress, {
-        frame, speed,
+        frame, speed, quarterTurn,
         volume: keepCurrentAudio ? 1 : volume,
         mixOriginal: !keepCurrentAudio && mixOriginal,
       });
@@ -262,7 +264,7 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
         publicToken,
         editToken,
         mode,
-        snapshot.card.giftFormat ? { ...picked, metadata: { ...picked.metadata, viewport } } : picked,
+        snapshot.card.giftFormat ? { ...picked, metadata: { ...picked.metadata, viewport: await fitGiftViewport(viewport, snapshot.previewImageUrl, picked.metadata) } } : picked,
         inputKey,
         pendingUpload,
         controller.signal,
@@ -727,7 +729,7 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
                         </Button>
                       </form>
                       {!giftFormat && <p className="postcard-buyer-hint">Код — на вкладыше. Регистрация не нужна.</p>}
-                      {giftFormat && <GiftClipPicker clip={selectedClip} select={setSelectedClip} />}
+                      {giftFormat && <GiftCatalogButton clip={selectedClip} select={setSelectedClip} />}
                     </section>
                   ) : (
                     <section className="postcard-buyer-panel">

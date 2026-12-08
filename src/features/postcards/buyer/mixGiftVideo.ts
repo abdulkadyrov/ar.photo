@@ -7,8 +7,9 @@ export async function mixGiftVideo(
   signal: AbortSignal,
   mixOriginal = true,
   speed = 1,
+  quarterTurn = false,
 ) {
-  if (music && !frame && !mixOriginal && volume === 1 && speed === 1) {
+  if (!quarterTurn && music && !frame && !mixOriginal && volume === 1 && speed === 1) {
     const { replaceGiftAudio } = await import("./replaceGiftAudio");
     const result = await replaceGiftAudio(file, music, signal);
     if (result) return result;
@@ -55,6 +56,7 @@ export async function mixGiftVideo(
     const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
     canvas.width = Math.max(2, Math.round((video.videoWidth * scale) / 2) * 2);
     canvas.height = Math.max(2, Math.round((video.videoHeight * scale) / 2) * 2);
+    if (quarterTurn) [canvas.width, canvas.height] = [canvas.height, canvas.width];
     const overlay = new Image();
     if (frame) {
       overlay.src = local(frame);
@@ -62,7 +64,13 @@ export async function mixGiftVideo(
     }
     const draw = canvas.getContext("2d")!;
     const paint = () => {
-      draw.drawImage(video, 0, 0, canvas.width, canvas.height);
+      if (quarterTurn) {
+        draw.save();
+        draw.translate(0, canvas.height);
+        draw.rotate(-Math.PI / 2);
+        draw.drawImage(video, 0, 0, canvas.height, canvas.width);
+        draw.restore();
+      } else draw.drawImage(video, 0, 0, canvas.width, canvas.height);
       if (frame) draw.drawImage(overlay, 0, 0, canvas.width, canvas.height);
       raf = requestAnimationFrame(paint);
     };

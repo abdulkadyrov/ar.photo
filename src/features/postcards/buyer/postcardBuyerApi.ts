@@ -47,7 +47,7 @@ export const buyerSnapshotSchema = z.object({
 });
 export type BuyerSnapshot = z.infer<typeof buyerSnapshotSchema>;
 export type GiftViewport = z.infer<typeof frameSchema>;
-export const defaultGiftViewport: GiftViewport = { x: 0.2, y: 0.15, width: 0.6, height: 0.7 };
+export const defaultGiftViewport: GiftViewport = { x: 0, y: 0, width: 1, height: 1 };
 export type BuyerVideoMetadata = {
   viewport?: GiftViewport;
   name: string;

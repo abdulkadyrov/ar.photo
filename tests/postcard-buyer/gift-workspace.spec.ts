@@ -253,6 +253,7 @@ test("partner keeps the selected soundtrack and retries video on the same printe
   await expect(page.getByRole("button", { name: "Повторить подготовку PDF" })).toBeVisible();
   await page.getByText("Добавить видео сейчас", { exact: true }).click();
   await page.getByRole("checkbox", { name: /Подтверждаю право/ }).check();
+  await page.getByRole("button", { name: "Каталог", exact:true }).click();
   await page.getByRole("button", { name: "Тёплые пожелания", exact: true }).click();
   await page.getByRole("button", { name: "Продолжить в редакторе" }).click();
   await page.getByRole("button", { name: "Видео", exact:true }).click();
@@ -289,7 +290,16 @@ test("partner adds a whole catalog video to a previously printed gift", async ({
   await expect(page.getByRole("heading", { name: "Готовая наклейка" })).toBeVisible();
   await page.getByRole("button", { name: "Добавить видео сейчас" }).click();
   await page.getByRole("checkbox", { name: /Подтверждаю право/ }).check();
+  await page.getByRole("button", { name: "Каталог", exact:true }).click();
+  await expect(page.getByRole("dialog",{name:"Каталог материалов"})).toBeVisible();
   await page.getByRole("button", { name: "Под луной", exact: true }).click();
+  await expect(page.getByRole("dialog",{name:"Каталог материалов"})).toHaveCount(0);
+  await page.setViewportSize({width:389,height:604});
+  const actions = page.locator(".gift-action-strip > button");
+  const tops = await actions.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
+  expect(tops).toHaveLength(4);
+  expect(new Set(tops).size).toBe(1);
+  await page.screenshot({fullPage:true, path:test.info().outputPath("partner-actions-389.png")});
   await page.getByRole("button", { name: "Продолжить в редакторе" }).click();
   await expect(page.locator(".gift-recipient-track").nth(1)).toContainText("Под луной");
   await page.getByRole("button", { name: "Загрузить видео", exact: true }).click();
@@ -476,7 +486,7 @@ async function checkGiftVideoGrid(page: Page, title: string) {
   expect(bounds[0].width / bounds[0].height).toBeCloseTo(4 / 3, 1);
   expect(bounds[1].right).toBeLessThanOrEqual(page.viewportSize()!.width);
   await expect(card.getByRole("button", { name: /Открыть полностью/ })).toHaveCount(0);
-  await card.getByRole("button", { name: "Выбрать ролик " + title }).click();
+  await expect(card.getByRole("button", { name: "Выбрать ролик " + title })).toBeVisible();
   await page.getByRole("region", { name: "Шаблоны видео" }).screenshot({
     path: test.info().outputPath("gift-clip-picker-" + page.viewportSize()!.width + ".png"),
   });
@@ -646,6 +656,7 @@ test("administrator uploads video and music for partner and anonymous recipient 
     await partner.getByRole("button", { name: "Добавить видео сейчас" }).click();
     await partner.getByRole("checkbox", { name: /Подтверждаю право/ }).check();
     const clip = partner.getByRole("button", { name: titleVideo, exact: true });
+    await partner.getByRole("button",{name:"Каталог",exact:true}).click();
     await expect(clip).toBeVisible();
     await checkGiftVideoGrid(partner, titleVideo);
     await clip.click();
@@ -660,6 +671,7 @@ test("administrator uploads video and music for partner and anonymous recipient 
     await recipient.goto("./card/" + token);
     await expect(recipient.getByRole("heading", { name: "Kinder", exact: true })).toBeVisible();
     const track = recipient.getByRole("button", { name: titleAudio, exact: true });
+    await recipient.getByRole("button",{name:"Каталог",exact:true}).click();
     await expect(track).toBeVisible();
     await checkGiftVideoGrid(recipient, titleVideo);
     const audioPath = rows.find(row => row.title === titleAudio)!.path;
