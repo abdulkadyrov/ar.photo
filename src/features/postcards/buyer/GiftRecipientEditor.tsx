@@ -34,12 +34,28 @@ export function GiftClipPicker({
 
   children?: ReactNode;
 }) {
-  const { items, failed, retry } = useGiftLibrary();
+  const { items, groups, failed, retry } = useGiftLibrary();
+  const [group, setGroup] = useState("all");
+  const [orientation, setOrientation] = useState("all");
+  const visible = items.filter(item => (group === "all" || (item.groupId ?? "none") === group)
+    && (orientation === "all" || item.orientation === orientation));
   return (
     <section className="gift-recipient-picker" aria-label="Шаблоны видео">
       <h2>Выберите ролик или музыку</h2>
+      <div className="gift-picker-filters">
+        <label>Группа<select aria-label="Группа" value={group} onChange={event => setGroup(event.target.value)}>
+          <option value="all">Все группы</option>
+          {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+          <option value="none">Без группы</option>
+        </select></label>
+        <label>Ориентация<select aria-label="Ориентация" value={orientation} onChange={event => setOrientation(event.target.value)}>
+          <option value="all">Любая</option><option value="portrait">Вертикальная</option>
+          <option value="landscape">Горизонтальная</option><option value="square">Квадратная</option>
+        </select></label>
+      </div>
+      {!visible.length && !failed && <p role="status">По этим фильтрам материалов нет.</p>}
       <div className="gift-recipient-clips">
-        {items.map((item) => (
+        {visible.map((item) => (
             <article
               key={item.id}
               aria-label={item.title}
@@ -234,6 +250,7 @@ export function GiftRecipientEditor({
   const [tool, setTool] = useState(placement ? "Фото" : "Видео");
   const [collapsed, setCollapsed] = useState(false);
   const [dragDistance, setDragDistance] = useState(0);
+  const didSwipe = useRef(false);
   const swipeStart = useRef<{x:number; y:number} | null>(null);
   const [catalog, setCatalog] = useState(initialCatalog);
   const [turned, setTurned] = useState(false);
@@ -515,9 +532,10 @@ export function GiftRecipientEditor({
             style={dragDistance ? {transform:`translateY(${dragDistance}px)`} : undefined}>
           <button type="button" className="gift-drawer-handle" aria-expanded={!collapsed}
             aria-label={collapsed ? "Развернуть предпросмотр" : "Свернуть панель предпросмотра"}
-            onClick={event => { if (event.detail === 0) setCollapsed(!collapsed); }}
+            onClick={event => { if (!didSwipe.current || event.detail === 0) setCollapsed(value => !value); didSwipe.current = false; }}
             onPointerDown={event => {
               if (!event.isPrimary || event.button !== 0) return;
+              didSwipe.current = false;
               event.currentTarget.setPointerCapture(event.pointerId);
               swipeStart.current = {x:event.clientX,y:event.clientY};
             }}
@@ -529,9 +547,12 @@ export function GiftRecipientEditor({
             onPointerUp={event => {
               if (!swipeStart.current || !event.isPrimary) return;
               const delta = event.clientY - swipeStart.current.y;
-              if (Math.abs(delta)>32 && Math.abs(delta)>Math.abs(event.clientX-swipeStart.current.x)) setCollapsed(delta>0);
+              if (Math.abs(delta) >= 20 && Math.abs(delta) > Math.abs(event.clientX - swipeStart.current.x)) {
+                didSwipe.current = true;
+                setCollapsed(delta > 0);
+              }
             }}
-            onLostPointerCapture={() => {swipeStart.current=null; setDragDistance(0);}}><i aria-hidden="true" />{collapsed && "Предпросмотр"}</button>
+            onLostPointerCapture={event => {if (event.target === event.currentTarget) { swipeStart.current=null; setDragDistance(0); }}}><i aria-hidden="true" />{collapsed && "Предпросмотр"}</button>
           {clip.kind === "video" && (
             <GiftFrame
               key={clip.id}

@@ -3,13 +3,15 @@ export type GiftClip = {
   title: string;
   category: string;
   kind: "video" | "audio";
+  groupId?: string | null;
+  orientation?: "portrait" | "landscape" | "square" | null;
   cover?: string;
   url?: string;
   path?: string;
 };
 export const collection: GiftClip[] = [
-  { id: "moon", title: "Под луной", category: "Романтика", kind: "video", cover: "love-moon" },
-  { id: "wishes", title: "Тёплые пожелания", category: "Поздравления", kind: "video", cover: "march-8" },
+  { id: "moon", title: "Под луной", category: "Романтика", kind: "video", orientation: "portrait", cover: "love-moon" },
+  { id: "wishes", title: "Тёплые пожелания", category: "Поздравления", kind: "video", orientation: "portrait", cover: "march-8" },
 ];
 export type GiftSound = { title: string; file: File } | { title: string; clip: GiftClip };
 export const catalogMediaUrl = (clip: GiftClip, format: "mp4" | "m4a") =>

@@ -169,6 +169,7 @@ async function giftApi(page: Page, alreadyPrinted: boolean, markerWidth = 1800) 
         return json({ isSuperadmin: false, mfaVerified: false });
       case "get_account_entitlements":
         return json(entitlements(state.attachments));
+      case "gift_library_groups":
       case "gift_library":
         return json([]);
       case "gift_catalog_list":
@@ -325,11 +326,16 @@ test("partner adds a whole catalog video to a previously printed gift", async ({
   await page.mouse.move(grip.x+12,grip.y+84,{steps:5});
   await page.mouse.up();
   await expect(actions.first()).toBeHidden();
+  await page.getByRole("button", {name:"Развернуть предпросмотр",exact:true}).click();
+  await expect(actions.first()).toBeVisible();
+  await handle.click();
+  await expect(actions.first()).toBeHidden();
   const folded = (await page.getByRole("button",{name:"Развернуть предпросмотр",exact:true}).boundingBox())!;
-  await page.mouse.move(folded.x+12,folded.y+12);
-  await page.mouse.down();
-  await page.mouse.move(folded.x+12,folded.y-60,{steps:5});
-  await page.mouse.up();
+  const touch = await page.context().newCDPSession(page);
+  const x = folded.x + folded.width / 2;
+  await touch.send("Input.dispatchTouchEvent", {type:"touchStart",touchPoints:[{x,y:folded.y+12}]});
+  await touch.send("Input.dispatchTouchEvent", {type:"touchMove",touchPoints:[{x,y:folded.y-48}]});
+  await touch.send("Input.dispatchTouchEvent", {type:"touchEnd",touchPoints:[]});
   await expect(actions.first()).toBeVisible();
   await page.screenshot({fullPage:true, path:test.info().outputPath("partner-actions-389.png")});
   await page.getByRole("button", { name: "Продолжить в редакторе" }).click();
@@ -545,7 +551,11 @@ async function checkGiftVideoGrid(page: Page, title: string) {
   expect(bounds[0].width).toBeCloseTo(bounds[1].width, 0);
   expect(bounds[0].width / bounds[0].height).toBeCloseTo(4 / 3, 1);
   expect(bounds[1].right).toBeLessThanOrEqual(page.viewportSize()!.width);
-  await expect(card.getByRole("button", { name: /Открыть полностью/ })).toHaveCount(0);
+  await card.getByRole("button", { name: /Открыть полностью/ }).click();
+  const dialog = card.getByRole("dialog", {name:title});
+  await expect(dialog).toBeVisible();
+  expect(await dialog.boundingBox()).toMatchObject({ x:0, y:0, ...page.viewportSize() });
+  await dialog.getByRole("button", {name:"Закрыть полный экран"}).click();
   await expect(card.getByRole("button", { name: "Выбрать ролик " + title })).toBeVisible();
   await page.getByRole("region", { name: "Шаблоны видео" }).screenshot({
     path: test.info().outputPath("gift-clip-picker-" + page.viewportSize()!.width + ".png"),
@@ -695,6 +705,13 @@ test("administrator uploads video and music for partner and anonymous recipient 
       return video.videoWidth > 0 && !video.seeking && video.paused && video.readyState >= 2 && video.currentTime > 0;
     }),
   )).toBe(true);
+  await savedCard.getByRole("button",{name:"Изменить " + titleVideo}).click();
+  await savedCard.getByRole("textbox",{name:"Название"}).fill(titleVideo + " 2");
+  await savedCard.getByRole("button",{name:"Сохранить",exact:true}).click();
+  const renamed = catalog.getByRole("listitem").filter({has:admin.getByRole("heading",{name:titleVideo+" 2",exact:true})});
+  await renamed.getByRole("button",{name:"Изменить " + titleVideo + " 2"}).click();
+  await renamed.getByRole("textbox",{name:"Название"}).fill(titleVideo);
+  await renamed.getByRole("button",{name:"Сохранить",exact:true}).click();
   await catalog.screenshot({path: test.info().outputPath("library-video-cards-390.png")});
   await checkVideoCard(savedCard);
   await admin.getByRole("button", { name: "Выбрать материалы" }).click();
@@ -717,6 +734,14 @@ test("administrator uploads video and music for partner and anonymous recipient 
     await partner.getByRole("checkbox", { name: /Подтверждаю право/ }).check();
     const clip = partner.getByRole("button", { name: titleVideo, exact: true });
 
+    await expect(clip).toBeVisible();
+    await partner.getByLabel("Ориентация",{exact:true}).selectOption("landscape");
+    await expect(clip).toBeHidden();
+    await partner.getByLabel("Ориентация",{exact:true}).selectOption("portrait");
+    await expect(clip).toBeVisible();
+    await partner.getByLabel("Группа",{exact:true}).selectOption({label:"Праздники"});
+    await expect(clip).toBeHidden();
+    await partner.getByLabel("Группа",{exact:true}).selectOption("none");
     await expect(clip).toBeVisible();
     await checkGiftVideoGrid(partner, titleVideo);
     await clip.click();

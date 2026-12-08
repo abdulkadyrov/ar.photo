@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Film, Music2, Play, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, Pencil, Film, Music2, Play, Trash2, Upload } from "lucide-react";
 import { getSupabaseBrowserClient } from "../../shared/api/supabase";
 import type { Tables } from "../../shared/api/database.types";
 import { Button } from "../../shared/ui";
@@ -65,7 +65,7 @@ export default function AdminGiftLibrary({ onBack }: { onBack: () => void }) {
     queryFn: async () => {
       const { data, error } = await client()
         .from("gift_library")
-        .select("id,title,kind,path,created_at,group_id")
+        .select("id,title,kind,path,created_at,group_id,orientation")
         .order("created_at", { ascending: false });
       if (error) throw new Error("Не удалось загрузить список материалов.");
       return data;
@@ -112,6 +112,7 @@ export default function AdminGiftLibrary({ onBack }: { onBack: () => void }) {
     (item) => groupFilter === "all" || (item.group_id ?? "none") === groupFilter,
   );
   function filterGroup(id: string) {
+    setEditingItem(null);
     setGroupFilter(id);
     setSelected([]);
     setPlayingId(null);
@@ -134,6 +135,27 @@ export default function AdminGiftLibrary({ onBack }: { onBack: () => void }) {
       setFeedback("Группа сохранена.");
     } catch {
       setError("Не удалось сохранить группу. Проверьте название и повторите.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const [editingItem, setEditingItem] = useState<{id:string; title:string; group:string} | null>(null);
+  async function saveItem(event: FormEvent) {
+    event.preventDefault();
+    if (!editingItem || busy || !editingItem.title.trim()) return;
+    setBusy(true);
+    setError("");
+    setFeedback("");
+    try {
+      const {error} = await client().from("gift_library")
+        .update({title: editingItem.title.trim(), group_id: editingItem.group || null})
+        .eq("id", editingItem.id).select("id").single();
+      if (error) throw error;
+      await cache.invalidateQueries({queryKey:["gift-library"]});
+      setEditingItem(null);
+      setFeedback("Материал сохранён.");
+    } catch {
+      setError("Не удалось сохранить материал. Попробуйте ещё раз.");
     } finally {
       setBusy(false);
     }
@@ -190,9 +212,11 @@ export default function AdminGiftLibrary({ onBack }: { onBack: () => void }) {
     const existing = await api.from("gift_library").select("id").eq("id", entry.id).maybeSingle();
     if (existing.error) throw new Error("Не удалось проверить загрузку. Попробуйте ещё раз.");
     if (existing.data) return;
+    let orientation: Entry["orientation"] = null;
     if (kind === "video") {
       const { inspectBuyerVideo } = await import("../postcards/buyer/postcardBuyerMedia");
-      await inspectBuyerVideo(file, { maxVideoBytes: 50 * 1024 * 1024, maxVideoSeconds: 120 });
+      const {width, height} = await inspectBuyerVideo(file, { maxVideoBytes: 50 * 1024 * 1024, maxVideoSeconds: 120 });
+      orientation = width === height ? "square" : width > height ? "landscape" : "portrait";
     }
     const path = entry.id + "/source." + ext;
     const uploaded = await api.storage.from(bucketName).upload(path, file, { contentType: mime, upsert: false });
@@ -208,6 +232,7 @@ export default function AdminGiftLibrary({ onBack }: { onBack: () => void }) {
     const fallback = file.name.replace(/\.[^.]+$/, "").trim() || (kind === "video" ? "Видео" : "Музыка");
     const { error: insertError } = await api.from("gift_library").insert({
       id: entry.id,
+      orientation,
       group_id: uploadGroup || null,
       kind,
       path,
@@ -627,6 +652,10 @@ export default function AdminGiftLibrary({ onBack }: { onBack: () => void }) {
                   )}
                   <h3 title={item.title}>{item.title}</h3>
                   <div className="gift-library-caption">
+                    <button type="button" aria-label={"Изменить " + item.title} disabled={busy}
+                      onClick={() => setEditingItem({id:item.id,title:item.title,group:item.group_id ?? ""})}>
+                      <Pencil size={16} />
+                    </button>
                     <Icon size={14} />
                     <span>{video ? "Видео" : "Музыка"}</span>
                     <button
@@ -641,6 +670,18 @@ export default function AdminGiftLibrary({ onBack }: { onBack: () => void }) {
                       <Trash2 size={16} />
                     </button>
                   </div>
+                  {editingItem?.id === item.id && (
+                    <form className="gift-item-edit" onSubmit={saveItem}>
+                      <label>Название<input autoFocus required maxLength={100} value={editingItem.title}
+                        onChange={e => setEditingItem({...editingItem,title:e.target.value})} /></label>
+                      <label>Группа<select value={editingItem.group} onChange={e => setEditingItem({...editingItem,group:e.target.value})}>
+                        <option value="">Без группы</option>
+                        {groups.data?.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
+                      </select></label>
+                      <button disabled={busy || !editingItem.title.trim()}>Сохранить</button>
+                      <button type="button" disabled={busy} onClick={() => setEditingItem(null)}>Отмена</button>
+                    </form>
+                  )}
                   {selecting && (
                     <label className="gift-library-choice">
                       <input

@@ -55,8 +55,8 @@ export type Database = {
         Relationships: [];
       };
       gift_library: {
-        Row: { id: string; title: string; kind: "video" | "audio"; path: string; created_at: string; group_id: string | null };
-        Insert: { id: string; title: string; kind: "video" | "audio"; path: string; group_id?: string | null };
+        Row: { id: string; title: string; kind: "video" | "audio"; path: string; created_at: string; orientation: "portrait" | "landscape" | "square" | null; group_id: string | null };
+        Insert: { id: string; title: string; kind: "video" | "audio"; path: string; orientation?: "portrait" | "landscape" | "square" | null; group_id?: string | null };
         Update: { title?: string; group_id?: string | null };
         Relationships: [];
       };

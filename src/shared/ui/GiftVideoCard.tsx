@@ -66,7 +66,7 @@ export default function GiftVideoCard({ source, title, active, onActivate, playL
   }
   function openFull() {
     if (!mediaUrl.current || !dialog.current || !expandedVideo.current) return;
-    onActivate();
+    if (!selectionOnly) onActivate();
     fullStart.current = started.current ? (inlineVideo.current?.currentTime ?? 0) : 0;
     started.current = true;
     inlineVideo.current?.pause();
@@ -116,7 +116,7 @@ export default function GiftVideoCard({ source, title, active, onActivate, playL
           {!selectionOnly && <Play size={20} fill="currentColor" />}
         </button>
       )}
-      {!selectionOnly && <button
+      <button
         className="gift-video-expand"
         type="button"
         disabled={!nearViewport}
@@ -124,7 +124,7 @@ export default function GiftVideoCard({ source, title, active, onActivate, playL
         onClick={openFull}
       >
         <Maximize2 size={17} />
-      </button>}
+      </button>
       {audioOnly && !error && <span className="gift-video-error">Браузер поддерживает только звук</span>}
       {error && !expanded && (
         <span className="gift-video-error" role="status">
