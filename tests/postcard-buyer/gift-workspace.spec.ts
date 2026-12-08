@@ -735,13 +735,13 @@ test("administrator uploads video and music for partner and anonymous recipient 
     const clip = partner.getByRole("button", { name: titleVideo, exact: true });
 
     await expect(clip).toBeVisible();
-    await partner.getByLabel("Ориентация",{exact:true}).selectOption("landscape");
+    await partner.getByRole("group",{name:"Ориентация",exact:true}).getByRole("button",{name:"Горизонтальная",exact:true}).click();
     await expect(clip).toBeHidden();
-    await partner.getByLabel("Ориентация",{exact:true}).selectOption("portrait");
+    await partner.getByRole("group",{name:"Ориентация",exact:true}).getByRole("button",{name:"Вертикальная",exact:true}).click();
     await expect(clip).toBeVisible();
-    await partner.getByLabel("Группа",{exact:true}).selectOption({label:"Праздники"});
+    await partner.getByRole("group",{name:"Группа",exact:true}).getByRole("button",{name:"Праздники",exact:true}).click();
     await expect(clip).toBeHidden();
-    await partner.getByLabel("Группа",{exact:true}).selectOption("none");
+    await partner.getByRole("group",{name:"Группа",exact:true}).getByRole("button",{name:"Без группы",exact:true}).click();
     await expect(clip).toBeVisible();
     await checkGiftVideoGrid(partner, titleVideo);
     await clip.click();

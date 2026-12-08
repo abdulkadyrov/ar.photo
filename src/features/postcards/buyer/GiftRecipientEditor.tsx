@@ -43,15 +43,18 @@ export function GiftClipPicker({
     <section className="gift-recipient-picker" aria-label="Шаблоны видео">
       <h2>Выберите ролик или музыку</h2>
       <div className="gift-picker-filters">
-        <label>Группа<select aria-label="Группа" value={group} onChange={event => setGroup(event.target.value)}>
-          <option value="all">Все группы</option>
-          {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
-          <option value="none">Без группы</option>
-        </select></label>
-        <label>Ориентация<select aria-label="Ориентация" value={orientation} onChange={event => setOrientation(event.target.value)}>
-          <option value="all">Любая</option><option value="portrait">Вертикальная</option>
-          <option value="landscape">Горизонтальная</option><option value="square">Квадратная</option>
-        </select></label>
+        <div role="group" aria-label="Группа" className="gift-filter-row">
+          {[{id:"all",name:"Все группы"}, ...groups, {id:"none",name:"Без группы"}].map(g =>
+            <button type="button" key={g.id} aria-pressed={group === g.id} onClick={() => setGroup(g.id)}>{g.name}</button>
+          )}
+        </div>
+        <div role="group" aria-label="Ориентация" className="gift-filter-row">
+          {[["all","Любая"],["portrait","Вертикальная"],["landscape","Горизонтальная"],["square","Квадратная"]].map(([id,label]) =>
+            <button type="button" key={id} title={label} aria-label={label} aria-pressed={orientation === id} onClick={() => setOrientation(id)}>
+              {id === "all" ? "Любой формат" : <i aria-hidden="true" data-format={id} />}
+            </button>
+          )}
+        </div>
       </div>
       {!visible.length && !failed && <p role="status">По этим фильтрам материалов нет.</p>}
       <div className="gift-recipient-clips">
