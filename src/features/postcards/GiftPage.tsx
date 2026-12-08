@@ -504,14 +504,7 @@ function GiftEditor({
           onChange={(e) => {
             setNeedsConsent(false);
             setConsent(e.target.checked);
-            if (!e.target.checked) {
-              if (!saved.data?.blob) setPreview("");
-              setFile(undefined);
-              setReadable(false);
-              setVideo(undefined);
-              setVideoNow(false);
-              setPreparing(false);
-            }
+
           }}
         />
         <span>Подтверждаю право на показ материалов по QR.</span>

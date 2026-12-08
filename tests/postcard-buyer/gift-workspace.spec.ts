@@ -336,6 +336,16 @@ test("partner adds a whole catalog video to a previously printed gift", async ({
   await touch.send("Input.dispatchTouchEvent", {type:"touchStart",touchPoints:[{x,y:folded.y+12}]});
   await touch.send("Input.dispatchTouchEvent", {type:"touchMove",touchPoints:[{x,y:folded.y-48}]});
   await touch.send("Input.dispatchTouchEvent", {type:"touchEnd",touchPoints:[]});
+  await handle.click();
+  const pick = page.getByRole("button",{name:"Выбрать ролик Тёплые пожелания"});
+  await pick.click();
+  await expect(page.getByRole("button",{name:"Пауза",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Пауза",exact:true}).click();
+  const permission = page.getByRole("checkbox",{name:/Подтверждаю право/});
+  await permission.uncheck();
+  await expect(page.getByRole("region",{name:"Шаблоны видео"})).toBeVisible();
+  await permission.check();
+  await page.getByRole("button",{name:"Под луной",exact:true}).click();
   await expect(actions.first()).toBeVisible();
   await page.screenshot({fullPage:true, path:test.info().outputPath("partner-actions-389.png")});
   await page.getByRole("button", { name: "Продолжить в редакторе" }).click();

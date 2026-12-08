@@ -516,3 +516,10 @@
   .gift-browse-preview[data-collapsed="true"][data-browsing="true"] { padding:0; }
   .gift-browse-preview[data-collapsed="true"][data-browsing="true"] > .gift-drawer-handle { min-height:44px; width:100%; }
 }
+
+@media (max-width:767px) {
+  .gift-browse-preview[data-browsing="true"] > .gift-frame-preview > .gift-frame-controls > .gift-playback-toggle {
+    position:absolute; bottom:5px; left:5px; display:grid; place-items:center;
+    width:40px; height:40px; color:white; background:#201720b8; border-radius:12px;
+  }
+}

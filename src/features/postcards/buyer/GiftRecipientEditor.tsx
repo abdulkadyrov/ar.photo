@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   FolderOpen,
@@ -251,6 +252,7 @@ export function GiftRecipientEditor({
 }: Props) {
   const [chosen, setChosen] = useState<Sources>();
   const [tool, setTool] = useState(placement ? "Фото" : "Видео");
+  const browseVideo = useRef<HTMLVideoElement>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [dragDistance, setDragDistance] = useState(0);
   const didSwipe = useRef(false);
@@ -530,7 +532,16 @@ export function GiftRecipientEditor({
               Каталог
             </button>
           </div>
-          {catalog && <GiftClipPicker clip={clip} select={setClip} />}
+          {catalog && <GiftClipPicker clip={clip} select={item => {
+            flushSync(() => {
+              setClip(item);
+              setCollapsed(false);
+            });
+            if (item.kind === "video" && browseVideo.current) {
+              browseVideo.current.currentTime = 0;
+              void browseVideo.current.play().catch(() => { /* Manual playback remains available. */ });
+            }
+          }} />}
           <div className="gift-browse-preview" data-browsing={catalog} data-collapsed={collapsed}
             style={dragDistance ? {transform:`translateY(${dragDistance}px)`} : undefined}>
           <button type="button" className="gift-drawer-handle" aria-expanded={!collapsed}
@@ -559,6 +570,7 @@ export function GiftRecipientEditor({
           {clip.kind === "video" && (
             <GiftFrame
               key={clip.id}
+              videoRef={browseVideo}
               interactivePreview={catalog}
               rotateSource={placement && turned}
               format={format}
