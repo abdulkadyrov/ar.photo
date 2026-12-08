@@ -233,6 +233,7 @@ export function GiftRecipientEditor({
   const [chosen, setChosen] = useState<Sources>();
   const [tool, setTool] = useState(placement ? "Фото" : "Видео");
   const [collapsed, setCollapsed] = useState(false);
+  const [dragDistance, setDragDistance] = useState(0);
   const swipeStart = useRef<{x:number; y:number} | null>(null);
   const [catalog, setCatalog] = useState(initialCatalog);
   const [turned, setTurned] = useState(false);
@@ -511,26 +512,30 @@ export function GiftRecipientEditor({
           </div>
           {catalog && <GiftClipPicker clip={clip} select={setClip} />}
           <div className="gift-browse-preview" data-browsing={catalog} data-collapsed={collapsed}
-            onTouchStart={event => {
-              const point = event.touches[0];
-              swipeStart.current = event.touches.length === 1 && catalog && !(event.target as Element).closest("dialog, input, .gift-frame-move, .gift-frame-resize")
-                ? {x:point.clientX, y:point.clientY} : null;
-            }}
-            onTouchCancel={() => { swipeStart.current = null; }}
-            onTouchEnd={event => {
-              const start = swipeStart.current;
-              swipeStart.current = null;
-              const point = event.changedTouches[0];
-              if (!start || !point) return;
-              const delta = point.clientY - start.y;
-              if (Math.abs(delta) > 42 && Math.abs(delta) > Math.abs(point.clientX - start.x)) setCollapsed(delta > 0);
-            }}>
+            style={dragDistance ? {transform:`translateY(${dragDistance}px)`} : undefined}>
           <button type="button" className="gift-drawer-handle" aria-expanded={!collapsed}
             aria-label={collapsed ? "Развернуть предпросмотр" : "Свернуть панель предпросмотра"}
-            onClick={() => setCollapsed(!collapsed)}><i aria-hidden="true" />{collapsed && "Предпросмотр"}</button>
+            onClick={event => { if (event.detail === 0) setCollapsed(!collapsed); }}
+            onPointerDown={event => {
+              if (!event.isPrimary || event.button !== 0) return;
+              event.currentTarget.setPointerCapture(event.pointerId);
+              swipeStart.current = {x:event.clientX,y:event.clientY};
+            }}
+            onPointerMove={event => {
+              if (!swipeStart.current || !event.isPrimary) return;
+              const delta = event.clientY - swipeStart.current.y;
+              setDragDistance(collapsed ? Math.max(-48,Math.min(0,delta)) : Math.max(0,delta));
+            }}
+            onPointerUp={event => {
+              if (!swipeStart.current || !event.isPrimary) return;
+              const delta = event.clientY - swipeStart.current.y;
+              if (Math.abs(delta)>32 && Math.abs(delta)>Math.abs(event.clientX-swipeStart.current.x)) setCollapsed(delta>0);
+            }}
+            onLostPointerCapture={() => {swipeStart.current=null; setDragDistance(0);}}><i aria-hidden="true" />{collapsed && "Предпросмотр"}</button>
           {clip.kind === "video" && (
             <GiftFrame
               key={clip.id}
+              interactivePreview={catalog}
               rotateSource={placement && turned}
               format={format}
               widthMm={widthMm}

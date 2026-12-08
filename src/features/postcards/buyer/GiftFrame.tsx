@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import {
-  RectangleHorizontal,
-  RectangleVertical,
+  RotateCwSquare,
   Pencil,
   ZoomIn,
   ZoomOut,
@@ -17,6 +16,7 @@ import { GiftModelPreview } from "./GiftModelPreview";
 const clamp = (value: number, max: number) => Math.round(Math.max(0, Math.min(value, max)) * 1000) / 1000;
 
 type Props = {
+  interactivePreview?: boolean;
   rotateSource?: boolean;
   turned?: boolean;
   onTurn?: (turned: boolean) => void;
@@ -33,6 +33,7 @@ type Props = {
 };
 
 export function GiftFrame({
+  interactivePreview = false,
   rotateSource = false,
   turned = false,
   onTurn,
@@ -52,7 +53,8 @@ export function GiftFrame({
   const [zoom, setZoom] = useState(1);
   const [expanded, setExpanded] = useState(false);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
+  const pointers = useRef(new Map<number, {x:number; y:number}>());
+  const pannable = (expanded || interactivePreview) && !adjusting;
   const dialog = useRef<HTMLDialogElement>(null);
   const expandButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -89,23 +91,36 @@ export function GiftFrame({
   const content = (
     <div className="gift-frame-preview">
       <div className="gift-frame-window" data-turned={turned}
-        data-pannable={expanded && !adjusting}
+        data-pannable={pannable}
         onPointerDown={(event) => {
-          if (!expanded || adjusting || !event.isPrimary || event.button !== 0) return;
+          if (!pannable || event.button !== 0 || pointers.current.size >= 2) return;
           event.currentTarget.setPointerCapture(event.pointerId);
-          drag.current = { id: event.pointerId, x: event.clientX - offset.x, y: event.clientY - offset.y };
+          pointers.current.set(event.pointerId, {x:event.clientX, y:event.clientY});
         }}
-        onLostPointerCapture={() => { drag.current = null; }}
+        onLostPointerCapture={event => { pointers.current.delete(event.pointerId); }}
         onPointerMove={(event) => {
-          const start = drag.current;
-          if (!start || start.id !== event.pointerId) return;
-          const { clientWidth, clientHeight } = event.currentTarget;
-          setOffset({
-            x: Math.max(-clientWidth / 2, Math.min(clientWidth / 2, event.clientX - start.x)),
-            y: Math.max(-clientHeight / 2, Math.min(clientHeight / 2, event.clientY - start.y)),
-          });
+          const previous = pointers.current.get(event.pointerId);
+          if (!previous) return;
+          const other = [...pointers.current].find(([id]) => id !== event.pointerId)?.[1];
+          const next = {x:event.clientX, y:event.clientY};
+          pointers.current.set(event.pointerId, next);
+          const rect = event.currentTarget.getBoundingClientRect();
+          let dx = next.x - previous.x, dy = next.y - previous.y;
+          if (other) {
+            const distance = Math.hypot(previous.x-other.x, previous.y-other.y);
+            if (distance < 1) return;
+            const scale = Math.min(2.5, Math.max(.64, zoom * Math.hypot(next.x-other.x,next.y-other.y) / distance));
+            const factor = 1 - scale / zoom;
+            dx = dx/2 + factor*((previous.x+other.x)/2-rect.left-rect.width/2-offset.x);
+            dy = dy/2 + factor*((previous.y+other.y)/2-rect.top-rect.height/2-offset.y);
+            setZoom(scale);
+          }
+          setOffset(current => ({
+            x: Math.max(-rect.width/2, Math.min(rect.width/2,current.x+dx)),
+            y: Math.max(-rect.height/2, Math.min(rect.height/2,current.y+dy)),
+          }));
         }}>
-        <div className="gift-frame-scene" style={{ scale: adjusting ? 1 : zoom, translate: expanded && !adjusting ? `${offset.x}px ${offset.y}px` : undefined }}>
+        <div className="gift-frame-scene" style={{ scale: adjusting ? 1 : zoom, translate: pannable ? `${offset.x}px ${offset.y}px` : undefined }}>
           {format && artwork && !adjusting && (
             <GiftModelPreview
               rotateSource={rotateSource}
@@ -255,7 +270,7 @@ export function GiftFrame({
             title={landscape !== turned ? "Повернуть вертикально" : "Повернуть горизонтально"}
             onClick={() => { setOffset({ x: 0, y: 0 }); onTurn(!turned); }}
           >
-            {landscape !== turned ? <RectangleVertical size={17} /> : <RectangleHorizontal size={17} />}
+            <RotateCwSquare size={20} />
           </button>
         )}
         {format && artwork && onViewport && (
@@ -299,7 +314,7 @@ export function GiftFrame({
       aria-label="Предпросмотр подарка"
       ref={dialog}
       onClose={() => {
-        drag.current = null;
+        pointers.current.clear();
         setOffset({ x: 0, y: 0 });
         setExpanded(false);
         setPlaying(false);

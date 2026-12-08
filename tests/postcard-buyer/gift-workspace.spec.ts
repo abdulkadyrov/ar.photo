@@ -253,7 +253,7 @@ test("partner keeps the selected soundtrack and retries video on the same printe
   await expect(page.getByRole("button", { name: "Повторить подготовку PDF" })).toBeVisible();
   await page.getByText("Добавить видео сейчас", { exact: true }).click();
   await page.getByRole("checkbox", { name: /Подтверждаю право/ }).check();
-  await page.getByRole("button", { name: "Каталог", exact:true }).click();
+
   await page.getByRole("button", { name: "Тёплые пожелания", exact: true }).click();
   await page.getByRole("button", { name: "Продолжить в редакторе" }).click();
   await page.getByRole("button", { name: "Видео", exact:true }).click();
@@ -289,7 +289,7 @@ test("partner adds a whole catalog video to a previously printed gift", async ({
   await page.goto("./gifts?order=" + order);
   await expect(page.getByRole("heading", { name: "Готовая наклейка" })).toBeVisible();
   await page.getByRole("button", { name: "Добавить видео сейчас" }).click();
-  await page.getByRole("button", { name: "Каталог", exact:true }).click();
+
   const rotate = page.getByRole("button", { name: /^Повернуть / });
   await rotate.click();
   await expect(rotate).toHaveAttribute("aria-pressed","true");
@@ -319,10 +319,17 @@ test("partner adds a whole catalog video to a previously printed gift", async ({
   expect(tops).toHaveLength(4);
   expect(new Set(tops).size).toBe(2);
   const handle = page.getByRole("button", {name:"Свернуть панель предпросмотра"});
-  await handle.dispatchEvent("touchstart", { touches: [{identifier:1,clientX:100,clientY:100}] });
-  await handle.dispatchEvent("touchend", { changedTouches: [{identifier:1,clientX:101,clientY:170}] });
+  const grip = (await handle.boundingBox())!;
+  await page.mouse.move(grip.x+12,grip.y+10);
+  await page.mouse.down();
+  await page.mouse.move(grip.x+12,grip.y+84,{steps:5});
+  await page.mouse.up();
   await expect(actions.first()).toBeHidden();
-  await page.getByRole("button", {name:"Развернуть предпросмотр",exact:true}).click();
+  const folded = (await page.getByRole("button",{name:"Развернуть предпросмотр",exact:true}).boundingBox())!;
+  await page.mouse.move(folded.x+12,folded.y+12);
+  await page.mouse.down();
+  await page.mouse.move(folded.x+12,folded.y-60,{steps:5});
+  await page.mouse.up();
   await expect(actions.first()).toBeVisible();
   await page.screenshot({fullPage:true, path:test.info().outputPath("partner-actions-389.png")});
   await page.getByRole("button", { name: "Продолжить в редакторе" }).click();
@@ -681,7 +688,7 @@ test("administrator uploads video and music for partner and anonymous recipient 
     await partner.getByRole("button", { name: "Добавить видео сейчас" }).click();
     await partner.getByRole("checkbox", { name: /Подтверждаю право/ }).check();
     const clip = partner.getByRole("button", { name: titleVideo, exact: true });
-    await partner.getByRole("button",{name:"Каталог",exact:true}).click();
+
     await expect(clip).toBeVisible();
     await checkGiftVideoGrid(partner, titleVideo);
     await clip.click();
