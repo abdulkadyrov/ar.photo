@@ -28,6 +28,8 @@ jobs:
         run: npm run lint
       - name: Unit tests
         run: npm run test
+      - name: QR upload stream contract
+        run: node --test infra/self-hosted/card-upload/stream-contract.mjs
       - name: Production build
         run: npm run build
       - name: Bundle budget

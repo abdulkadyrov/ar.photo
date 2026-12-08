@@ -10,7 +10,7 @@
 	}
 	@api path /auth/v1/* /rest/v1/* /storage/v1/* /functions/v1/* /realtime/v1/*
 	handle @api {
-		import media-capacity.caddy 127.0.0.1:8000
+		import media-capacity.caddy 127.0.0.1:8000 127.0.0.1:4187
 	}
 	handle /healthz {
 		respond "AR Photo API gateway" 200

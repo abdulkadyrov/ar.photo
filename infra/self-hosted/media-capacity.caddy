@@ -17,7 +17,7 @@ route {
 		method PUT
 		path /functions/v1/postcard-buyer/upload/*
 	}
-	reverse_proxy @cardUpload {args.0} {
+	reverse_proxy @cardUpload {args.1} {
 		transport http {
 			versions 1.1
 			max_conns_per_host 2

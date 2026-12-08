@@ -30,7 +30,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["scripts/**/*.{js,mjs}", "*.config.{js,ts}"],
+    files: ["scripts/**/*.{js,mjs}", "infra/self-hosted/card-upload/*.mjs", "*.config.{js,ts}"],
     languageOptions: {
       globals: globals.node,
     },

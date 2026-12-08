@@ -1,0 +1,26 @@
+services:
+  card-upload:
+    image: node:22.22.2-bookworm-slim
+    restart: unless-stopped
+    init: true
+    user: node
+    mem_limit: 128m
+    cpus: 0.35
+    pids_limit: 64
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    env_file: .env.card-upload
+    volumes:
+      - ./card-upload/server.mjs:/app/server.mjs:ro
+    command: [node, /app/server.mjs]
+    ports:
+      - "127.0.0.1:4187:4187"
+    networks: [api]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "2" }
+networks:
+  api:
+    external: true
+    name: ${AR_PHOTO_SUPABASE_NETWORK:?set the existing API gateway network}
