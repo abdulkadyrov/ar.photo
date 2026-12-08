@@ -1,4 +1,4 @@
-import { fitGiftViewport } from "./fitGiftViewport";
+import { placeGiftVideo } from "./fitGiftViewport";
 import { GiftRecipientEditor } from "./GiftRecipientEditor";
 import { GiftFrame } from "./GiftFrame";
 import { defaultGiftViewport } from "./postcardBuyerApi";
@@ -262,6 +262,9 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
     const controller = begin("upload");
     setUploadProgress(null);
     try {
+      const placed = snapshot.card.giftFormat
+        ? await placeGiftVideo(picked, viewport, snapshot.previewImageUrl, snapshot.limits, controller.signal)
+        : picked;
       const token = editToken ?? createEditToken(publicToken);
       if (!owned) {
         setEditToken(token);
@@ -273,8 +276,8 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
         publicToken,
         token,
         mode,
-        snapshot.card.giftFormat ? { ...picked, metadata: { ...picked.metadata, viewport: await fitGiftViewport(viewport, snapshot.previewImageUrl, picked.metadata) } } : picked,
-        inputKey,
+        placed,
+        placed.file === picked.file ? inputKey : JSON.stringify([inputKey, placed.metadata.sha256]),
         pendingUpload,
         controller.signal,
         setUploadProgress,

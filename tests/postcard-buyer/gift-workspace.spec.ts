@@ -347,6 +347,34 @@ test("partner adds a whole catalog video to a previously printed gift", async ({
   await reviewAndReturn(page);
 });
 
+test("partner moves a video beyond the photograph and uploads the cropped result", async ({ page }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 379, height: 604 });
+  await authenticated(page);
+  const { uploadBodies } = await giftApi(page, true);
+  await page.goto("./gifts?order=" + order);
+  await page.getByRole("button", { name: "Добавить видео сейчас" }).click();
+  await page.getByRole("checkbox", { name: /Подтверждаю право/ }).check();
+  await page.getByRole("button", { name: "Под луной", exact: true }).click();
+  await page.getByRole("button", { name: "Продолжить в редакторе" }).click();
+  await page.getByRole("button", { name: "Редактировать", exact: true }).click();
+  const layer = page.getByRole("button", { name: "Переместить видео" });
+  await layer.scrollIntoViewIfNeeded();
+  const bounds = (await layer.boundingBox())!;
+  const centerX = bounds.x + bounds.width / 2;
+  const centerY = bounds.y + bounds.height / 2;
+  await page.mouse.move(centerX, centerY);
+  await page.mouse.down();
+  await page.mouse.move(centerX - bounds.width / 3, centerY, { steps: 4 });
+  await page.mouse.up();
+  expect(await page.locator(".gift-frame-film").evaluate(el => parseFloat((el as HTMLElement).style.left))).toBeLessThan(0);
+  await page.getByRole("button", { name: "Готово", exact: true }).click();
+  await page.getByRole("button", { name: "Загрузить видео", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Проверить видео и опубликовать" })).toBeVisible({timeout:60000});
+  expect(uploadBodies).toHaveLength(1);
+  expect(uploadBodies[0].equals(readFileSync("public/gift-media/moon.mp4"))).toBe(false);
+});
+
 async function reviewAndReturn(page: Page) {
   const original = page.url();
   await page.getByRole("button", { name: "Проверить видео и опубликовать" }).click();

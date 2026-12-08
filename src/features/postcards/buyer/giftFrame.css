@@ -13,6 +13,9 @@
   overflow: hidden;
   max-width: 100%;
 }
+.gift-frame-board[data-adjusting="true"] {
+  overflow: visible;
+}
 .gift-frame-board:has(> img) {
   width: fit-content;
 }

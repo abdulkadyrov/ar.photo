@@ -1,4 +1,4 @@
-import { fitGiftViewport } from "./buyer/fitGiftViewport";
+import { placeGiftVideo } from "./buyer/fitGiftViewport";
 import { getPublicRuntimeConfig } from "../../shared/config/env";
 import "./gift.css";
 import { ChevronRight, Gift, Crown, ImagePlus, Upload, SkipForward, Pencil } from "lucide-react";
@@ -380,6 +380,7 @@ function GiftEditor({
     ]);
     const session = await getSupabaseBrowserClient()!.auth.getSession();
     const api = new PostcardBuyerApi(getPublicRuntimeConfig(), session.data.session?.access_token);
+    const placed = await placeGiftVideo(video, viewport, preview, limits, signal);
     let token = readEditToken(card.public_token);
     if (!card.activated_at) {
       token ??= createEditToken(card.public_token);
@@ -391,8 +392,8 @@ function GiftEditor({
       card.public_token,
       token,
       "full",
-      { ...video, metadata: { ...video.metadata, viewport: await fitGiftViewport(viewport, preview, video.metadata) } },
-      JSON.stringify([video.metadata.sha256, "full", viewport]),
+      placed,
+      JSON.stringify([placed.metadata.sha256, "full", viewport]),
       pendingUpload,
       signal,
       setUploadProgress,

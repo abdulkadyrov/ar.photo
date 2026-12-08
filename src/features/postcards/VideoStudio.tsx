@@ -43,7 +43,7 @@ export default function VideoStudio({
       image.src = artwork;
       await image.decode();
       task.signal.throwIfAborted();
-      const whole = viewport.width === 1 && viewport.height === 1;
+      const whole = viewport.x === 0 && viewport.y === 0 && viewport.width === 1 && viewport.height === 1;
       const aspect = video.metadata.width / video.metadata.height;
       if (whole && Math.abs((aspect * image.naturalHeight) / image.naturalWidth - 1) < 0.005) {
         onUse(video.file);

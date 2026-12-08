@@ -430,7 +430,7 @@ export function GiftRecipientEditor({
                           changeFrame({
                             ...viewport,
                             [axis]: value,
-                            [axis === "width" ? "x" : "y"]: Math.min(viewport[axis === "width" ? "x" : "y"], 1 - value),
+                            [axis === "width" ? "x" : "y"]: Math.max(.04 - value, viewport[axis === "width" ? "x" : "y"]),
                           });
                         }}
                       />

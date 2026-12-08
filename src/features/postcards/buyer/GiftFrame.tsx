@@ -15,6 +15,9 @@ import { GiftModelPreview } from "./GiftModelPreview";
 
 const clamp = (value: number, max: number) => Math.round(Math.max(0, Math.min(value, max)) * 1000) / 1000;
 
+// Keep a small handle inside the photograph so an offset layer can always be picked up again.
+const position = (value: number, size: number) => Math.round(Math.max(0.04 - size, Math.min(0.96, value)) * 1000) / 1000;
+
 type Props = {
   interactivePreview?: boolean;
   rotateSource?: boolean;
@@ -78,15 +81,13 @@ export function GiftFrame({
     const dx = turned ? (e.clientY - g.y) / rect.height : (e.clientX - g.x) / rect.width;
     const dy = turned ? (g.x - e.clientX) / rect.width : (e.clientY - g.y) / rect.height;
     const v = g.start;
-    onViewport(
-      g.resize
-        ? {
-            ...v,
-            width: clamp(Math.max(0.08, v.width + dx), 1 - v.x),
-            height: clamp(Math.max(0.08, v.height + dy), 1 - v.y),
-          }
-        : { ...v, x: clamp(v.x + dx, 1 - v.width), y: clamp(v.y + dy, 1 - v.height) },
-    );
+    if (g.resize) {
+      const width = clamp(Math.max(0.08, v.width + dx), 1);
+      const height = clamp(Math.max(0.08, v.height + dy), 1);
+      onViewport({ x: position(v.x, width), y: position(v.y, height), width, height });
+    } else {
+      onViewport({ ...v, x: position(v.x + dx, v.width), y: position(v.y + dy, v.height) });
+    }
   }
   const content = (
     <div className="gift-frame-preview">
@@ -131,7 +132,7 @@ export function GiftFrame({
               video={video}
             />
           )}
-          <div className="gift-frame-board" data-model={Boolean(format && artwork && !adjusting)} ref={box}>
+          <div className="gift-frame-board" data-adjusting={adjusting} data-model={Boolean(format && artwork && !adjusting)} ref={box}>
             {artwork && (
               <img
                 src={artwork}
@@ -196,8 +197,8 @@ export function GiftFrame({
                         e.preventDefault();
                         onViewport({
                           ...viewport,
-                          x: clamp(viewport.x + shift[0], 1 - viewport.width),
-                          y: clamp(viewport.y + shift[1], 1 - viewport.height),
+                          x: position(viewport.x + shift[0], viewport.width),
+                          y: position(viewport.y + shift[1], viewport.height),
                         });
                       }
                     }}
@@ -251,8 +252,8 @@ export function GiftFrame({
                   onViewport({
                     width,
                     height,
-                    x: clamp(viewport.x + (viewport.width - width) / 2, 1 - width),
-                    y: clamp(viewport.y + (viewport.height - height) / 2, 1 - height),
+                    x: position(viewport.x + (viewport.width - width) / 2, width),
+                    y: position(viewport.y + (viewport.height - height) / 2, height),
                   });
                 }}
               >
