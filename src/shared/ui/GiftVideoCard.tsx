@@ -88,7 +88,7 @@ export default function GiftVideoCard({ source, title, active, onActivate, playL
   }
   return (
     <div className="gift-video-card" ref={card}>
-      <video
+      {nearViewport && <video
         ref={inlineVideo}
         preload="metadata"
         muted={!active}
@@ -104,7 +104,7 @@ export default function GiftVideoCard({ source, title, active, onActivate, playL
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onError={() => setError(true)}
-      />
+      />}
       {!playing && (
         <button
           className={selectionOnly ? "gift-video-select" : "gift-video-start"}

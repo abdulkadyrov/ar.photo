@@ -539,6 +539,12 @@ export function GiftRecipientEditor({
               Каталог
             </button>
           </div>
+          {initialCatalog && catalog && (
+            <GiftClipPicker clip={clip} select={(item) => {
+              setClip(item);
+              setCatalog(false);
+            }} />
+          )}
           {clip.kind === "video" && (
             <GiftFrame
               key={clip.id}
@@ -602,7 +608,7 @@ export function GiftRecipientEditor({
           {permission}
         </>
       )}
-      {catalog && <GiftCatalogSheet clip={clip} select={setClip} close={() => setCatalog(false)} />}
+      {catalog && !initialCatalog && <GiftCatalogSheet clip={clip} select={setClip} close={() => setCatalog(false)} />}
       <input
         hidden
         ref={files}

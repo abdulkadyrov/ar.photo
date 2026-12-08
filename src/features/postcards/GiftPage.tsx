@@ -237,7 +237,8 @@ function GiftEditor({
   const [readable, setReadable] = useState(false);
   const draftId = useRef<string | null>(order);
   const uploadId = useRef<string | null>(null);
-  const [videoNow, setVideoNow] = useState(Boolean(order && params.get("stage") === "video"));
+  const openVideo = Boolean(order && (location.state?.videoOrder === order || params.get("stage") === "video"));
+  const [videoNow, setVideoNow] = useState(openVideo);
   const [video, setVideo] = useState<PreparedGiftVideo>();
   const [preparing, setPreparing] = useState(false);
   const [markerSaved, setMarkerSaved] = useState(false);
@@ -527,7 +528,7 @@ function GiftEditor({
                 <button type="button" aria-label={error ? "Повторить загрузку видео" : "Загрузить видео"} disabled={busy || preparing || !consent || !video} onClick={() => void save()}><Upload size={18}/>{busy ? "Отправка…" : error ? "Повторить" : "Загрузить"}</button>
                 <button type="button" disabled={busy || preparing || markerSaved} onClick={() => {setError(""); setVideoNow(false); window.scrollTo(0,0);}}><SkipForward size={18}/>Пропустить</button>
               </>}
-              initialCatalog={params.get("stage") === "video"}
+              initialCatalog={openVideo}
               permission={consentField}
               format={format} widthMm={width}
                       artwork={preview}

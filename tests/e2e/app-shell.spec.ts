@@ -21,7 +21,8 @@ for (const width of [319, 390, 1280]) {
       expect(bounds?.height).toBeGreaterThanOrEqual(44);
       if (picker === "video-media-picker") {
         await button.click();
-        await page.getByRole("dialog",{name:"Каталог материалов"}).getByRole("button",{name:"Каталог",exact:true}).click();
+        await expect(page.getByRole("region", { name: "Шаблоны видео" })).toBeVisible();
+        await page.getByRole("button", { name: "Каталог", exact: true }).click();
         await page.getByLabel("Выбрать файл без монтажа").setInputFiles(path);
       } else {
         const chooser = page.waitForEvent("filechooser");
@@ -452,7 +453,7 @@ test("publishes the completed AR workflow and rotates a printable QR", async ({ 
   });
   await expect(page.getByText("Маркер загружен", { exact: true })).toBeVisible();
   await page.getByRole("button",{name:"Добавить видео",exact:true}).click();
-  await page.getByRole("dialog", {name:"Каталог материалов"}).getByRole("button", {name:"Выбрать ролик Под луной"}).click();
+  await page.getByRole("region", {name:"Шаблоны видео"}).getByRole("button", {name:"Выбрать ролик Под луной"}).click();
   await page.getByRole("button",{name:"Продолжить в редакторе"}).click();
   await page.getByRole("button",{name:"Применить видео"}).click();
   await expect(page.getByText("Видео загружено", { exact: true })).toBeVisible({ timeout: 60_000 });

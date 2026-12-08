@@ -936,7 +936,7 @@ function ArItemWizard() {
       .eq("account_id",accountId).eq("ar_item_id",currentItemId).like("postcard_batches.product_type","Именной подарок · %").maybeSingle();
     if (error) throw new Error("Не удалось открыть редактор. Попробуйте ещё раз.");
     if (!data) return false;
-    navigate("/gifts?order="+encodeURIComponent(data.batch_id)+"&stage=video");
+    navigate("/gifts?order=" + encodeURIComponent(data.batch_id), { state: { videoOrder: data.batch_id } });
     return true;
   }
   const currentItem = itemQuery.data;
