@@ -336,6 +336,16 @@ test("partner adds a whole catalog video to a previously printed gift", async ({
   await touch.send("Input.dispatchTouchEvent", {type:"touchStart",touchPoints:[{x,y:folded.y+12}]});
   await touch.send("Input.dispatchTouchEvent", {type:"touchMove",touchPoints:[{x,y:folded.y-48}]});
   await touch.send("Input.dispatchTouchEvent", {type:"touchEnd",touchPoints:[]});
+  await handle.click();
+  const pick = page.getByRole("button",{name:"Выбрать ролик Тёплые пожелания"});
+  await pick.click();
+  await expect(page.getByRole("button",{name:"Пауза",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Пауза",exact:true}).click();
+  const permission = page.getByRole("checkbox",{name:/Подтверждаю право/});
+  await permission.uncheck();
+  await expect(page.getByRole("region",{name:"Шаблоны видео"})).toBeVisible();
+  await permission.check();
+  await page.getByRole("button",{name:"Под луной",exact:true}).click();
   await expect(actions.first()).toBeVisible();
   await page.screenshot({fullPage:true, path:test.info().outputPath("partner-actions-389.png")});
   await page.getByRole("button", { name: "Продолжить в редакторе" }).click();
@@ -735,13 +745,13 @@ test("administrator uploads video and music for partner and anonymous recipient 
     const clip = partner.getByRole("button", { name: titleVideo, exact: true });
 
     await expect(clip).toBeVisible();
-    await partner.getByLabel("Ориентация",{exact:true}).selectOption("landscape");
+    await partner.getByRole("group",{name:"Ориентация",exact:true}).getByRole("button",{name:"Горизонтальная",exact:true}).click();
     await expect(clip).toBeHidden();
-    await partner.getByLabel("Ориентация",{exact:true}).selectOption("portrait");
+    await partner.getByRole("group",{name:"Ориентация",exact:true}).getByRole("button",{name:"Вертикальная",exact:true}).click();
     await expect(clip).toBeVisible();
-    await partner.getByLabel("Группа",{exact:true}).selectOption({label:"Праздники"});
+    await partner.getByRole("group",{name:"Группа",exact:true}).getByRole("button",{name:"Праздники",exact:true}).click();
     await expect(clip).toBeHidden();
-    await partner.getByLabel("Группа",{exact:true}).selectOption("none");
+    await partner.getByRole("group",{name:"Группа",exact:true}).getByRole("button",{name:"Без группы",exact:true}).click();
     await expect(clip).toBeVisible();
     await checkGiftVideoGrid(partner, titleVideo);
     await clip.click();

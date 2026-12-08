@@ -282,7 +282,7 @@ export function GiftFrame({
         )}
         <button
           aria-label={playing ? "Пауза" : "Посмотреть результат"}
-          className="gift-frame-play"
+          className="gift-frame-play gift-playback-toggle"
           type="button"
           onClick={() => {
             if (playing) video.current?.pause();
