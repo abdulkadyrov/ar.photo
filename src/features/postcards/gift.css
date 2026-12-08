@@ -750,3 +750,12 @@
 .gift-upload-done img { width:40px;height:40px;object-fit:contain;border-radius:.3rem; }
 .gift-upload-done strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.88rem; }
 .gift-upload-done span { margin-left:auto;display:inline-flex;align-items:center;gap:.3rem;font-size:.8rem; }
+
+.gift-order-list { list-style:none; margin:.75rem 0 0; padding:0; }
+.gift-order-list li + li { border-top:1px solid #e4d6de; }
+.gift-list .gift-order-list a { display:grid; grid-template-columns:3rem minmax(0,1fr) auto; align-items:center; gap:.75rem; padding:.625rem .25rem; color:inherit; text-decoration:none; }
+.gift-order-list a:is(:hover,:focus-visible) { background:#f5ebf1; }
+.gift-order-cover { display:grid; place-items:center; width:3rem; height:3rem; border-radius:.5rem; overflow:hidden; background:#f2e6eb; }
+.gift-order-cover img { width:100%; height:100%; object-fit:cover; }
+.gift-order-list strong,.gift-order-list small { display:block; overflow-wrap:anywhere; }
+.gift-order-list small { margin-top:.15rem; color:#655762; font-size:.8rem; }

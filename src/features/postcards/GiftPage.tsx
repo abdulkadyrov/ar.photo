@@ -1,7 +1,7 @@
 import { fitGiftViewport } from "./buyer/fitGiftViewport";
 import { getPublicRuntimeConfig } from "../../shared/config/env";
 import "./gift.css";
-import { Crown, ImagePlus, Upload, SkipForward, Pencil } from "lucide-react";
+import { ChevronRight, Gift, Crown, ImagePlus, Upload, SkipForward, Pencil } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams, useLocation } from "react-router-dom";
@@ -182,14 +182,25 @@ function GiftOrders({ account, writable, canManage }: { account: string; writabl
               Не удалось загрузить список заказов. <Button onClick={() => void orders.refetch()}>Повторить</Button>
             </p>
           ) : (
-            orders.data?.map((o) => (
-              <p key={o.id}>
-                <Link state={{ fromGiftCatalog: true }} to={giftLink(params, { order: o.id, product: null })}>
-                  {o.name}
-                </Link>{" "}
-                · {o.product_type?.slice(prefix.length)}
-              </p>
-            ))
+            <ul className="gift-order-list">
+              {orders.data?.map((order) => {
+                const format = order.product_type?.slice(prefix.length);
+                const cover = products.data?.find((product) => product.format === format)?.cover;
+                const title = order.name === `${format} · именной подарок` ? format : order.name;
+                return (
+                  <li key={order.id}>
+                    <Link state={{ fromGiftCatalog: true }} to={giftLink(params, { order: order.id, product: null })}>
+                      <span className="gift-order-cover">{cover ? <img src={cover} loading="lazy" alt="" /> : <Gift size={20} />}</span>
+                      <span><strong>{title}</strong><small>
+                        <time dateTime={order.created_at}>{new Date(order.created_at).toLocaleString("ru-RU", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"})}</time>
+                        {" · № "}{order.id.slice(0,6).toUpperCase()}
+                      </small></span>
+                      <ChevronRight size={18} aria-hidden="true" />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </Panel>
       )}
