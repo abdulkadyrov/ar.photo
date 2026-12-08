@@ -3,7 +3,7 @@
   "short_name": "KHANZAMA",
   "description": "Безопасная платформа для создания и просмотра оживающих фотографий.",
   "id": "/ar.photo/",
-  "start_url": "/ar.photo/",
+  "start_url": "/ar.photo/dashboard",
   "scope": "/ar.photo/",
   "lang": "ru",
   "display": "standalone",

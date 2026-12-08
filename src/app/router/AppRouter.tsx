@@ -143,6 +143,12 @@ export function AppRouter() {
   );
 }
 
+function StartPage() {
+  const installed = window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return installed ? <Navigate replace to="/dashboard" /> : <LandingPage />;
+}
+
 function RoutedContent() {
   const location = useLocation();
   useEffect(() => captureReferral(location.search), [location.search]);
@@ -153,7 +159,7 @@ function RoutedContent() {
     <RouteErrorBoundary resetKey={location.key}>
       <Suspense fallback={<RouteLoading />}>
         <Routes>
-          <Route path="/" element={<LandingPage />} />
+          <Route path="/" element={<StartPage />} />
           <Route path="/example" element={<PublicExamplePage />} />
           <Route path="/try" element={<TrialStartPage />} />
           <Route path="/login" element={<LoginRoute />} />

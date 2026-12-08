@@ -62,6 +62,7 @@ export function LoginRoute() {
     );
   }
 
+  if (auth.status === "loading") return <main role="status">Проверяем вход…</main>;
   if (auth.status === "authenticated") return <Navigate replace to={returnTo} />;
 
   const submit = handleSubmit(async (values) => {

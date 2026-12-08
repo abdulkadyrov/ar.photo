@@ -941,3 +941,14 @@ test("chooses a creation flow and previews a personal sticker before saving", as
   await expect.poll(async () => (await qr.boundingBox())?.x).toBeLessThan(before!.x);
   await expect(page.getByRole("button", { name: "Сохранить наклейку с QR" })).toBeDisabled();
 });
+
+test("installed app reopens the cabinet with the saved session", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
+  await page.goto("./");
+  await signInToDemo(page);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("./");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Выйти" }).first()).toBeVisible();
+});

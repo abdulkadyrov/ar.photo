@@ -4,7 +4,7 @@ export function authReturnTo(search: string, state?: unknown): string {
     new URLSearchParams(search).get("next") ??
     (state && typeof state === "object" && "from" in state ? state.from : undefined);
   return typeof candidate === "string" &&
-    /^\/(?:try|create|dashboard|projects|groups|items|media|analytics|qr-codes|profile|settings|support|camera|postcards|admin)(?:[/?#]|$)/.test(
+    /^\/(?:try|create|dashboard|projects|groups|items|media|analytics|qr-codes|profile|settings|support|camera|gifts|postcards|admin)(?:[/?#]|$)/.test(
       candidate,
     ) &&
     !candidate.includes("\\") &&
