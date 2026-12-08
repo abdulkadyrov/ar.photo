@@ -22,7 +22,14 @@ async function readArtwork(file: File, edge: number, limit: number) {
     if (!ctx) throw new Error("Редактор изображений недоступен.");
     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     for (const quality of [0.91, 0.78, 0.6]) {
-      const encoded = canvas.toDataURL("image/webp", quality);
+      const {encodeGiftWebp} = await import("./encodeGiftWebp");
+      const blob = await encodeGiftWebp(canvas, quality);
+      const encoded = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error("Не удалось прочитать изображение."));
+        reader.readAsDataURL(blob);
+      });
       if (encoded.startsWith("data:image/webp;") && encoded.length <= limit) return encoded;
     }
     throw new Error("Не удалось подготовить WebP. Выберите изображение меньшего размера.");

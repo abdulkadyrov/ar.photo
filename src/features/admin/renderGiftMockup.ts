@@ -192,13 +192,8 @@ export async function renderGiftMockup(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Создание мокапа недоступно.");
   drawGiftModel(ctx, texture, shape, ratio, widthMm ?? (heightMm ? heightMm * ratio : 80));
-  return new Promise((resolve, reject) =>
-    canvas.toBlob(
-      (blob) => (blob?.type === "image/webp" ? resolve(blob) : reject(new Error("Не удалось сохранить мокап в WebP."))),
-      "image/webp",
-      0.92,
-    ),
-  );
+  const {encodeGiftWebp} = await import("./encodeGiftWebp");
+  return encodeGiftWebp(canvas, 0.92);
 }
 
 export function drawGiftModel(ctx: Context, texture: HTMLCanvasElement, shape: Shape, ratio: number, physicalWidth: number) {
