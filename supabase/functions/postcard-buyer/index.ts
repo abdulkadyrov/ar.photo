@@ -121,10 +121,10 @@ Deno.serve(async (request) => {
       return json({ code: "media_limit_reached" }, 422);
     const ip =
       request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "missing";
-    const ipHash = await hashBuyerSecret(salt, `ip|${ip}|${input.action === "claim" ? "claim" : "request"}`);
+    const ipHash = await hashBuyerSecret(salt, `ip|${ip}|${input.action}`);
     const rate = await client.rpc("consume_public_manifest_rate_limit", {
       p_bucket_key: `ip:${ipHash}`,
-      p_max_requests: input.action === "claim" ? 10 : 120,
+      p_max_requests: input.action === "state" ? 2400 : 240,
       p_window_seconds: input.action === "claim" ? 600 : 60,
     });
     if (rate.error) return json({ code: "service_unavailable" }, 503);
@@ -143,6 +143,10 @@ Deno.serve(async (request) => {
       ? await hashBuyerSecret(salt, `edit|${input.publicToken}|${input.editToken}`)
       : null;
     const rpc = buyerRpc(input, editHash);
+    if (input.action === "claim") {
+      rpc.name = "postcard_buyer_claim_from_network";
+      Object.assign(rpc.args, { p_network_bucket: `ip:${await hashBuyerSecret(salt, `claim-failures|${ip}`)}` });
+    }
     if (input.action === "upload") {
       let actor: string | null = null;
       const authorization = request.headers.get("authorization");
@@ -164,6 +168,7 @@ Deno.serve(async (request) => {
     }
     const data = result.data as Record<string, unknown> | null;
     if (!data || typeof data !== "object") return json({ code: "service_unavailable" }, 503);
+    if (data.error === "rate_limited") return json({ code: "rate_limited", retryAfterSeconds: 600 }, 429);
     if (typeof data.error === "string") return json({ code: data.error }, buyerErrorStatus(data.error));
     if (input.action === "upload") {
       if (typeof data.bucket !== "string" || typeof data.path !== "string" || typeof data.uploadId !== "string")
