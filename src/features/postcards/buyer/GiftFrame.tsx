@@ -51,6 +51,8 @@ export function GiftFrame({
   const [landscape, setLandscape] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [expanded, setExpanded] = useState(false);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const expandButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -86,8 +88,24 @@ export function GiftFrame({
   }
   const content = (
     <div className="gift-frame-preview">
-      <div className="gift-frame-window" data-turned={turned}>
-        <div className="gift-frame-scene" style={{ scale: adjusting ? 1 : zoom }}>
+      <div className="gift-frame-window" data-turned={turned}
+        data-pannable={expanded && !adjusting}
+        onPointerDown={(event) => {
+          if (!expanded || adjusting || !event.isPrimary || event.button !== 0) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          drag.current = { id: event.pointerId, x: event.clientX - offset.x, y: event.clientY - offset.y };
+        }}
+        onLostPointerCapture={() => { drag.current = null; }}
+        onPointerMove={(event) => {
+          const start = drag.current;
+          if (!start || start.id !== event.pointerId) return;
+          const { clientWidth, clientHeight } = event.currentTarget;
+          setOffset({
+            x: Math.max(-clientWidth / 2, Math.min(clientWidth / 2, event.clientX - start.x)),
+            y: Math.max(-clientHeight / 2, Math.min(clientHeight / 2, event.clientY - start.y)),
+          });
+        }}>
+        <div className="gift-frame-scene" style={{ scale: adjusting ? 1 : zoom, translate: expanded && !adjusting ? `${offset.x}px ${offset.y}px` : undefined }}>
           {format && artwork && !adjusting && (
             <GiftModelPreview
               rotateSource={rotateSource}
@@ -235,7 +253,7 @@ export function GiftFrame({
             className="gift-frame-orientation"
             aria-pressed={turned}
             title={landscape !== turned ? "Повернуть вертикально" : "Повернуть горизонтально"}
-            onClick={() => onTurn(!turned)}
+            onClick={() => { setOffset({ x: 0, y: 0 }); onTurn(!turned); }}
           >
             {landscape !== turned ? <RectangleVertical size={17} /> : <RectangleHorizontal size={17} />}
           </button>
@@ -281,6 +299,8 @@ export function GiftFrame({
       aria-label="Предпросмотр подарка"
       ref={dialog}
       onClose={() => {
+        drag.current = null;
+        setOffset({ x: 0, y: 0 });
         setExpanded(false);
         setPlaying(false);
         requestAnimationFrame(() => expandButton.current?.focus());

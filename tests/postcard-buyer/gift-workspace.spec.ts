@@ -298,6 +298,15 @@ test("partner adds a whole catalog video to a previously printed gift", async ({
   await expect(fullscreen).toBeVisible();
   expect(await fullscreen.boundingBox()).toMatchObject({x:0,y:0,width:390,height:844});
   expect((await fullscreen.locator(".gift-frame-window").boundingBox())?.height).toBe(844);
+  const scene = fullscreen.locator(".gift-frame-scene");
+  const centered = await scene.boundingBox();
+  expect(centered!.x).toBeCloseTo(0);
+  expect(centered!.y).toBeCloseTo(0);
+  await page.mouse.move(160,280);
+  await page.mouse.down();
+  await page.mouse.move(210,315);
+  await page.mouse.up();
+  await expect.poll(async () => Math.round((await scene.boundingBox())!.x)).toBe(50);
   await fullscreen.getByRole("button",{name:/^Повернуть /}).click();
   await fullscreen.getByRole("button",{name:"Свернуть предпросмотр"}).click();
   await page.getByRole("checkbox", { name: /Подтверждаю право/ }).check();

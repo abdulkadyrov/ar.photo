@@ -213,7 +213,11 @@
   object-fit: contain;
 }
 
+.gift-frame-window[data-pannable="true"] { touch-action:none; user-select:none; cursor:grab; }
+.gift-frame-window[data-pannable="true"]:active { cursor:grabbing; }
+.gift-frame-window[data-pannable="true"] img { pointer-events:none; }
 .gift-frame-window {
+  grid-template: minmax(0,1fr) / minmax(0,1fr);
   container-type: size;
   width: 100%;
   height: clamp(120px, 32dvh, 320px);
