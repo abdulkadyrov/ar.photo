@@ -298,7 +298,13 @@ test("partner adds a whole catalog video to a previously printed gift", async ({
   const actions = page.locator(".gift-action-strip > button");
   const tops = await actions.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
   expect(tops).toHaveLength(4);
-  expect(new Set(tops).size).toBe(1);
+  expect(new Set(tops).size).toBe(2);
+  const handle = page.getByRole("button", {name:"Свернуть панель предпросмотра"});
+  await handle.dispatchEvent("touchstart", { touches: [{identifier:1,clientX:100,clientY:100}] });
+  await handle.dispatchEvent("touchend", { changedTouches: [{identifier:1,clientX:101,clientY:170}] });
+  await expect(actions.first()).toBeHidden();
+  await page.getByRole("button", {name:"Развернуть предпросмотр",exact:true}).click();
+  await expect(actions.first()).toBeVisible();
   await page.screenshot({fullPage:true, path:test.info().outputPath("partner-actions-389.png")});
   await page.getByRole("button", { name: "Продолжить в редакторе" }).click();
   await expect(page.locator(".gift-recipient-track").nth(1)).toContainText("Под луной");

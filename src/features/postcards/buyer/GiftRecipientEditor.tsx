@@ -232,6 +232,8 @@ export function GiftRecipientEditor({
 }: Props) {
   const [chosen, setChosen] = useState<Sources>();
   const [tool, setTool] = useState(placement ? "Фото" : "Видео");
+  const [collapsed, setCollapsed] = useState(false);
+  const swipeStart = useRef<{x:number; y:number} | null>(null);
   const [catalog, setCatalog] = useState(initialCatalog);
   const [turned, setTurned] = useState(false);
 
@@ -502,13 +504,30 @@ export function GiftRecipientEditor({
       ) : (
         <>
           <div className="gift-catalog-trigger">
-            <button type="button" aria-expanded={catalog} onClick={() => setCatalog(!catalog)}>
+            <button type="button" aria-expanded={catalog} onClick={() => { setCollapsed(false); setCatalog(!catalog); }}>
               <FolderOpen size={18} />
               Каталог
             </button>
           </div>
           {catalog && <GiftClipPicker clip={clip} select={setClip} />}
-          <div className="gift-browse-preview" data-browsing={catalog}>
+          <div className="gift-browse-preview" data-browsing={catalog} data-collapsed={collapsed}
+            onTouchStart={event => {
+              const point = event.touches[0];
+              swipeStart.current = event.touches.length === 1 && catalog && !(event.target as Element).closest("dialog, input, .gift-frame-move, .gift-frame-resize")
+                ? {x:point.clientX, y:point.clientY} : null;
+            }}
+            onTouchCancel={() => { swipeStart.current = null; }}
+            onTouchEnd={event => {
+              const start = swipeStart.current;
+              swipeStart.current = null;
+              const point = event.changedTouches[0];
+              if (!start || !point) return;
+              const delta = point.clientY - start.y;
+              if (Math.abs(delta) > 42 && Math.abs(delta) > Math.abs(point.clientX - start.x)) setCollapsed(delta > 0);
+            }}>
+          <button type="button" className="gift-drawer-handle" aria-expanded={!collapsed}
+            aria-label={collapsed ? "Развернуть предпросмотр" : "Свернуть панель предпросмотра"}
+            onClick={() => setCollapsed(!collapsed)}><i aria-hidden="true" />{collapsed && "Предпросмотр"}</button>
           {clip.kind === "video" && (
             <GiftFrame
               key={clip.id}
