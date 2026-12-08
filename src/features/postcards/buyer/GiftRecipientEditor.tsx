@@ -538,14 +538,7 @@ export function GiftRecipientEditor({
               source={catalogMediaUrl(clip, "mp4")}
               viewport={viewport}
               turned={placement && turned}
-              onTurn={
-                disabled
-                  ? undefined
-                  : (next) => {
-                      if (chosen && editing) void apply(chosen.picture, chosen.sound, speed, next);
-                      else setTurned(next);
-                    }
-              }
+              onTurn={placement ? setTurned : undefined}
               onViewport={disabled || !placement ? undefined : changeFrame}
             />
           )}

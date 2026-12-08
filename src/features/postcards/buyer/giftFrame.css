@@ -464,3 +464,26 @@
 @media (max-width:767px) {
   .gift-recipient .gift-recipient-stage .gift-recipient-clips { max-height:none; overflow:visible; }
 }
+
+.gift-frame-dialog[open] {
+  position:fixed; inset:0; width:100vw; height:100dvh; max-width:none; max-height:none;
+  margin:0; border-radius:0; background:#201b20;
+}
+.gift-frame-dialog[open] > .gift-frame-preview {
+  position:relative; display:block; height:100%; width:100%; box-sizing:border-box; padding:0; border-radius:0;
+}
+.gift-frame-dialog[open] > .gift-frame-preview > .gift-frame-window { height:100%; }
+.gift-frame-dialog[open] .gift-frame-controls {
+  position:absolute; bottom:max(12px,env(safe-area-inset-bottom)); inset-inline:0;
+  display:flex; flex-wrap:wrap; justify-content:center; gap:4px;
+}
+.gift-frame-dialog[open] .gift-frame-controls button,
+.gift-browse-preview[data-browsing="true"] > .gift-frame-preview > .gift-frame-controls > .gift-frame-orientation {
+  display:inline-flex; align-items:center; justify-content:center; min-width:40px; min-height:40px;
+  padding:4px; background:rgba(32,23,32,.72); color:white; border-radius:12px;
+}
+@media (max-width:767px) {
+  .gift-browse-preview[data-browsing="true"] > .gift-frame-preview > .gift-frame-controls > .gift-frame-orientation {
+    position:absolute; top:5px; right:5px; z-index:1;
+  }
+}

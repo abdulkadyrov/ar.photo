@@ -232,6 +232,8 @@ export function GiftFrame({
           <button
             type="button"
             aria-label={landscape !== turned ? "Повернуть вертикально" : "Повернуть горизонтально"}
+            className="gift-frame-orientation"
+            aria-pressed={turned}
             title={landscape !== turned ? "Повернуть вертикально" : "Повернуть горизонтально"}
             onClick={() => onTurn(!turned)}
           >
