@@ -49,6 +49,7 @@ export function GiftFrame({
 }: Props) {
   const [adjusting, setAdjusting] = useState(false);
   const [landscape, setLandscape] = useState(false);
+  const [zoom, setZoom] = useState(1);
   const [expanded, setExpanded] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const expandButton = useRef<HTMLButtonElement>(null);
@@ -86,7 +87,7 @@ export function GiftFrame({
   const content = (
     <div className="gift-frame-preview">
       <div className="gift-frame-window" data-turned={turned}>
-        <div className="gift-frame-scene">
+        <div className="gift-frame-scene" style={{ scale: adjusting ? 1 : zoom }}>
           {format && artwork && !adjusting && (
             <GiftModelPreview
               rotateSource={rotateSource}
@@ -186,11 +187,11 @@ export function GiftFrame({
         </div>
       </div>
       <div className="gift-frame-controls">
-        {onViewport && (
+        {(onViewport || !adjusting) && (
           <>
             {[
-              { factor: 0.8, Icon: ZoomOut, label: "Уменьшить видео" },
-              { factor: 1.25, Icon: ZoomIn, label: "Увеличить видео" },
+              { factor: 0.8, Icon: ZoomOut, label: adjusting ? "Уменьшить видео" : "Отдалить предпросмотр" },
+              { factor: 1.25, Icon: ZoomIn, label: adjusting ? "Увеличить видео" : "Приблизить предпросмотр" },
             ].map(({ factor, Icon, label }) => (
               <button
                 type="button"
@@ -198,11 +199,20 @@ export function GiftFrame({
                 aria-label={label}
                 title={label}
                 disabled={
-                  factor > 1
-                    ? viewport.width >= 1 && viewport.height >= 1
-                    : viewport.width <= 0.08 && viewport.height <= 0.08
+                  !adjusting
+                    ? factor > 1
+                      ? zoom >= 2.5
+                      : zoom <= 0.64
+                    : factor > 1
+                      ? viewport.width >= 1 && viewport.height >= 1
+                      : viewport.width <= 0.08 && viewport.height <= 0.08
                 }
                 onClick={() => {
+                  if (!adjusting) {
+                    setZoom(Math.min(2.5, Math.max(0.64, zoom * factor)));
+                    return;
+                  }
+                  if (!onViewport) return;
                   const width = Math.min(1, Math.max(0.08, viewport.width * factor));
                   const height = Math.min(1, Math.max(0.08, viewport.height * factor));
                   onViewport({

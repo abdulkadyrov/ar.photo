@@ -648,7 +648,7 @@ function GiftEditor({
                       setPdf("");
                       setPdfFailed(false);
                       setVideoNow(true);
-                      window.scrollTo(0, 0);
+                      requestAnimationFrame(() => document.querySelector(".gift-partner-video")?.scrollIntoView({block:"start"}));
                     }}
                   >
                     Добавить видео сейчас

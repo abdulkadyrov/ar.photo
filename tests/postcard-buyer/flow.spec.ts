@@ -305,10 +305,12 @@ test("keeps the printed Kinder format and restores the recipient's video and sou
   await expect(page.locator(".gift-model-surface")).toBeVisible();
   await page.getByRole("button",{name:/Повернуть (горизонтально|вертикально)/}).click();
   await expect(page.locator(".gift-frame-window")).toHaveAttribute("data-turned","true",{timeout:30000});
+  await page.getByRole("button", {name:"Приблизить предпросмотр"}).click();
+  await expect(page.locator(".gift-frame-scene")).toHaveCSS("scale","1.25");
+  await page.getByRole("button", {name:"Редактировать"}).click();
   await page.getByRole("button", {name:"Уменьшить видео"}).click();
   await expect(page.getByLabel("Ширина видео")).toHaveValue("0.8");
   await page.getByRole("button", {name:"Увеличить видео"}).click();
-  await page.getByRole("button", {name:"Редактировать"}).click();
   await page.getByLabel("Переместить видео").press("ArrowLeft");
   await expect(page.locator(".gift-frame-film")).toHaveCSS("left", /px/);
   await page.getByLabel("Ширина видео").fill("0.52");
