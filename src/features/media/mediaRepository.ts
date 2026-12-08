@@ -32,7 +32,7 @@ export interface MediaRepository {
     signal: AbortSignal,
   ): Promise<MediaAsset>;
   listAssets(accountId: string, projectId?: string, groupId?: string): Promise<MediaAsset[]>;
-  getAssetUrl(asset: MediaAsset): Promise<string>;
+  getAssetUrl(asset: MediaAsset, width?: number): Promise<string>;
 }
 
 export class SupabaseMediaRepository implements MediaRepository {
@@ -97,10 +97,10 @@ export class SupabaseMediaRepository implements MediaRepository {
     return data;
   }
 
-  async getAssetUrl(asset: MediaAsset) {
+  async getAssetUrl(asset: MediaAsset, width?: number) {
     const { data, error } = await this.client.storage
       .from(asset.storage_bucket)
-      .createSignedUrl(asset.storage_path, 600);
+      .createSignedUrl(asset.storage_path, 600, width ? {transform:{width,quality:76,resize:"contain"}} : undefined);
     if (error) throw mapMediaError(error);
     return data.signedUrl;
   }

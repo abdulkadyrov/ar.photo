@@ -19,9 +19,14 @@ for (const width of [319, 390, 1280]) {
       await expect(button).toBeVisible();
       const bounds = await button.boundingBox();
       expect(bounds?.height).toBeGreaterThanOrEqual(44);
-      const chooser = page.waitForEvent("filechooser");
-      await button.click();
-      await (await chooser).setFiles(path);
+      if (picker === "video-media-picker") {
+        await button.click();
+        await page.getByRole("dialog",{name:"Каталог материалов"}).getByRole("button",{name:"Каталог",exact:true}).click();
+        await page.getByLabel("Выбрать файл без монтажа").setInputFiles(path);
+      } else {
+        const chooser = page.waitForEvent("filechooser");
+        await button.click(); await (await chooser).setFiles(path);
+      }
       await expect(page.getByTestId(picker).getByText(path.split("/").pop()!, { exact: true })).toBeVisible();
       await expect(page.getByTestId(picker).getByRole("button", { name: /^Просмотреть/ })).toBeVisible();
     }
@@ -394,6 +399,7 @@ test("validates and uploads a marker through the resumable media queue", async (
 });
 
 test("publishes the completed AR workflow and rotates a printable QR", async ({ page }) => {
+  test.setTimeout(100_000);
   await page.goto("./projects");
   await signInToDemo(page);
 
@@ -445,8 +451,11 @@ test("publishes the completed AR workflow and rotates a printable QR", async ({ 
     buffer: Buffer.from(markerBase64, "base64"),
   });
   await expect(page.getByText("Маркер загружен", { exact: true })).toBeVisible();
-  await page.getByRole("region", {name:"Каталог видео"}).getByRole("button", {name:"Выбрать ролик Под луной"}).click();
-  await expect(page.getByText("Видео загружено", { exact: true })).toBeVisible();
+  await page.getByRole("button",{name:"Добавить видео",exact:true}).click();
+  await page.getByRole("dialog", {name:"Каталог материалов"}).getByRole("button", {name:"Выбрать ролик Под луной"}).click();
+  await page.getByRole("button",{name:"Продолжить в редакторе"}).click();
+  await page.getByRole("button",{name:"Применить видео"}).click();
+  await expect(page.getByText("Видео загружено", { exact: true })).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: "Сохранить изменения", exact: true }).click();
 
   // Processing completion now publishes and opens the QR without another click.

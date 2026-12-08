@@ -1,5 +1,5 @@
 import { fitGiftViewport } from "./fitGiftViewport";
-import { GiftCatalogButton, GiftRecipientEditor } from "./GiftRecipientEditor";
+import { GiftRecipientEditor } from "./GiftRecipientEditor";
 import { GiftFrame } from "./GiftFrame";
 import { defaultGiftViewport } from "./postcardBuyerApi";
 import { GiftMediaCatalog } from "./GiftMediaCatalog";
@@ -7,7 +7,7 @@ import { collection, recordGiftUse, type GiftClip, type GiftSound } from "./gift
 import { ConsentDetails } from "../../../shared/ui/ConsentDetails";
 import { BrandLogo } from "../../../shared/ui/BrandLogo";
 import { getPostcardTemplate } from "../postcardTemplates";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { Check, Copy, Download, Film, LockKeyhole, RefreshCw, Upload } from "lucide-react";
 import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
 import { Button } from "../../../shared/ui";
@@ -33,6 +33,7 @@ const stageNames: Record<string, string> = {
   marker_compilation: "Подготавливаем распознавание",
   thumbnail_generation: "Создаём предпросмотр",
 };
+const VideoStudio = lazy(() => import("../VideoStudio"));
 type PickedVideo = { source: File; file: File; metadata: BuyerVideoMetadata; url: string; key: string };
 
 export function PostcardBuyerRoute() {
@@ -75,8 +76,9 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
   const owned = Boolean(snapshot?.owned && editToken);
   const [viewport, setViewport] = useState(defaultGiftViewport);
   const inputKey = picked ? JSON.stringify([picked.key, mode, snapshot?.card.giftFormat ? viewport : null]) : null;
+  const availableGift = Boolean(snapshot?.card.giftFormat && snapshot.card.state === "available");
   const changed = Boolean(
-    owned && snapshot && (mode !== snapshot.card.mode || (picked && completedInput !== inputKey)),
+    (owned || availableGift) && snapshot && (mode !== snapshot.card.mode || (picked && completedInput !== inputKey)),
   );
   const processing = snapshot?.card.state === "processing";
   const processingFailed = Boolean(
@@ -177,6 +179,7 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
   };
   const [selectedClip, setSelectedClip] = useState<GiftClip>(collection[0]);
   const [giftEditing, setGiftEditing] = useState(false);
+  const [studio, setStudio] = useState(false);
   const [rightsAccepted, setRightsAccepted] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [sound, setSound] = useState<GiftSound>();
@@ -191,7 +194,7 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
   ) => {
     const keepCurrentAudio = audioChoice === "previous";
     let soundtrack = typeof audioChoice === "object" ? audioChoice : undefined;
-    if (!owned || !rightsAccepted || !input || !snapshot || snapshot.card.state === "published") return false;
+    if ((!owned && !availableGift) || !rightsAccepted || !input || !snapshot || snapshot.card.state === "published") return false;
     const controller = begin("inspect");
     setCompressionProgress(null);
     try {
@@ -254,15 +257,21 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
     }
   }
   const sendVideo = async () => {
-    if (!rightsAccepted || !picked || !snapshot || !editToken || !inputKey || snapshot.card.state === "published")
+    if (!rightsAccepted || !picked || !snapshot || (!owned && !availableGift) || !inputKey || snapshot.card.state === "published")
       return;
     const controller = begin("upload");
     setUploadProgress(null);
     try {
+      const token = editToken ?? createEditToken(publicToken);
+      if (!owned) {
+        setEditToken(token);
+        const claimed = await api.claim(publicToken,"",token,controller.signal);
+        setSnapshot(claimed);
+      }
       const data = await uploadGiftVideo(
         api,
         publicToken,
-        editToken,
+        token,
         mode,
         snapshot.card.giftFormat ? { ...picked, metadata: { ...picked.metadata, viewport: await fitGiftViewport(viewport, snapshot.previewImageUrl, picked.metadata) } } : picked,
         inputKey,
@@ -387,6 +396,8 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
         />
       ) : (
         <>
+          <button type="button" className="btn btn-ghost" onClick={()=>setStudio(true)} disabled={!rightsAccepted || Boolean(busy) || (processing && !processingFailed)}>Открыть каталог и редактор</button>
+          {studio && <Suspense fallback={<p role="status">Открываем редактор…</p>}><VideoStudio onClose={()=>setStudio(false)} onUse={file=>{setStudio(false);void pickVideo(file,"original");}}/></Suspense>}
           <details onToggle={(event) => setCatalogOpen(event.currentTarget.open)}>
             <summary>Каталог видео, музыка и оформление</summary>
             <fieldset disabled={!rightsAccepted || Boolean(busy) || (processing && !processingFailed)}>
@@ -649,7 +660,7 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
             <div
               className={`postcard-buyer-layout ${owned ? "postcard-buyer-layout-owned" : "postcard-buyer-layout-activation"}`}
             >
-              {!giftEditing && (
+              {!giftEditing && !availableGift && (
                 <section
                   className={`postcard-buyer-preview-section ${giftFormat ? "gift-recipient-marker" : ""} ${owned && !videoUrl ? "postcard-buyer-preview-small" : ""}`}
                   aria-label="Предпросмотр открытки"
@@ -699,8 +710,9 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
                     {error.includes("попыток") && <p>Повторите позже; код магазина заново не сохраняется.</p>}
                   </div>
                 )}
+                {giftFormat && (owned || availableGift) && videoEditor}
                 {!owned ? (
-                  state === "available" ? (
+                  availableGift ? null : state === "available" ? (
                     <section className="postcard-buyer-panel">
                       <h2>{giftFormat ? "Видео для подарка" : "Активируйте открытку"}</h2>
 
@@ -729,7 +741,7 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
                         </Button>
                       </form>
                       {!giftFormat && <p className="postcard-buyer-hint">Код — на вкладыше. Регистрация не нужна.</p>}
-                      {giftFormat && <GiftCatalogButton clip={selectedClip} select={setSelectedClip} />}
+
                     </section>
                   ) : (
                     <section className="postcard-buyer-panel">
@@ -758,7 +770,7 @@ export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {
                   )
                 ) : (
                   <>
-                    {editing || giftFormat ? (
+                    {giftFormat ? null : editing ? (
                       videoEditor
                     ) : (
                       <details className="postcard-buyer-editor">

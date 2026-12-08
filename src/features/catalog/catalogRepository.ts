@@ -59,7 +59,7 @@ export interface CatalogRepository {
   reorderGroups(accountId: string, projectId: string, orderedGroupIds: string[]): Promise<Group[]>;
   moveGroup(accountId: string, groupId: string, destinationProjectId: string): Promise<Group>;
   uploadGroupCover(accountId: string, groupId: string, file: File): Promise<Group>;
-  getCoverUrl(path: string | null, bucket?: string | null): Promise<string | null>;
+  getCoverUrl(path: string | null, bucket?: string | null, width?: number): Promise<string | null>;
 }
 
 export class SupabaseCatalogRepository implements CatalogRepository {
@@ -343,11 +343,11 @@ export class SupabaseCatalogRepository implements CatalogRepository {
     );
   }
 
-  async getCoverUrl(path: string | null, bucket = "project-covers-private") {
+  async getCoverUrl(path: string | null, bucket = "project-covers-private", width?: number) {
     if (!path) return null;
     const { data, error } = await this.client.storage
       .from(bucket || "project-covers-private")
-      .createSignedUrl(path, 600);
+      .createSignedUrl(path, 600, width ? {transform:{width,quality:76,resize:"contain"}} : undefined);
     if (error) throw mapCatalogError(error);
     return data.signedUrl;
   }

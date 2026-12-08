@@ -1,3 +1,4 @@
+import {SignedThumbnail} from "../../shared/ui/SignedThumbnail";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -352,15 +353,7 @@ function QrIdentityThumbnail({ accountId, item }: { accountId: string; item: ArI
     queryFn: () => mediaRepository.listAssets(accountId, item.project_id),
   });
   const marker = assets.data?.find((asset) => asset.id === item.marker_asset_id);
-  const url = useQuery({
-    queryKey: ["media-preview", marker?.id, marker?.version],
-    queryFn: () => mediaRepository.getAssetUrl(marker!),
-    enabled: Boolean(marker),
-    staleTime: 8 * 60_000,
-  });
-  return (
-    <span className="qr-identity-photo">{url.data ? <img src={url.data} alt="" /> : <ImageIcon size={22} />}</span>
-  );
+  return <span className="qr-identity-photo">{marker ? <SignedThumbnail bucket={marker.storage_bucket} path={marker.storage_path} width={128} alt="" sign={width=>mediaRepository.getAssetUrl(marker,width)}/> : <ImageIcon size={22}/>}</span>;
 }
 
 export function QrPublicationRoute() {

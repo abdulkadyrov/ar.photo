@@ -194,7 +194,7 @@ function TrialDraftPage({ userId, authLoading }: { userId?: string; authLoading:
             onPick={(file) => pick("marker", file)}
           />
           <MediaPicker
-            kind="video"
+            kind="video" artwork={markerUrl}
             file={draft.videoFile}
             previewUrl={videoUrl}
             disabled={saving}

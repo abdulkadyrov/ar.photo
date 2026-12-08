@@ -1,0 +1,38 @@
+.ar-video-studio[open] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(100%, 46rem);
+  height: 100dvh;
+  max-width: 100vw;
+  max-height: 100dvh;
+  padding: 1rem max(1rem, env(safe-area-inset-right)) max(2rem, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  overflow: auto;
+  background: #fffbfd;
+  color: #301825;
+  border: 0;
+}
+.ar-video-studio::backdrop {
+  background: #24132180;
+}
+.ar-video-studio > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+.ar-video-studio > header button,
+.ar-video-original {
+  padding: 0.6rem;
+  cursor: pointer;
+}
+.ar-video-original {
+  display: block;
+  margin-top: 1rem;
+  font-size: 0.85rem;
+}
+.ar-video-original input {
+  display: block;
+  max-width: 100%;
+}

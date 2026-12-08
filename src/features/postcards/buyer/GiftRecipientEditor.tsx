@@ -131,20 +131,6 @@ function GiftCatalogSheet({
   );
 }
 
-export function GiftCatalogButton({ clip, select }: { clip: GiftClip; select: (clip: GiftClip) => void }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="gift-catalog-trigger">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(true)}>
-        <FolderOpen size={18} />
-        Каталог
-      </button>
-      {open && <GiftCatalogSheet clip={clip} select={select} close={() => setOpen(false)} />}
-      {clip.kind === "audio" && <audio controls src={catalogMediaUrl(clip, "m4a")} aria-label={clip.title} />}
-    </div>
-  );
-}
-
 // Render five small stills locally; uploaded source images never become standalone server assets.
 function Filmstrip({ url, duration }: { url: string; duration: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -232,6 +218,8 @@ function Waveform({ url }: { url: string }) {
 
 type Sources = { picture: File | GiftClip; sound: GiftSound | "original" };
 type Props = {
+  initialCatalog?: boolean;
+  placement?: boolean;
   editing: boolean;
   setEditing: (value: boolean) => void;
   clip: GiftClip;
@@ -256,7 +244,7 @@ type Props = {
   onVideoReady: () => void;
 };
 export function GiftRecipientEditor({
-  editing,
+  editing, initialCatalog = false, placement = true,
   format,
   widthMm,
   artwork,
@@ -275,8 +263,8 @@ export function GiftRecipientEditor({
   onVideoReady,
 }: Props) {
   const [chosen, setChosen] = useState<Sources>();
-  const [tool, setTool] = useState("Фото");
-  const [catalog, setCatalog] = useState(false);
+  const [tool, setTool] = useState(placement ? "Фото" : "Видео");
+  const [catalog, setCatalog] = useState(initialCatalog);
   const [turned, setTurned] = useState(false);
 
   type Edit = { sources?: Sources; viewport: GiftViewport; speed: number; turned: boolean; clip: GiftClip };
@@ -365,7 +353,7 @@ export function GiftRecipientEditor({
             artwork={artwork}
             source={previewUrl}
             viewport={viewport}
-            turned={turned}
+            turned={placement && turned}
             onTurn={
               disabled
                 ? undefined
@@ -374,7 +362,7 @@ export function GiftRecipientEditor({
                     else setTurned(next);
                   }
             }
-            onViewport={disabled ? undefined : changeFrame}
+            onViewport={disabled || !placement ? undefined : changeFrame}
             videoRef={video}
             onTime={setPlayhead}
             onReady={onVideoReady}
@@ -447,7 +435,7 @@ export function GiftRecipientEditor({
                 { label: "Звук", icon: Music2 },
                 { label: "Видео", icon: Film },
                 { label: "Скорость", icon: Gauge },
-              ].map(({ label, icon: Icon }) => (
+              ].filter(entry => placement || entry.label !== "Фото").map(({ label, icon: Icon }) => (
                 <button key={label} type="button" aria-pressed={tool === label} onClick={() => setTool(label)}>
                   <Icon size={18} />
                   {label}
@@ -554,13 +542,13 @@ export function GiftRecipientEditor({
           {clip.kind === "video" && (
             <GiftFrame
               key={clip.id}
-              rotateSource={turned}
+              rotateSource={placement && turned}
               format={format}
               widthMm={widthMm}
               artwork={artwork}
               source={catalogMediaUrl(clip, "mp4")}
               viewport={viewport}
-              turned={turned}
+              turned={placement && turned}
               onTurn={
                 disabled
                   ? undefined
@@ -569,7 +557,7 @@ export function GiftRecipientEditor({
                       else setTurned(next);
                     }
               }
-              onViewport={disabled ? undefined : changeFrame}
+              onViewport={disabled || !placement ? undefined : changeFrame}
             />
           )}
           {clip.kind === "audio" && <audio controls src={catalogMediaUrl(clip, "m4a")} aria-label={clip.title} />}

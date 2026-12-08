@@ -679,7 +679,7 @@ test("administrator uploads video and music for partner and anonymous recipient 
     await track.click();
     await expect.poll(() => recipientReads(audioPath)).toBeGreaterThan(0);
     await expect(recipient.getByLabel("Код с вкладыша")).toHaveCount(0);
-    await recipient.getByRole("button", { name: "Добавить видео к подарку", exact: true }).click();
+    expect(recipientState.writes).not.toContain("claim");
     await recipient.getByRole("checkbox", { name: /Подтверждаю право/ }).check();
     const chooser = recipient.waitForEvent("filechooser");
     await recipient.getByRole("button", { name: "Продолжить в редакторе" }).click();

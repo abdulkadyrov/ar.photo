@@ -1,3 +1,5 @@
+import {useVideoStudioRoute} from "../postcards/useVideoStudioRoute";
+import {SignedThumbnail} from "../../shared/ui/SignedThumbnail";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -30,6 +32,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import { AppShell } from "../../app/layout/AppShell";
 import type { ArItem, ArItemSettings, MediaAsset, ProcessingJob } from "../../entities/ar-item/model";
 import { Button, ErrorState, Input, Panel, Select, Skeleton, Toast } from "../../shared/ui";
+import { getSupabaseBrowserClient } from "../../shared/api/supabase";
 import { useAuth } from "../auth/authContext";
 import { getCatalogRepository } from "../catalog/catalogRepository";
 import { getMediaRepository } from "../media/mediaRepository";
@@ -41,7 +44,7 @@ import { captureWorkspaceOrigin, rememberWorkspaceFocus, useWorkspaceBack } from
 import { formatProcessingDuration, getProcessingTiming } from "./processingTiming";
 import "./ArItemPages.css";
 
-const ArVideoLibrary = lazy(() => import("./ArVideoLibrary"));
+const VideoStudio = lazy(() => import("../postcards/VideoStudio"));
 
 const catalogRepository = getCatalogRepository();
 const mediaRepository = getMediaRepository();
@@ -622,7 +625,7 @@ function ArItemCard({
 }) {
   const location = useLocation();
   const forwardState = captureWorkspaceOrigin(location, accountId);
-  const previewQuery = useAssetUrl(marker);
+
   return (
     <article className="ar-item-card">
       <Link
@@ -633,8 +636,8 @@ function ArItemCard({
         onClick={() => rememberWorkspaceFocus(location.key, `ar-item-preview-${item.id}`)}
       >
         <div className="ar-item-card-preview">
-          {previewQuery.data ? (
-            <img src={previewQuery.data} alt="" loading="lazy" />
+          {marker ? (
+            <AssetThumbnail asset={marker} width={400} alt=""/>
           ) : (
             <ImageIcon size={26} aria-hidden="true" />
           )}
@@ -684,9 +687,9 @@ function SignedMedia({
   kind: "image" | "video";
   label: string;
 }) {
-  const urlQuery = useAssetUrl(asset);
-  const posterQuery = useAssetUrl(posterAsset);
   const [viewing, setViewing] = useState(false);
+  const urlQuery = useAssetUrl(kind === "video" || viewing ? asset : undefined);
+  const posterQuery = useAssetUrl(posterAsset);
   const inlineVideo = useRef<HTMLVideoElement>(null);
   const [playbackTime, setPlaybackTime] = useState(0);
   const openViewer = (event: MouseEvent<HTMLButtonElement>) => {
@@ -696,8 +699,8 @@ function SignedMedia({
     setViewing(true);
   };
   if (!asset) return <div className="ar-item-empty-preview">Файл не добавлен</div>;
-  if (urlQuery.isPending) return <Skeleton className="ar-item-media-preview" />;
-  if (!urlQuery.data) return <div className="ar-item-empty-preview">Файл недоступен</div>;
+  if (kind === "video" && urlQuery.isPending) return <Skeleton className="ar-item-media-preview" />;
+  if (kind === "video" && !urlQuery.data) return <div className="ar-item-empty-preview">Файл недоступен</div>;
   return (
     <>
       {kind === "video" ? (
@@ -718,13 +721,14 @@ function SignedMedia({
         </>
       ) : (
         <button className="ar-media-open-photo" type="button" onClick={openViewer} aria-label="Открыть фото">
-          <img className="ar-item-media-preview" src={urlQuery.data} alt={label} />
+          <AssetThumbnail asset={asset} width={400} alt={label} className="ar-item-media-preview"/>
           <span>
             <Expand size={18} aria-hidden="true" /> Открыть фото
           </span>
         </button>
       )}
-      {viewing ? (
+      {viewing && urlQuery.isError && <p role="alert">Фото недоступно. <button onClick={()=>void urlQuery.refetch()}>Повторить</button></p>}
+      {viewing && urlQuery.data ? (
         <MediaViewer
           kind={kind}
           url={urlQuery.data}
@@ -925,6 +929,16 @@ function ArItemWizard() {
   const videos = assets.filter((asset) => asset.kind === "video");
   const selectedMarker = markers.find((asset) => asset.id === markerAssetId);
   const selectedVideo = videos.find((asset) => asset.id === videoAssetId);
+  async function linkedGiftEditor() {
+    const client = getSupabaseBrowserClient();
+    if (!client || !accountId || !currentItemId) return false;
+    const {data,error} = await client.from("postcard_cards").select("batch_id,postcard_batches!inner(product_type)")
+      .eq("account_id",accountId).eq("ar_item_id",currentItemId).like("postcard_batches.product_type","Именной подарок · %").maybeSingle();
+    if (error) throw new Error("Не удалось открыть редактор. Попробуйте ещё раз.");
+    if (!data) return false;
+    navigate("/gifts?order="+encodeURIComponent(data.batch_id)+"&stage=video");
+    return true;
+  }
   const currentItem = itemQuery.data;
   const latestJobs = useMemo(
     () => (jobsQuery.data ?? []).filter((job) => jobRevision(job) === currentItem?.version),
@@ -1186,6 +1200,7 @@ function ArItemWizard() {
                 <MediaStep
                   compact
                   kind="video"
+                  markerAsset={selectedMarker} openLinked={linkedGiftEditor}
                   assets={videos}
                   selectedId={videoAssetId}
                   uploadState={uploadState}
@@ -1349,6 +1364,7 @@ function ArItemWizard() {
                 <h3 className="mb-3 text-lg font-semibold">Видео</h3>
                 <MediaStep
                   kind="video"
+                  markerAsset={selectedMarker} openLinked={linkedGiftEditor}
                   assets={videos}
                   selectedId={videoAssetId}
                   uploadState={uploadState}
@@ -1479,14 +1495,15 @@ function WizardProgress({ current }: { current: number }) {
   );
 }
 
-function MediaThumb({ asset }: { asset?: MediaAsset }) {
-  const query = useAssetUrl(asset);
-  return (
-    <span className="ar-media-thumb">{query.data ? <img src={query.data} alt="" /> : <ImageIcon size={22} />}</span>
-  );
+function AssetThumbnail({asset,width,alt,className}:{asset:MediaAsset;width:number;alt:string;className?:string}) {
+  return <SignedThumbnail bucket={asset.storage_bucket} path={asset.storage_path} width={width} alt={alt} className={className} sign={size=>mediaRepository.getAssetUrl(asset,size)}/>;
 }
-
+function MediaThumb({asset}:{asset?:MediaAsset}) {
+  return <span className="ar-media-thumb">{asset ? <AssetThumbnail asset={asset} width={128} alt=""/> : <ImageIcon size={22}/>}</span>;
+}
 function MediaStep({
+  markerAsset,
+  openLinked,
   compact = false,
   kind,
   assets,
@@ -1495,6 +1512,8 @@ function MediaStep({
   onSelect,
   onUpload,
 }: {
+  markerAsset?: MediaAsset;
+  openLinked?: () => Promise<boolean>;
   compact?: boolean;
   kind: "marker" | "video";
   assets: MediaAsset[];
@@ -1503,7 +1522,16 @@ function MediaStep({
   onSelect: (id: string) => void;
   onUpload: (file?: File) => void;
 }) {
-  const [showCatalog, setShowCatalog] = useState(!selectedId);
+  const [studio,setStudio] = useVideoStudioRoute(kind);
+  const markerUrl = useAssetUrl(studio ? markerAsset : undefined);
+  const [opening, setOpening] = useState(false);
+  const [error,setError] = useState("");
+  async function openStudio() {
+    setOpening(true); setError("");
+    try { if (!await openLinked?.()) setStudio(true); }
+    catch (cause) { setError(readableError(cause)); }
+    finally { setOpening(false); }
+  }
   const marker = kind === "marker";
   const selected = assets.find((asset) => asset.id === selectedId);
   return (
@@ -1517,11 +1545,16 @@ function MediaStep({
           />
         </div>
       ) : null}
-      <details open={!selected} onToggle={e => setShowCatalog(e.currentTarget.open)} className="rounded-xl border border-line p-3">
+      {!marker && <>
+        <button type="button" className="btn btn-ghost" disabled={opening || Boolean(uploadState)} onClick={() => void openStudio()}>{opening ? "Открываем…" : selected ? "Заменить видео" : "Добавить видео"}</button>
+        {error && <p role="alert">{error}</p>}
+        {studio && markerAsset && markerUrl.isError && <p role="alert">Фото недоступно. <button onClick={()=>void markerUrl.refetch()}>Повторить</button></p>}
+        {studio && (!markerAsset || markerUrl.data) && <Suspense fallback={<p role="status">Открываем редактор…</p>}><VideoStudio artwork={markerUrl.data} onClose={() => setStudio(false)} onUse={file => {setStudio(false); onUpload(file);}} /></Suspense>}
+      </>}
+      <details open={marker && !selected} className="rounded-xl border border-line p-3">
         <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-primary">
-          {selected ? (marker ? "Заменить фото" : "Заменить видео") : marker ? "Добавить фото" : "Добавить видео"}
+          {marker ? (selected ? "Заменить фото" : "Добавить фото") : "Файл или ранее загруженное видео"}
         </summary>
-        {!marker && showCatalog && <Suspense fallback={<p>Открываем каталог…</p>}><ArVideoLibrary onUpload={onUpload} disabled={Boolean(uploadState)}/></Suspense>}
         <div className="rounded-2xl border border-dashed border-primary/40 bg-primary/5 p-5 text-center">
           <span className="metric-icon mx-auto">{marker ? <ImageIcon size={22} /> : <FileVideo2 size={22} />}</span>
           <h3 className="mt-3 font-semibold">

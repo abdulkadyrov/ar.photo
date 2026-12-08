@@ -73,6 +73,7 @@ function GiftOrders({ account, writable, canManage }: { account: string; writabl
   const id = params.get("order");
   const orders = useQuery({
     queryKey: ["gift-orders", account],
+    enabled: !id && !params.get("product"),
     queryFn: async () =>
       (await (await getPostcardRepository()).listBatches(account)).filter((b) => b.product_type?.startsWith(prefix)),
   });
@@ -221,7 +222,7 @@ function GiftEditor({
     const draft = params.get("draft");
     return draft && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(draft) ? draft : crypto.randomUUID();
   });
-  const materials = useGiftMaterials(product?.format ?? null);
+  const materials = useGiftMaterials(order ? null : product?.format ?? null);
   const [file, setFile] = useState<File>();
   const [consent, setConsent] = useState(false);
   const [needsConsent, setNeedsConsent] = useState(false);
@@ -236,7 +237,7 @@ function GiftEditor({
   const [readable, setReadable] = useState(false);
   const draftId = useRef<string | null>(order);
   const uploadId = useRef<string | null>(null);
-  const [videoNow, setVideoNow] = useState(false);
+  const [videoNow, setVideoNow] = useState(Boolean(order && params.get("stage") === "video"));
   const [video, setVideo] = useState<PreparedGiftVideo>();
   const [preparing, setPreparing] = useState(false);
   const [markerSaved, setMarkerSaved] = useState(false);
@@ -259,7 +260,8 @@ function GiftEditor({
     busy || preparing,
   );
   const saved = useQuery({
-    queryKey: ["gift-marker", account, order],
+    queryKey: ["gift-marker", account, order, videoNow ? "preview" : "print"],
+    staleTime: 240_000,
     enabled: !!order,
     queryFn: async () => {
       const repo = await getPostcardRepository();
@@ -274,6 +276,14 @@ function GiftEditor({
         .eq("account_id", account)
         .single();
       if (error) throw error;
+      if (videoNow) {
+        try {
+          const previewResponse = await fetch(await getMediaRepository().getAssetUrl(data,800),{headers:{Accept:"image/webp,image/*"}});
+          if (previewResponse.ok && previewResponse.headers.get("content-type")?.startsWith("image/")) {
+            return {card, blob:await previewResponse.blob(), dimensions:null};
+          }
+        } catch { /* The original is available when resizing is unsupported. */ }
+      }
       const res = await fetch(await getMediaRepository().getAssetUrl(data));
       if (!res.ok) throw new Error("Макет недоступен.");
       const raw = await res.blob();
@@ -329,7 +339,7 @@ function GiftEditor({
     let active = true,
       url = "";
     const data = saved.data;
-    if (!videoNow && data?.blob && width >= 10 && width <= 600)
+    if (!videoNow && data?.blob && data.dimensions && width >= 10 && width <= 600)
       void createPostcardPdf("milka-gift", [{ publicToken: data.card.public_token, blob: data.blob }], "photo", {
         stickerWidthMm: width,
         giftArtwork: true,
@@ -517,6 +527,7 @@ function GiftEditor({
                 <button type="button" aria-label={error ? "Повторить загрузку видео" : "Загрузить видео"} disabled={busy || preparing || !consent || !video} onClick={() => void save()}><Upload size={18}/>{busy ? "Отправка…" : error ? "Повторить" : "Загрузить"}</button>
                 <button type="button" disabled={busy || preparing || markerSaved} onClick={() => {setError(""); setVideoNow(false); window.scrollTo(0,0);}}><SkipForward size={18}/>Пропустить</button>
               </>}
+              initialCatalog={params.get("stage") === "video"}
               permission={consentField}
               format={format} widthMm={width}
                       artwork={preview}

@@ -1,3 +1,4 @@
+import {SignedThumbnail} from "../../shared/ui/SignedThumbnail";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -1681,13 +1682,8 @@ function CoverImage({
   className: string;
   bucket?: string | null;
 }) {
-  const coverQuery = useQuery({
-    queryKey: ["catalog", "cover", bucket ?? "project-covers-private", path],
-    queryFn: () => catalogRepository.getCoverUrl(path, bucket),
-    enabled: Boolean(path),
-    staleTime: 8 * 60_000,
-  });
-  return coverQuery.data ? <img alt={alt} className={className} src={coverQuery.data} /> : null;
+  return path ? <SignedThumbnail path={path} bucket={bucket || "project-covers-private"} width={400} alt={alt} className={className}
+    sign={width=>catalogRepository.getCoverUrl(path,bucket,width)}/> : null;
 }
 
 const projectActionTitles: Record<ProjectAction["type"], string> = {

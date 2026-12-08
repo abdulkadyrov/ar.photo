@@ -7,7 +7,7 @@ import "./buyer/PostcardBuyerPage.css";
 
 export type PreparedGiftVideo = { file: File; metadata: BuyerVideoMetadata };
 export default function PartnerGiftVideo({
-  consent,
+  consent, initialCatalog = false, placement = true,
   format, widthMm, artwork,
   viewport,
   onViewport,
@@ -17,6 +17,8 @@ export default function PartnerGiftVideo({
   onPrepared,
   onPreparing,
 }: {
+  initialCatalog?: boolean;
+  placement?: boolean;
   consent: boolean;
   format?: string;
   widthMm?: number;
@@ -80,7 +82,7 @@ export default function PartnerGiftVideo({
   }
   return (
     <>
-      <GiftRecipientEditor
+      <GiftRecipientEditor initialCatalog={initialCatalog} placement={placement}
         format={format} widthMm={widthMm} artwork={artwork}
         viewport={viewport}
         onViewport={onViewport}

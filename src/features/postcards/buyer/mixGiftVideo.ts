@@ -1,3 +1,4 @@
+import type { GiftViewport } from "./postcardBuyerApi";
 // Record both audio sources into the exported movie so the viewer needs one file.
 export async function mixGiftVideo(
   file: File,
@@ -8,8 +9,9 @@ export async function mixGiftVideo(
   mixOriginal = true,
   speed = 1,
   quarterTurn = false,
+  placement?: { image: HTMLImageElement; viewport: GiftViewport },
 ) {
-  if (!quarterTurn && music && !frame && !mixOriginal && volume === 1 && speed === 1) {
+  if (!placement && !quarterTurn && music && !frame && !mixOriginal && volume === 1 && speed === 1) {
     const { replaceGiftAudio } = await import("./replaceGiftAudio");
     const result = await replaceGiftAudio(file, music, signal);
     if (result) return result;
@@ -57,6 +59,11 @@ export async function mixGiftVideo(
     canvas.width = Math.max(2, Math.round((video.videoWidth * scale) / 2) * 2);
     canvas.height = Math.max(2, Math.round((video.videoHeight * scale) / 2) * 2);
     if (quarterTurn) [canvas.width, canvas.height] = [canvas.height, canvas.width];
+    if (placement) {
+      const ratio = Math.min(1, 640 / Math.max(placement.image.naturalWidth, placement.image.naturalHeight));
+      canvas.width = Math.max(2, 2 * Math.round((placement.image.naturalWidth * ratio) / 2));
+      canvas.height = Math.max(2, 2 * Math.round((placement.image.naturalHeight * ratio) / 2));
+    }
     const overlay = new Image();
     if (frame) {
       overlay.src = local(frame);
@@ -64,7 +71,22 @@ export async function mixGiftVideo(
     }
     const draw = canvas.getContext("2d")!;
     const paint = () => {
-      if (quarterTurn) {
+      if (placement) {
+        const { image, viewport } = placement;
+        draw.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const w = viewport.width * canvas.width,
+          h = viewport.height * canvas.height;
+        const scale = Math.min(w / video.videoWidth, h / video.videoHeight);
+        const vw = video.videoWidth * scale,
+          vh = video.videoHeight * scale;
+        draw.drawImage(
+          video,
+          viewport.x * canvas.width + (w - vw) / 2,
+          viewport.y * canvas.height + (h - vh) / 2,
+          vw,
+          vh,
+        );
+      } else if (quarterTurn) {
         draw.save();
         draw.translate(0, canvas.height);
         draw.rotate(-Math.PI / 2);

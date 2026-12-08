@@ -1,3 +1,5 @@
+import {useVideoStudioRoute} from "../postcards/useVideoStudioRoute";
+import { lazy as lazyVideoStudio, Suspense as VideoStudioLoader } from "react";
 import { Link } from "react-router-dom";
 import { getTrialStatus } from "../trial/trialStatus";
 import { createTrialPrint } from "../trial/trialPrint";
@@ -512,7 +514,7 @@ export function QuickCreatePage({
               </span>
               <MediaPicker
                 key={`video-${pickerVersion}`}
-                kind="video"
+                kind="video" artwork={markerPreview}
                 onActionMount={setVideoActionTarget}
                 file={videoFile}
                 previewUrl={videoPreview}
@@ -692,7 +694,7 @@ export function AdditionalArPhotoPair({
           <ArrowRightLeft size={20} />
         </span>
         <MediaPicker
-          kind="video"
+          kind="video" artwork={markerPreview} studioId={pair.id}
           onActionMount={setVideoActionTarget}
           file={pair.videoFile}
           previewUrl={videoPreview}
@@ -714,15 +716,20 @@ export function AdditionalArPhotoPair({
   );
 }
 
+const VideoStudio = lazyVideoStudio(() => import("../postcards/VideoStudio"));
+
 export function MediaPicker({
   kind,
   onActionMount,
+  artwork, studioId,
   file,
   previewUrl,
   disabled,
   onPick,
 }: {
   kind: "marker" | "video";
+  studioId?: string;
+  artwork?: string;
   onActionMount?: (element: HTMLSpanElement | null) => void;
   file?: File;
   previewUrl?: string;
@@ -731,6 +738,7 @@ export function MediaPicker({
 }) {
   const marker = kind === "marker";
   const inputId = useId();
+  const [studio,setStudio] = useVideoStudioRoute(studioId ?? kind);
   const fileInput = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [pickerError, setPickerError] = useState("");
@@ -828,7 +836,7 @@ export function MediaPicker({
               type="button"
               disabled={disabled}
               aria-label={marker ? "Добавить фотографию" : "Добавить видео"}
-              onClick={() => fileInput.current?.click()}
+              onClick={() => marker ? fileInput.current?.click() : setStudio(true)}
             >
               <span className="quick-media-empty">
                 <span className="quick-media-icon">{marker ? <ImagePlus size={29} /> : <FileVideo2 size={29} />}</span>
@@ -847,9 +855,9 @@ export function MediaPicker({
                 <strong>{file.name}</strong>
                 <small>{formatBytes(file.size)}</small>
               </span>
-              <label className="quick-replace-file" htmlFor={disabled ? undefined : inputId}>
+              {!marker ? <button className="quick-replace-file" type="button" disabled={disabled} onClick={() => setStudio(true)}>Заменить</button> : <label className="quick-replace-file" htmlFor={disabled ? undefined : inputId}>
                 <Upload size={15} /> <span>Заменить</span>
-              </label>
+              </label>}
             </span>
           ) : null}
           {dragging ? (
@@ -865,6 +873,7 @@ export function MediaPicker({
             {marker ? "Чёткое фото без бликов даст лучший трекинг" : "Звук и цвет сохранятся после обработки"}
           </span>
         </span>
+        {!marker && studio && <VideoStudioLoader fallback={<p role="status">Открываем редактор…</p>}><VideoStudio artwork={artwork} onClose={() => setStudio(false)} onUse={file => {setStudio(false); chooseFile(file);}}/></VideoStudioLoader>}
         {pickerError ? (
           <span className="quick-media-picker-error" role="alert">
             {pickerError}

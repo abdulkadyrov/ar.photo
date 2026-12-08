@@ -1,5 +1,6 @@
+import {MemoryRouter} from "react-router-dom";
 import type { ReactNode } from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render as renderComponent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { QrCode } from "../../entities/ar-item/model";
 import {
@@ -11,6 +12,8 @@ import {
   QuickStopwatch,
 } from "./QuickStartPage";
 import { formatElapsedTime } from "./quickStartTimer";
+
+const render = (element: ReactNode) => renderComponent(<MemoryRouter>{element}</MemoryRouter>);
 
 vi.mock("../../app/layout/AppShell", () => ({
   AppShell: ({ title, children }: { title: string; children: ReactNode }) => (

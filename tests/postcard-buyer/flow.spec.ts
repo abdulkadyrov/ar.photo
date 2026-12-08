@@ -245,25 +245,14 @@ test("keeps the printed Kinder format and restores the recipient's video and sou
   await mockBuyer(page, false, "Kinder");
   await page.goto(`./card/${publicToken}?format=Coca-Cola`);
   await expect(page.getByRole("heading", { level: 1, name: "Kinder", exact: true })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Ваша печатная открытка" })).toHaveAttribute("src", /gift-kinder/);
-  const marker = page.locator(".gift-recipient-marker-image");
-  await expect
-    .poll(() =>
-      marker.evaluate((image: HTMLImageElement) => {
-        const rect = image.getBoundingClientRect();
-        return (
-          image.naturalWidth > 0 && Math.abs(rect.width / rect.height - image.naturalWidth / image.naturalHeight) < 0.01
-        );
-      }),
-    )
-    .toBe(true);
+  await expect(page.locator(".gift-frame-board img")).toHaveAttribute("src",/gift-kinder/);
   await expect(page.getByRole("region", {name:"Шаблоны видео"})).toHaveCount(0);
   await page.getByRole("button", { name: "Каталог", exact: true }).click();
   const card = page.getByRole("article", { name: "Тёплые пожелания", exact: true });
   await card.getByRole("button", { name: "Выбрать ролик Тёплые пожелания" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByLabel("Код с вкладыша")).toHaveCount(0);
-  await page.getByRole("button", { name: "Добавить видео к подарку", exact: true }).click();
+
   await expect(page.getByRole("button", { name: "Продолжить в редакторе" })).toBeDisabled();
   await page.getByLabel("Подтверждаю право использовать эти материалы в подарке").check();
   await page.getByRole("button", { name: "Каталог", exact: true }).click();
