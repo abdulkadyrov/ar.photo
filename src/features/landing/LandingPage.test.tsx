@@ -25,11 +25,11 @@ describe("public first visit", () => {
       </MemoryRouter>,
     );
     expect(container.querySelector("video")).toBeNull();
-    expect(screen.getByRole("link", { name: "Открыть AR-камеру" }).getAttribute("href")).toBe("/ar/example");
-    expect(screen.getByRole("link", { name: "Скачать открытку" }).getAttribute("download")).toBe("KHANZAMA-demo.jpg");
+    expect(screen.getByRole("link", { name: "Открыть AR-камеру" }).getAttribute("href")).toBe("/ar/kinder-example");
+    expect(screen.getByRole("link", { name: "Скачать макет" }).getAttribute("download")).toBe("KHANZAMA-Kinder.jpg");
     fireEvent.click(screen.getByRole("button", { name: "Смотреть видео" }));
-    expect(container.querySelector("video")?.getAttribute("src")).toContain("demo/example.mp4");
-    expect(container.querySelector("video")?.hasAttribute("controls")).toBe(true);
+    expect(container.querySelector("video")?.getAttribute("src")).toContain("demo/kinder/catalog.mp4");
+    expect(container.querySelector("video")?.hasAttribute("playsinline")).toBe(true);
     fireEvent.error(container.querySelector("video")!);
     expect(screen.getByRole("alert").textContent).toContain("Не удалось загрузить видео");
   });

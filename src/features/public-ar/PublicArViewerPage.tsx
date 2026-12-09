@@ -1,3 +1,4 @@
+import { isPublicShowcase } from "../../shared/demo/kinderShowcase";
 import { BrandLogo } from "../../shared/ui/BrandLogo";
 import { ArDiagnosticPanel } from "./ArDiagnosticPanel";
 import type { ArDiagnosticsEngine, ArDiagnosticState } from "./arDiagnostics";
@@ -228,7 +229,7 @@ export function PublicArViewerRoute() {
 
     try {
       let project = cachedProject;
-      if (!project && (publicSlug === "example" || (manifest.version === 1 && manifest.videoViewport))) {
+      if (!project && (isPublicShowcase(publicSlug) || (manifest.version === 1 && manifest.videoViewport))) {
         setMode("caching");
         project = await cachePublicArProject(publicSlug, manifest, setCacheStep, controller.signal);
         setCachedProject(project);

@@ -1,3 +1,4 @@
+import { kinderShowcase, isPublicShowcase } from "../../shared/demo/kinderShowcase";
 import { z } from "zod";
 import { getPublicRuntimeConfig } from "../../shared/config/env";
 import { getPostcardTemplate } from "../postcards/postcardTemplates";
@@ -111,7 +112,7 @@ export function publicArTargets(manifest: PublicArManifest): PublicArTarget[] {
 }
 
 export async function loadPublicManifest(publicSlug: string, signal?: AbortSignal): Promise<PublicArManifest> {
-  if (publicSlug === "example") return loadShowcaseManifest();
+  if (isPublicShowcase(publicSlug)) return loadShowcaseManifest(publicSlug === kinderShowcase.slug);
   const config = getPublicRuntimeConfig();
   if (!config.supabaseUrl || !config.supabasePublishableKey) {
     if (config.authMode === "demo") return loadDemoManifest(publicSlug);
@@ -182,18 +183,18 @@ function loadDemoManifest(publicSlug: string): PublicArManifest {
   };
 }
 
-function loadShowcaseManifest(): PublicArManifest {
+function loadShowcaseManifest(kinder: boolean): PublicArManifest {
   const base = new URL(import.meta.env.BASE_URL, window.location.origin);
   return {
     version: 1,
     title: "KHANZAMA · демонстрационный пример",
-    marker: { width: 720, height: 1080, aspectRatio: 2 / 3 },
+    marker: kinder ? { width: kinderShowcase.width, height: kinderShowcase.height, aspectRatio: kinderShowcase.width / kinderShowcase.height } : { width: 720, height: 1080, aspectRatio: 2 / 3 },
     behavior: { autoplay: true, loop: true, markerLost: "pause_hide", audioDefault: "muted" },
     fallbackEnabled: true,
     assets: {
-      trackingAssetUrl: new URL("demo/example.mind", base).toString(),
-      videoUrl: new URL("demo/example.mp4", base).toString(),
-      posterUrl: new URL("demo/example.jpg", base).toString(),
+      trackingAssetUrl: new URL(kinder ? kinderShowcase.target : "demo/example.mind", base).toString(),
+      videoUrl: new URL(kinder ? kinderShowcase.video : "demo/example.mp4", base).toString(),
+      posterUrl: new URL(kinder ? kinderShowcase.image : "demo/example.jpg", base).toString(),
     },
     signedUrlsExpireAt: new Date(Date.now() + 300_000).toISOString(),
   };

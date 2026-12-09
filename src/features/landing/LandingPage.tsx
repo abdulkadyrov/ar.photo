@@ -1,16 +1,17 @@
-import { ArrowRight, Camera, Clapperboard, Download, Images, LockKeyhole, Menu, Play, Printer } from "lucide-react";
+import { ArrowRight, Camera, Clapperboard, Download, Images, LockKeyhole, Menu, Pause, Play, Printer } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link, type LinkProps } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { BrandLogo } from "../../shared/ui/BrandLogo";
+import { kinderShowcase } from "../../shared/demo/kinderShowcase";
 import "./LandingPage.css";
 import "./GiftHome.css";
 
 const base = import.meta.env.BASE_URL;
 const publicExampleAssets = {
-  image: `${base}demo/example.jpg`,
-  video: `${base}demo/example.mp4`,
-  viewerRoute: "/ar/example",
+  image: base + kinderShowcase.image,
+  video: base + kinderShowcase.video,
+  viewerRoute: "/ar/" + kinderShowcase.slug,
 };
 
 function LandingLink({ to, children, ...props }: LinkProps & { to: string }) {
@@ -193,12 +194,15 @@ export function LandingPage() {
 
 export function PublicExamplePage() {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
   const [started, setStarted] = useState(false);
   const [error, setError] = useState(false);
-  const viewerUrl = new URL(`${base.replace(/\/$/, "")}/ar/example`, window.location.origin).toString();
+  const viewerUrl = new URL(base + publicExampleAssets.viewerRoute.slice(1), window.location.origin).toString();
   function startPreview() {
     setError(false);
-    setStarted(true);
+    if (!started) setStarted(true);
+    else if (videoRef.current?.paused) void videoRef.current.play().catch(() => setError(true));
+    else videoRef.current?.pause();
   }
   return (
     <div className="public-site public-example-page">
@@ -208,44 +212,29 @@ export function PublicExamplePage() {
           <LandingLink to="/" className="public-back-link">
             На главную
           </LandingLink>
-          <h1>Попробуйте живую открытку</h1>
-          <p>Сначала посмотрите видео. Затем откройте камеру и проверьте AR на этой же открытке.</p>
+          <h1>Как оживает именной Kinder</h1>
+          <p>Нажмите «Смотреть видео». На экране телефона прямо на коробке появятся Молния Маккуин и Мэтр.</p>
         </div>
         <div className="public-example-layout">
           <figure className="public-example-figure">
-            <div className="public-example-media">
-              {started ? (
-                <video
-                  ref={videoRef}
-                  src={publicExampleAssets.video}
-                  poster={publicExampleAssets.image}
-                  controls
-                  playsInline
-                  autoPlay
-                  muted
-                  loop
-                  preload="metadata"
-                  onError={() => setError(true)}
-                  aria-label="Демонстрационная анимация цветочной открытки"
-                />
-              ) : (
-                <img
-                  src={publicExampleAssets.image}
-                  alt="Демонстрационная открытка с цветами для AR-просмотра"
-                  width="720"
-                  height="1080"
-                />
-              )}
-              {!started && (
-                <button type="button" className="public-example-play" onClick={startPreview}>
-                  <Play size={24} aria-hidden="true" /> Смотреть видео
-                </button>
-              )}
-              <span className="public-example-badge">KHANZAMA · Демо</span>
+            <div className="kinder-scene">
+              <img className="kinder-package" src={publicExampleAssets.image} alt="Именная коробка Kinder с мальчиком в чёрной футболке" />
+              <div className="kinder-phone">
+                <div className="kinder-screen">
+                  <div className="kinder-face">
+                    <img src={publicExampleAssets.image} alt="" />
+                    {started && <video ref={videoRef} src={publicExampleAssets.video}
+                      autoPlay playsInline loop onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+                      onError={() => setError(true)} aria-label="Тачки на лицевой стороне Kinder" />}
+                  </div>
+                </div>
+              </div>
             </div>
-            <figcaption>
-              Демонстрационная анимация, без звука. В своей работе вы сможете использовать собственное видео.
-            </figcaption>
+            <button type="button" className="public-action public-action-primary kinder-play" onClick={startPreview}>
+              {playing ? <Pause size={18} /> : <Play size={18} />}
+              {playing ? "Пауза" : "Смотреть видео"}
+            </button>
+            <figcaption>«Тачки» · ролик из каталога подарков</figcaption>
             {error && (
               <div role="alert" className="public-example-error">
                 <p>Не удалось загрузить видео. Проверьте подключение и попробуйте ещё раз.</p>
@@ -262,19 +251,19 @@ export function PublicExamplePage() {
             )}
           </figure>
           <section className="public-example-instructions" aria-labelledby="example-ar-title">
-            <h2 id="example-ar-title">Теперь — на бумаге</h2>
+            <h2 id="example-ar-title">Попробуйте с камерой</h2>
             <ol>
-              <li>Распечатайте открытку или откройте её на другом экране.</li>
+              <li>Распечатайте макет Kinder или откройте его на другом экране.</li>
               <li>На телефоне нажмите «Открыть AR-камеру» и разрешите доступ к камере.</li>
-              <li>Наведите камеру на всю открытку. Видео появится поверх изображения.</li>
+              <li>Наведите камеру на лицевую сторону коробки. Видео появится поверх изображения.</li>
             </ol>
             <div className="public-example-actions">
               <a
                 className="public-action public-action-outline"
                 href={publicExampleAssets.image}
-                download="KHANZAMA-demo.jpg"
+                download="KHANZAMA-Kinder.jpg"
               >
-                <Download size={18} aria-hidden="true" /> Скачать открытку
+                <Download size={18} aria-hidden="true" /> Скачать макет
               </a>
               <button type="button" className="public-action public-action-outline" onClick={() => window.print()}>
                 <Printer size={18} aria-hidden="true" /> Распечатать
@@ -296,13 +285,13 @@ export function PublicExamplePage() {
           </section>
         </div>
         <div className="public-example-print" data-print-root>
-          <img src={publicExampleAssets.image} alt="Открытка для печати" />
+          <img src={publicExampleAssets.image} alt="Макет Kinder для печати" />
           <div>
             <QRCodeSVG value={viewerUrl} size={96} marginSize={4} />
             <p>
               KHANZAMA · Демонстрационный пример
               <br />
-              Откройте QR-код и наведите камеру на открытку
+              Откройте QR-код и наведите камеру на макет Kinder
             </p>
           </div>
         </div>

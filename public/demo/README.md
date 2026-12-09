@@ -7,3 +7,9 @@ Non-personal demonstration assets for `/example` and `/ar/example`.
 - `example.mind`: MindAR target compiled from exactly `example.jpg` using the existing `OfflineCompiler`, not from a video frame or modified marker.
 
 Produced using the installed FFmpeg skill `insert.py` and `overlay.py`. No customer uploads or personal media are included. This permanent public showcase is separate from account-owned 72-hour trial works.
+
+The current gift example uses the landscape Kinder print artwork and its matching MindAR target in `kinder/`.
+The catalog movie is the studio clip 3741539668295579248 (gift-library object
+6f95278a-0de6-4aec-b341-37519aa56ec6/source.mp4). Its complete portrait frame and original audio are retained
+in a landscape presentation with blurred side extensions. Both the phone mockup and the Kinder AR viewer use that MP4.
+Existing printed flower examples continue to resolve at their original QR address.
