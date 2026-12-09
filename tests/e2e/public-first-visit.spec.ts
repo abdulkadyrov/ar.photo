@@ -4,7 +4,7 @@ for (const width of [319, 390]) {
   test(`keeps the guest trial files through registration navigation at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("./");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Фотографии,\s*которые оживают/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Подарки,\s*которые оживают/);
     await page.getByRole("link", { name: "Посмотреть пример", exact: true }).click();
     await page.getByRole("button", { name: "Смотреть видео", exact: true }).click();
     await expect.poll(() => page.locator("video").evaluate((video: HTMLVideoElement) => video.readyState)).toBeGreaterThanOrEqual(2);

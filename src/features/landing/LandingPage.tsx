@@ -1,9 +1,10 @@
-import { ArrowRight, Camera, Download, Play, Printer } from "lucide-react";
+import { ArrowRight, Camera, Clapperboard, Download, Images, LockKeyhole, Menu, Play, Printer } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link, type LinkProps } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { BrandLogo } from "../../shared/ui/BrandLogo";
 import "./LandingPage.css";
+import "./GiftHome.css";
 
 const base = import.meta.env.BASE_URL;
 const publicExampleAssets = {
@@ -64,128 +65,45 @@ export function PublicSiteFooter() {
 }
 
 export function LandingPage() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const links = <>
+    <a href="#how-it-works" onClick={() => setMenuOpen(false)}>Как это работает</a>
+    <LandingLink to="/gifts">Подарки</LandingLink>
+    <a href="#pricing" onClick={() => setMenuOpen(false)}>Для бизнеса</a>
+  </>;
   return (
-    <div className="public-site">
-      <PublicBrandHeader />
+    <div className="public-site gift-home">
+      <header className="gift-home-header">
+        <LandingLink to="/" className="gift-home-brand">ХАН ЗАМА</LandingLink>
+        <nav className="gift-home-links" aria-label="Разделы сайта">{links}</nav>
+        <LandingLink to="/login">Войти</LandingLink>
+        <LandingLink to="/gifts" className="gift-home-start">Начать</LandingLink>
+        <button type="button" className="gift-home-menu" aria-label="Меню" aria-expanded={menuOpen}
+          aria-controls="gift-home-navigation" onClick={() => setMenuOpen(!menuOpen)}><Menu /></button>
+        <nav id="gift-home-navigation" hidden={!menuOpen} aria-label="Мобильное меню">{links}</nav>
+      </header>
       <main id="main-content">
-        <section className="public-hero" aria-labelledby="public-hero-title">
-          <div className="public-hero-copy">
-            <h1 id="public-hero-title">
-              Фотографии,
-              <br />
-              которые оживают
-            </h1>
-            <p className="public-hero-description">
-              Добавьте видео к фотографии. Наведите камеру — и воспоминание оживёт.
-            </p>
-            <div className="public-hero-actions">
-              <LandingLink className="public-action public-action-primary" to="/try">
-                Оживить своё фото <ArrowRight size={18} aria-hidden="true" />
-              </LandingLink>
-              <LandingLink className="public-action public-action-outline" to="/example">
-                <Play size={16} aria-hidden="true" /> Посмотреть пример
-              </LandingLink>
-            </div>
-            <p className="public-trial-note">
-              Первая деморабота — бесплатно на 3 дня.
-              <br />С логотипом KHANZAMA, без банковской карты.
-            </p>
+        <section className="gift-home-hero" aria-labelledby="public-hero-title">
+          <div className="gift-home-copy">
+            <h1 id="public-hero-title">Подарки,<br />которые оживают</h1>
+            <p>Добавьте видео к шоколадке, открытке или букету. Наведите камеру — и воспоминание оживёт прямо на подарке.</p>
           </div>
-          <LandingLink
-            to="/example"
-            className="public-hero-art"
-            aria-label="Посмотреть демонстрационный пример открытки"
-          >
-            <div className="public-art-print">
-              <img
-                src={`${base}postcards/previews/march-8-v1.webp`}
-                alt="Цветочная открытка с букетом тюльпанов"
-                width="480"
-                height="720"
-                fetchPriority="high"
-              />
-              <span className="public-art-play">
-                <Play size={25} fill="currentColor" aria-hidden="true" />
-                <span>
-                  Посмотреть,
-                  <br />
-                  как это работает
-                </span>
-              </span>
-            </div>
-            <span className="public-art-caption">Открытка с видео · демонстрационный пример</span>
-          </LandingLink>
+          <img className="gift-home-photo" src={base + "landing/gift-camera.webp"} width="852" height="480"
+            alt="Именные Kinder и Pepero. На экране телефона прямо на коробке играет видео мальчика на велосипеде." fetchPriority="high" />
+          <div className="gift-home-actions">
+            <LandingLink to="/gifts">Создать подарок</LandingLink>
+            <LandingLink to="/example"><Play size={16} fill="currentColor" /> Посмотреть пример</LandingLink>
+            <small>Для себя и вашего бизнеса</small>
+          </div>
         </section>
-
-        <section id="how-it-works" className="public-how" aria-labelledby="public-how-title">
-          <div className="public-section-intro">
-            <h2 id="public-how-title">
-              У фотографии
-              <br />
-              появляется продолжение
-            </h2>
-            <p>Поздравление, знакомый голос или любимый момент — прямо на снимке.</p>
-          </div>
-          <ol className="public-steps">
-            <li>
-              <span className="public-step-index" aria-hidden="true">
-                1
-              </span>
-              <div>
-                <h3>Фото и видео</h3>
-                <p>Выберите фотографию и ролик. Посмотрите, как они сочетаются, перед сохранением.</p>
-              </div>
-            </li>
-            <li>
-              <span className="public-step-index" aria-hidden="true">
-                2
-              </span>
-              <div>
-                <h3>Ссылка и QR-код</h3>
-                <p>Сохраните работу в своём кабинете. Добавьте её QR-код к открытке, снимку или альбому.</p>
-              </div>
-            </li>
-            <li>
-              <span className="public-step-index" aria-hidden="true">
-                3
-              </span>
-              <div>
-                <h3>Наведите камеру</h3>
-                <p>Получатель открывает QR-код, разрешает камеру и наводит её на фотографию.</p>
-              </div>
-            </li>
+        <section className="gift-home-how" id="how-it-works">
+          <h2>Как это работает</h2>
+          <ol>
+            <li><Images /><div><h3>Выберите шаблон</h3><p>Шоколадка, открытка или другой подарок.</p></div></li>
+            <li><Clapperboard /><div><h3>Добавьте фото и видео</h3><p>Загрузите ролик сами или передайте QR клиенту.</p></div></li>
+            <li><Printer /><div><h3>Распечатайте наклейку с QR</h3><p>Получатель сканирует код и наводит камеру на фото.</p></div></li>
           </ol>
-        </section>
-
-        <section className="public-occasions" aria-labelledby="public-occasions-title">
-          <h2 id="public-occasions-title">
-            Для тех, кому хочется
-            <br />
-            сказать больше
-          </h2>
-          <div className="public-occasion-layout">
-            <img
-              src={`${base}postcards/previews/love-meadow-v1.webp`}
-              alt="Шаблон романтической открытки с парой на лугу"
-              width="480"
-              height="720"
-              loading="lazy"
-            />
-            <div className="public-occasion-copy">
-              <article>
-                <h3>Подарки и поздравления</h3>
-                <p>Добавьте к открытке свои слова и голос. Получатель увидит больше, чем напечатано на бумаге.</p>
-              </article>
-              <article>
-                <h3>Семейные фотографии</h3>
-                <p>Пусть за снимком останутся смех, движение и целая история этого дня.</p>
-              </article>
-              <article>
-                <h3>Фотоальбомы и студии</h3>
-                <p>Объединяйте работы в проекты и альбомы, готовьте QR-коды и управляйте ими в кабинете.</p>
-              </article>
-            </div>
-          </div>
+          <p className="gift-home-private"><LockKeyhole size={20} /> Клиент может загрузить личное видео сам. Магазин его не видит.</p>
         </section>
 
         <section id="trial" className="public-trial" aria-labelledby="public-trial-title">
