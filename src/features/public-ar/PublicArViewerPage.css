@@ -44,12 +44,6 @@
   height: 100%;
   object-fit: cover;
 }
-.ar-pairing-shade {
-  position: absolute;
-  inset: 0;
-  background: rgba(2, 4, 8, 0.46);
-  backdrop-filter: blur(2px);
-}
 .ar-pairing-card {
   position: relative;
   z-index: 2;
@@ -74,10 +68,6 @@
   color: rgba(255, 255, 255, 0.68);
   font-size: 0.93rem;
   line-height: 1.6;
-}
-
-.ar-pairing-camera {
-  transform: scale(1.02);
 }
 
 .ar-pairing-card {
@@ -1208,15 +1198,7 @@
 /* Camera-first entry: the live picture stays visible beneath quiet guidance. */
 .ar-camera-live {
   isolation: isolate;
-}
-.ar-camera-live .ar-pairing-camera {
-  transform: none;
-}
-.ar-camera-vignette {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(3, 5, 8, 0.7), transparent 30%, transparent 60%, rgba(3, 5, 8, 0.85));
-  pointer-events: none;
+  text-shadow: 0 1px 4px #000;
 }
 .ar-camera-brand {
   position: absolute;

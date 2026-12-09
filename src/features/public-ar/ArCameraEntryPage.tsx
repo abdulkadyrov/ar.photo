@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "../../shared/ui";
 import { classifyViewerError } from "./viewerCapabilities";
+import { offerScannedCamera } from "./scannedCamera";
 import { startQrCamera, stopMediaStream, waitForPublicProjectQr } from "./qrProjectScanner";
 import "./PublicArViewerPage.css";
 
@@ -37,7 +38,8 @@ export function ArCameraEntryRoute() {
         signal: controller.signal,
         onInvalid: () => setMessage("Это не QR-код Хан Зама"),
       });
-      stopMediaStream(stream);
+      controller.signal.throwIfAborted();
+      offerScannedCamera(result.publicSlug, stream);
       streamRef.current = null;
       navigate(`/ar/${encodeURIComponent(result.publicSlug)}`);
     } catch (error) {
@@ -66,7 +68,6 @@ export function ArCameraEntryRoute() {
   return (
     <main className="ar-viewer ar-camera-live" data-mode={mode}>
       <video ref={videoRef} className="ar-pairing-camera" autoPlay muted playsInline aria-hidden="true" />
-      <div className="ar-camera-vignette" aria-hidden="true" />
       <header className="ar-camera-brand">
         <strong>Хан Зама</strong>
         <span>Живые фотографии</span>

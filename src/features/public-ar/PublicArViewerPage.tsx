@@ -50,6 +50,7 @@ import {
   type PublicArSession,
   type PublicArTrackingState,
 } from "./mindArAdapter";
+import { takeScannedCamera } from "./scannedCamera";
 import { startQrCamera, stopMediaStream, waitForMatchingProjectQr } from "./qrProjectScanner";
 import { capabilityMessage, classifyViewerError, detectViewerCapabilities } from "./viewerCapabilities";
 import { createPublicArTelemetry, videoMilestones, viewerErrorCode } from "./telemetry";
@@ -70,7 +71,7 @@ export function PublicArViewerRoute() {
   const [cachedProject, setCachedProject] = useState<CachedPublicArProject | null>(null);
   const [mode, setMode] = useState<ViewerMode>("loading");
   const [message, setMessage] = useState("");
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useState(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [openAttempt, setOpenAttempt] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -85,6 +86,11 @@ export function PublicArViewerRoute() {
   const containerRef = useRef<HTMLDivElement>(null);
   const scannerVideoRef = useRef<HTMLVideoElement>(null);
   const scannerStreamRef = useRef<MediaStream | null>(null);
+  const attachPreview = useCallback((video: HTMLVideoElement | null) => {
+    scannerVideoRef.current = video;
+    if (video && scannerStreamRef.current) video.srcObject = scannerStreamRef.current;
+  }, []);
+  const [hasScannedPreview, setHasScannedPreview] = useState(false);
   const sessionRef = useRef<PublicArSession | null>(null);
   const preparedVideosRef = useRef<HTMLVideoElement[]>([]);
   const flowControllerRef = useRef<AbortController | null>(null);
@@ -108,7 +114,8 @@ export function PublicArViewerRoute() {
       sessionRef.current?.stop();
       sessionRef.current = null;
       stopMediaStream(scannerStreamRef.current);
-      scannerStreamRef.current = null;
+      scannerStreamRef.current = ordinaryVideo ? null : takeScannedCamera(publicSlug);
+      setHasScannedPreview(Boolean(scannerStreamRef.current));
       releasePreparedVideos(preparedVideosRef.current);
       preparedVideosRef.current = [];
       latestManifestRef.current = null;
@@ -127,14 +134,15 @@ export function PublicArViewerRoute() {
         .then(async (next) => {
           const cached = await loadCachedPublicArProject(publicSlug, next);
           if (controller.signal.aborted) return;
-          // For postcards try the original audio first. Safari can request one gesture.
-          setMuted(!(next.version === 1 && next.videoViewport));
+          setMuted(false);
           setCachedProject(cached);
           telemetry.track("page_open");
           setMode(ordinaryVideo && next.fallbackEnabled ? "fallback" : "intro");
         })
         .catch((error) => {
           if (controller.signal.aborted) return;
+          stopMediaStream(scannerStreamRef.current);
+          scannerStreamRef.current = null;
           setMode("error");
           setNotFound(error instanceof PublicManifestError && error.code === "not_found");
           setDemoExpired(error instanceof PublicManifestError && error.code === "demo_expired");
@@ -210,6 +218,8 @@ export function PublicArViewerRoute() {
     if (!manifest || !containerRef.current) return;
     const capabilities = detectViewerCapabilities();
     if (!capabilities.supported) {
+      stopMediaStream(scannerStreamRef.current);
+      scannerStreamRef.current = null;
       setMode("error");
       setMessage(capabilities.issues.map(capabilityMessage).join(" "));
       telemetry.track("error", null, capabilities.issues[0] ?? "camera_unavailable");
@@ -229,30 +239,38 @@ export function PublicArViewerRoute() {
 
     try {
       let project = cachedProject;
-      if (!project && (isPublicShowcase(publicSlug) || (manifest.version === 1 && manifest.videoViewport))) {
-        setMode("caching");
-        project = await cachePublicArProject(publicSlug, manifest, setCacheStep, controller.signal);
-        setCachedProject(project);
+      const needsQr =
+        !project &&
+        !scannerStreamRef.current &&
+        !isPublicShowcase(publicSlug) &&
+        !(manifest.version === 1 && manifest.videoViewport);
+      flushSync(() => setMode(needsQr ? "pairing" : project ? "starting" : "caching"));
+      const scannerVideo = scannerVideoRef.current;
+      if (!scannerVideo) throw new Error("Camera preview is not ready");
+      const stream =
+        scannerStreamRef.current ??
+        (await startQrCamera(
+          scannerVideo,
+          controller.signal,
+          manifest.version === 1 && Boolean(manifest.videoViewport),
+        ));
+      if (controller.signal.aborted) {
+        stopMediaStream(stream);
+        return;
       }
-      if (!project) {
-        flushSync(() => setMode("pairing"));
-        await nextPaint();
-        const scannerVideo = scannerVideoRef.current;
-        if (!scannerVideo) throw new Error("QR camera is not ready");
-        const stream = await startQrCamera(scannerVideo, controller.signal);
-        scannerStreamRef.current = stream;
+      scannerStreamRef.current = stream;
+      if (needsQr) {
         await waitForMatchingProjectQr(scannerVideo, publicSlug, {
           signal: controller.signal,
           onMismatch: () => setMessage("Это QR-код другого проекта"),
         });
         setMessage("");
+      }
+      if (!project) {
         setMode("caching");
         project = await cachePublicArProject(publicSlug, manifest, setCacheStep, controller.signal);
         setCachedProject(project);
-        // Transfer the existing stream to AR; do not stop/reopen the iPhone camera.
-        scannerVideo.srcObject = null;
       }
-      const stream = scannerStreamRef.current ?? undefined;
       await beginAr(project, playbackVideos, controller.signal, stream);
       scannerStreamRef.current = null;
     } catch (error) {
@@ -404,6 +422,13 @@ export function PublicArViewerRoute() {
     }
   };
 
+  if (hasScannedPreview && (mode === "loading" || mode === "intro"))
+    return (
+      <main className="ar-viewer" aria-label="Подготавливаем проект">
+        <video ref={attachPreview} className="ar-pairing-camera" autoPlay muted playsInline />
+        <div ref={containerRef} />
+      </main>
+    );
   if (mode === "loading") return <ViewerNotice title="Открываем KHANZAMA" text="Подготавливаем проект…" />;
   if (demoExpired)
     return (
@@ -479,10 +504,9 @@ export function PublicArViewerRoute() {
         />
       ) : null}
 
-      {pairing ? (
+      {pairing || mode === "starting" ? (
         <section className="ar-pairing" aria-live="polite">
-          <video ref={scannerVideoRef} className="ar-pairing-camera" autoPlay muted playsInline aria-hidden="true" />
-          <div className="ar-pairing-shade" />
+          <video ref={attachPreview} className="ar-pairing-camera" autoPlay muted playsInline aria-hidden="true" />
           {mode === "pairing" ? (
             <>
               <CornerGuide className="ar-qr-guide" />
@@ -493,7 +517,7 @@ export function PublicArViewerRoute() {
                 {message ? <span className="ar-pairing-warning">{message}</span> : null}
               </div>
             </>
-          ) : (
+          ) : mode === "caching" ? (
             <div className="ar-cache-progress" role="status" aria-label={`Загрузка проекта: этап ${cacheStep} из 4`}>
               <svg viewBox="0 0 120 120" aria-hidden="true">
                 <circle cx="60" cy="60" r="52" />
@@ -508,7 +532,7 @@ export function PublicArViewerRoute() {
               </svg>
               <strong>{cacheStep}/4</strong>
             </div>
-          )}
+          ) : null}
         </section>
       ) : null}
 
@@ -546,9 +570,10 @@ export function PublicArViewerRoute() {
             </div>
           ) : null}
           <div className="ar-viewer-controls" aria-label="Управление AR-видео">
-            {!postcard && (
+            {!autoplayBlocked && (
               <button
                 type="button"
+                disabled={mode === "starting"}
                 aria-pressed={!muted}
                 onClick={() => {
                   sessionRef.current?.setMuted(!muted);
@@ -558,12 +583,13 @@ export function PublicArViewerRoute() {
                 {muted ? <VolumeX size={18} /> : <Volume2 size={18} />} Звук
               </button>
             )}
-            {postcard && autoplayBlocked && (
+            {autoplayBlocked && (
               <button
                 type="button"
                 disabled={mode !== "tracking"}
                 onClick={() => {
                   sessionRef.current?.setMuted(false);
+                  setMuted(false);
                   setAutoplayBlocked(false);
                 }}
               >

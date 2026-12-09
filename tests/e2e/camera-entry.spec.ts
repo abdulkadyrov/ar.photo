@@ -1,3 +1,4 @@
+import QRCode from "qrcode";
 import { expect, test } from "@playwright/test";
 
 for (const width of [319, 390, 1440]) {
@@ -70,4 +71,43 @@ test("explicit video links do not request a camera", async ({ page }) => {
   await page.goto("./ar/demo?view=video");
   await expect(page.getByTestId("public-ar-fallback-video")).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { cameraRequests: number }).cameraRequests)).toBe(0);
+});
+
+test("a scanned project keeps the live track and starts with sound enabled", async ({ page }) => {
+  const qr = await QRCode.toDataURL("https://khanzama.ru/ar.photo/ar/example", { width: 256 });
+  await page.addInitScript((qrUrl) => {
+    const state = { requests: 0, stream: null as MediaStream | null };
+    Object.assign(window, { cameraTest: state });
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: async () => {
+          state.requests++;
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 320;
+          const ctx = canvas.getContext("2d")!;
+          const img = new Image();
+          img.src = qrUrl;
+          await img.decode();
+          const stream = canvas.captureStream(12);
+          const paint = () => ctx.drawImage(img, 32, 32);
+          paint();
+          window.setInterval(paint, 90);
+          state.stream = stream;
+          return stream;
+        },
+      },
+    });
+  }, qr);
+  await page.goto("./camera");
+  await expect(page).toHaveURL(/\/ar\/example$/);
+  await expect(page.locator("main.ar-viewer")).toHaveAttribute("data-mode", "searching", { timeout: 35_000 });
+  await expect(page.getByRole("button", { name: "Звук", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const capture = await page.evaluate(() => {
+    const { requests, stream } = (window as unknown as { cameraTest: { requests: number; stream: MediaStream } })
+      .cameraTest;
+    const video = document.querySelector<HTMLVideoElement>(".ar-viewer-stage > video");
+    return { requests, sameStream: video?.srcObject === stream, track: stream.getVideoTracks()[0].readyState };
+  });
+  expect(capture).toEqual({ requests: 1, sameStream: true, track: "live" });
 });

@@ -1,5 +1,5 @@
 import jsQR from "jsqr";
-import { prepareArCamera } from "./arCameraSession";
+import { abortable, prepareArCamera } from "./arCameraSession";
 
 const SCAN_INTERVAL_MS = 120;
 const MAX_SCAN_WIDTH = 720;
@@ -20,7 +20,7 @@ export function matchesPublicProjectQr(value: string, publicSlug: string) {
   return publicSlugFromQr(value) === publicSlug;
 }
 
-export async function startQrCamera(video: HTMLVideoElement, signal?: AbortSignal) {
+export async function startQrCamera(video: HTMLVideoElement, signal?: AbortSignal, retryBusyCamera = false) {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new DOMException("Camera unavailable", "NotFoundError");
   }
@@ -33,19 +33,33 @@ export async function startQrCamera(video: HTMLVideoElement, signal?: AbortSigna
     30_000,
   );
   try {
-    return await prepareArCamera({
-      video,
-      signal: lifetime.signal,
-      constraints: {
-        audio: false,
-        video: {
-          facingMode: { ideal: "environment" },
-          width: { ideal: 1280, max: 1920 },
-          height: { ideal: 720, max: 1080 },
-          frameRate: { ideal: 30, max: 30 },
+    const start = () =>
+      prepareArCamera({
+        video,
+        signal: lifetime.signal,
+        constraints: {
+          audio: false,
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1280, max: 1920 },
+            height: { ideal: 720, max: 1080 },
+            frameRate: { ideal: 30, max: 30 },
+          },
         },
-      },
-    });
+      });
+    try {
+      return await start();
+    } catch (error) {
+      // Safari may still be releasing the system QR camera.
+      if (
+        !retryBusyCamera ||
+        !(error instanceof DOMException) ||
+        !["NotReadableError", "TrackStartError"].includes(error.name)
+      )
+        throw error;
+      await abortable(new Promise<void>((resolve) => setTimeout(resolve, 500)), lifetime.signal);
+      return await start();
+    }
   } finally {
     window.clearTimeout(timer);
     signal?.removeEventListener("abort", abort);

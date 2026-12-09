@@ -143,40 +143,24 @@ async function requestStableRearCamera(constraints: MediaStreamConstraints, sign
     return stream;
   };
   try {
-    await acquire(constraints);
     const video = typeof constraints.video === "object" ? constraints.video : {};
-    // Explicit callers own their device selection. Permission must be granted
-    // before Safari exposes the individual lenses and their labels.
     const facing = video.facingMode;
     const rearRequested =
       facing === "environment" ||
       (typeof facing === "object" &&
         !Array.isArray(facing) &&
         (facing.ideal === "environment" || facing.exact === "environment"));
-    if (!video.deviceId && devices.enumerateDevices && rearRequested) {
-      const available = await devices.enumerateDevices().catch(() => []);
-      signal.throwIfAborted();
-      const primary = primaryRearCamera(available);
-      const current = active?.getVideoTracks?.()[0]?.getSettings?.().deviceId;
-      if (primary && primary.deviceId !== current) {
-        stop();
-        active = undefined;
-        try {
-          await acquire({ ...constraints, video: { ...video, deviceId: { exact: primary.deviceId } } });
-        } catch (error) {
-          // A camera can disappear between enumeration and acquisition. Do not
-          // retry permission denial or cancellation, or cycle through lenses.
-          if (
-            signal.aborted ||
-            !(error instanceof DOMException) ||
-            !["NotFoundError", "OverconstrainedError"].includes(error.name)
-          )
-            throw error;
-          await acquire(constraints);
-        }
-      }
-    }
-    const track = active?.getVideoTracks?.()[0];
+    // Prefer a known physical lens on the initial request. First-time visitors
+    // may have no device labels yet; keep the stream granted by the browser.
+    const available =
+      !video.deviceId && typeof devices.enumerateDevices === "function" && rearRequested
+        ? await devices.enumerateDevices().catch(() => [])
+        : [];
+    const primary = primaryRearCamera(available);
+    const stream = await acquire(
+      primary ? { ...constraints, video: { ...video, deviceId: { ideal: primary.deviceId } } } : constraints,
+    );
+    const track = stream.getVideoTracks?.()[0];
     const capabilities = track?.getCapabilities?.() as
       | (MediaTrackCapabilities & {
           zoom?: { min: number; max: number };
@@ -187,7 +171,7 @@ async function requestStableRearCamera(constraints: MediaStreamConstraints, sign
       await track?.applyConstraints({ advanced: [{ zoom: 1 } as MediaTrackConstraintSet] }).catch(() => undefined);
     }
     signal.throwIfAborted();
-    return active!;
+    return stream;
   } catch (error) {
     stop();
     throw error;

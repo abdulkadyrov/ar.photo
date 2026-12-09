@@ -397,7 +397,7 @@ export async function startPublicMindAr(options: {
     load: options.loadVideo ?? ((index, signal) => loadPublicArVideo(targets[index].assets.videoUrl, signal)),
     visible: (index) => targetVisible && activeTargetIndex === index,
     lossPauseDelayMs: postcard ? 650 : undefined,
-    mutedAutoplayFallback: postcard,
+    mutedAutoplayFallback: true,
     onAutoplayBlocked: options.onAutoplayBlocked,
     onReady(index) {
       if (index !== activeTargetIndex || !targetVisible) return;

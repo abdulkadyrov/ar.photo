@@ -124,7 +124,6 @@ describe("physical rear camera selection", () => {
   });
 
   it("selects the physical lens before displaying video, resets supported zoom and reuses it for AR", async () => {
-    const initial = { stop: vi.fn(), getSettings: () => ({ deviceId: "triple" }) };
     const main = {
       stop: vi.fn(),
       getSettings: () => ({ deviceId: "main" }),
@@ -133,9 +132,8 @@ describe("physical rear camera selection", () => {
     };
     const stream = (track: unknown) =>
       ({ getTracks: () => [track], getVideoTracks: () => [track] }) as unknown as MediaStream;
-    const initialStream = stream(initial),
-      mainStream = stream(main);
-    const getUserMedia = vi.fn().mockResolvedValueOnce(initialStream).mockResolvedValueOnce(mainStream);
+    const mainStream = stream(main);
+    const getUserMedia = vi.fn().mockResolvedValueOnce(mainStream);
     vi.stubGlobal("navigator", {
       mediaDevices: {
         getUserMedia,
@@ -154,19 +152,19 @@ describe("physical rear camera selection", () => {
         constraints: { audio: false, video: { facingMode: { ideal: "environment" } } },
       });
       expect(selected).toBe(mainStream);
-      expect(initial.stop).toHaveBeenCalledOnce();
-      expect(getUserMedia.mock.calls[1][0].video.deviceId).toEqual({ exact: "main" });
+      expect(main.stop).not.toHaveBeenCalled();
+      expect(getUserMedia.mock.calls[0][0].video.deviceId).toEqual({ ideal: "main" });
       expect(main.applyConstraints).toHaveBeenCalledWith({ advanced: [{ zoom: 1 }] });
       expect(video.srcObject).toBe(mainStream);
       await prepareArCamera({ video: readyVideo(), stream: selected, signal: lifetime.signal, constraints: {} });
-      expect(getUserMedia).toHaveBeenCalledTimes(2);
+      expect(getUserMedia).toHaveBeenCalledTimes(1);
       lifetime.abort();
     } finally {
       vi.unstubAllGlobals();
     }
   });
 
-  it("stops a camera if cancelled while device enumeration is pending", async () => {
+  it("never opens a camera if cancelled while device enumeration is pending", async () => {
     const { stream, stop } = camera();
     let finish!: (devices: MediaDeviceInfo[]) => void;
     vi.stubGlobal("navigator", {
@@ -188,9 +186,10 @@ describe("physical rear camera selection", () => {
       const rejected = expect(pending).rejects.toMatchObject({ name: "AbortError" });
       await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
       lifetime.abort();
-      expect(stop).toHaveBeenCalled();
+      expect(stop).not.toHaveBeenCalled();
       finish([]);
       await rejected;
+      expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
     }
