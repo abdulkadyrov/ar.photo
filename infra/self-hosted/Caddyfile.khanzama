@@ -1,4 +1,5 @@
 141-133-204-84.sslip.io, khanzama.ru {
+	uri /ar.photo path_regexp ^/ar[.]photo$ /ar.photo/
 	encode zstd gzip
 	header {
 		Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://141-133-204-84.sslip.io https://khanzama.ru; media-src 'self' blob: https://*.supabase.co https://141-133-204-84.sslip.io https://khanzama.ru; font-src 'self' data:; connect-src 'self' blob: https://*.supabase.co wss://*.supabase.co https://141-133-204-84.sslip.io https://khanzama.ru; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests"
