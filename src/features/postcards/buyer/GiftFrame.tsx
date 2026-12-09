@@ -82,8 +82,8 @@ export function GiftFrame({
     const dy = turned ? (g.x - e.clientX) / rect.width : (e.clientY - g.y) / rect.height;
     const v = g.start;
     if (g.resize) {
-      const width = clamp(Math.max(0.08, v.width + dx), 1);
-      const height = clamp(Math.max(0.08, v.height + dy), 1);
+      const width = clamp(Math.max(0.08, v.width + dx), 4);
+      const height = clamp(Math.max(0.08, v.height + dy), 4);
       onViewport({ x: position(v.x, width), y: position(v.y, height), width, height });
     } else {
       onViewport({ ...v, x: position(v.x + dx, v.width), y: position(v.y + dy, v.height) });
@@ -238,7 +238,7 @@ export function GiftFrame({
                       ? zoom >= 2.5
                       : zoom <= 0.64
                     : factor > 1
-                      ? viewport.width >= 1 && viewport.height >= 1
+                      ? viewport.width >= 4 || viewport.height >= 4
                       : viewport.width <= 0.08 && viewport.height <= 0.08
                 }
                 onClick={() => {
@@ -247,8 +247,9 @@ export function GiftFrame({
                     return;
                   }
                   if (!onViewport) return;
-                  const width = Math.min(1, Math.max(0.08, viewport.width * factor));
-                  const height = Math.min(1, Math.max(0.08, viewport.height * factor));
+                  const ratio = Math.min(4 / Math.max(viewport.width, viewport.height), Math.max(0.08 / Math.min(viewport.width, viewport.height), factor));
+                  const width = viewport.width * ratio;
+                  const height = viewport.height * ratio;
                   onViewport({
                     width,
                     height,
@@ -261,6 +262,18 @@ export function GiftFrame({
               </button>
             ))}
           </>
+        )}
+        {adjusting && onViewport && artwork && (
+          <button type="button" onClick={() => {
+            const photo = box.current?.querySelector("img");
+            const player = video.current;
+            if (!photo?.naturalWidth || !player?.videoWidth) return;
+            const aspect = rotateSource ? player.videoHeight / player.videoWidth : player.videoWidth / player.videoHeight;
+            const relative = aspect / (photo.naturalWidth / photo.naturalHeight);
+            const width = Math.max(1, relative);
+            const height = Math.max(1, 1 / relative);
+            onViewport({ width, height, x: (1 - width) / 2, y: (1 - height) / 2 });
+          }}>Заполнить фото</button>
         )}
         {onTurn && (
           <button

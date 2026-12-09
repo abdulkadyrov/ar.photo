@@ -444,7 +444,7 @@ export function GiftRecipientEditor({
                       <input
                         type="range"
                         min=".08"
-                        max="1"
+                        max={Math.max(4, viewport[axis])}
                         step=".01"
                         value={viewport[axis]}
                         onChange={(e) => {
