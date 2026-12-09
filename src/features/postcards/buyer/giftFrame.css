@@ -520,3 +520,5 @@
     width:40px; height:40px; color:white; background:#201720b8; border-radius:12px;
   }
 }
+
+.gift-frame-board[data-adjusting="true"] { touch-action: none; user-select: none; }

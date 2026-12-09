@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type TouchEvent, type RefObject } from "react";
 import {
   RotateCwSquare,
   Pencil,
@@ -69,8 +69,45 @@ export function GiftFrame({
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
   const gesture = useRef<{ id: number; x: number; y: number; start: GiftViewport; resize: boolean } | null>(null);
+  type Contact = { x: number; y: number; distance: number };
+  const touchEdit = useRef<{ origin: Contact; frame: GiftViewport; latest: GiftViewport } | null>(null);
+  function contact(e: TouchEvent<HTMLDivElement>): Contact {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const first = e.touches[0], second = e.touches[1] ?? first;
+    const x = ((first.clientX + second.clientX) / 2 - rect.left) / rect.width;
+    const y = ((first.clientY + second.clientY) / 2 - rect.top) / rect.height;
+    return {
+      x: turned ? y : x, y: turned ? 1 - x : y,
+      distance: Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY),
+    };
+  }
+  function rebaseTouch(e: TouchEvent<HTMLDivElement>) {
+    if (!adjusting || !onViewport || !e.touches.length) {
+      touchEdit.current = null;
+      return;
+    }
+    const frame = touchEdit.current?.latest ?? viewport;
+    touchEdit.current = { origin: contact(e), frame, latest: frame };
+  }
+  function moveTouch(e: TouchEvent<HTMLDivElement>) {
+    const edit = touchEdit.current;
+    if (!edit || !onViewport || !adjusting || !e.touches.length) return;
+    const next = contact(e);
+    const { frame, origin } = edit;
+    const scale = origin.distance < 1 ? 1 : Math.min(
+      Math.max(1, 4 / Math.max(frame.width, frame.height)),
+      Math.max(.08 / Math.min(frame.width, frame.height), next.distance / origin.distance),
+    );
+    const width = frame.width * scale, height = frame.height * scale;
+    edit.latest = {
+      width, height,
+      x: position(next.x - (origin.x - frame.x) * scale, width),
+      y: position(next.y - (origin.y - frame.y) * scale, height),
+    };
+    onViewport(edit.latest);
+  }
   function start(e: PointerEvent<HTMLButtonElement>, resize: boolean) {
-    if (!onViewport) return;
+    if (!onViewport || (adjusting && e.pointerType === "touch")) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, start: viewport, resize };
   }
@@ -132,7 +169,9 @@ export function GiftFrame({
               video={video}
             />
           )}
-          <div className="gift-frame-board" data-adjusting={adjusting} data-model={Boolean(format && artwork && !adjusting)} ref={box}>
+          <div className="gift-frame-board" data-adjusting={adjusting} data-model={Boolean(format && artwork && !adjusting)} ref={box}
+            onTouchStart={rebaseTouch} onTouchEnd={rebaseTouch} onTouchMove={moveTouch}
+            onTouchCancel={() => { touchEdit.current = null; }}>
             {artwork && (
               <img
                 src={artwork}
