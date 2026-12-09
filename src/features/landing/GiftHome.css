@@ -28,7 +28,9 @@
 .gift-home h1, .gift-home-how h2, .gift-home-how h3 { font-family: Georgia, serif; color: var(--wine); }
 .gift-home h1 { font-size: clamp(48px, 5vw, 84px); line-height: .96; }
 .gift-home-copy p { font-size: clamp(16px, 1.6vw, 22px); line-height: 1.35; max-width: 33ch; margin: 18px 0 0; }
-.gift-home-photo { grid-area: photo; align-self: center; width: 100%; height: auto; mask-image: linear-gradient(90deg, transparent, black 5%, black 97%, transparent); }
+.gift-home-demo { grid-area: photo; align-self: center; min-width: 0; }
+.gift-home-demo .public-example-figure { margin: 0 auto; }
+.gift-home-demo .kinder-play { background:var(--wine); }
 .gift-home-actions { grid-area: actions; width: min(95%, 330px); display: grid; gap: 8px; align-self: start; text-align: center; }
 .gift-home-actions a { min-height: 44px; display: flex; gap: 10px; align-items: center; justify-content: center; border: 1px solid var(--wine); border-radius: 32px; font: 600 19px Georgia, serif; }
 .gift-home-actions small { font-style: italic; }
@@ -51,7 +53,7 @@
   .gift-home-copy, .gift-home-actions { margin-inline: 5%; }
   .gift-home h1 { font-size: clamp(48px, 11vw, 72px); max-width: 9ch; }
   .gift-home-copy p { max-width: 40ch; margin-top: 12px; }
-  .gift-home-photo { mask-image: none; }
+  .gift-home-demo { margin-inline: 5%; }
   .gift-home-actions { width: 90%; }
   .gift-home-how { padding-block: 24px; }
   .gift-home-how ol { grid-template-columns: 1fr; gap: 16px; margin: 20px 0; }

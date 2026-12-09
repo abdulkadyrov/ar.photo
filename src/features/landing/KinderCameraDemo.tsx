@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { Pause, Play, RotateCcw, Volume2, VolumeX, ZoomOut, ZoomIn } from "lucide-react";
 
 type Phase = "ready" | "gift" | "aim" | "scan" | "camera" | "turn" | "video";
 const labels: Record<Phase, string> = {
@@ -21,12 +21,23 @@ const sequence = {
 } as const;
 const bound = (value: number, limit: number) => Math.max(-limit, Math.min(value, limit));
 
-export function KinderCameraDemo({ image, video, viewerUrl }: { image: string; video: string; viewerUrl: string }) {
+export function KinderCameraDemo({
+  image,
+  video,
+  viewerUrl,
+  autoStart = false,
+}: {
+  image: string;
+  video: string;
+  viewerUrl: string;
+  autoStart?: boolean;
+}) {
   const [phase, setPhase] = useState<Phase>("ready");
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
   const [error, setError] = useState(false);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [zoomStep, setZoomStep] = useState(0);
   const scene = useRef<HTMLDivElement>(null);
   const media = useRef<HTMLVideoElement>(null);
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -39,7 +50,27 @@ export function KinderCameraDemo({ image, video, viewerUrl }: { image: string; v
     return () => clearTimeout(timer);
   }, [phase]);
 
+  useEffect(() => {
+    if (
+      !autoStart ||
+      phase !== "ready" ||
+      !scene.current ||
+      !("IntersectionObserver" in window) ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) setPhase("gift");
+      },
+      { threshold: 0.35 },
+    );
+    observer.observe(scene.current);
+    return () => observer.disconnect();
+  }, [autoStart, phase]);
+
   function begin() {
+    setZoomStep(0);
     setError(false);
     setPlaying(false);
     setOffset({ x: 0, y: 0 });
@@ -61,7 +92,13 @@ export function KinderCameraDemo({ image, video, viewerUrl }: { image: string; v
         ref={scene}
         className="kinder-scene"
         data-phase={phase}
-        style={{ "--drag-x": offset.x + "cqw", "--drag-y": offset.y + "cqw" } as CSSProperties}
+        style={
+          {
+            "--gift-scale": 1 - zoomStep * 0.2,
+            "--drag-x": offset.x + "cqw",
+            "--drag-y": offset.y + "cqw",
+          } as CSSProperties
+        }
       >
         <div className="kinder-box">
           <img src={image} alt="Именная коробка Kinder с мальчиком" />
@@ -77,7 +114,7 @@ export function KinderCameraDemo({ image, video, viewerUrl }: { image: string; v
             const delta = { ArrowLeft: [-2, 0], ArrowRight: [2, 0], ArrowUp: [0, -2], ArrowDown: [0, 2] }[e.key];
             if (!delta) return;
             e.preventDefault();
-            setOffset((p) => ({ x: bound(p.x + delta[0], 7), y: bound(p.y + delta[1], 6) }));
+            setOffset((p) => ({ x: bound(p.x + delta[0], 35), y: bound(p.y + delta[1], 21) }));
           }}
           onPointerDown={(e) => {
             if (!movable || !e.isPrimary || e.button !== 0) return;
@@ -89,8 +126,8 @@ export function KinderCameraDemo({ image, video, viewerUrl }: { image: string; v
             if (drag.current?.id !== e.pointerId) return;
             const unit = scene.current!.clientWidth / 100;
             setOffset({
-              x: bound((e.clientX - drag.current.x) / unit, 7),
-              y: bound((e.clientY - drag.current.y) / unit, 6),
+              x: bound((e.clientX - drag.current.x) / unit, 35),
+              y: bound((e.clientY - drag.current.y) / unit, 21),
             });
           }}
           onLostPointerCapture={() => {
@@ -138,6 +175,22 @@ export function KinderCameraDemo({ image, video, viewerUrl }: { image: string; v
         </button>
         {phase === "video" && (
           <>
+            <button
+              type="button"
+              aria-label="Отдалить камеру"
+              disabled={zoomStep === 3}
+              onClick={() => setZoomStep((n) => Math.min(3, n + 1))}
+            >
+              <ZoomOut />
+            </button>
+            <button
+              type="button"
+              aria-label="Приблизить камеру"
+              disabled={zoomStep === 0}
+              onClick={() => setZoomStep((n) => Math.max(0, n - 1))}
+            >
+              <ZoomIn />
+            </button>
             <button
               type="button"
               aria-label={muted ? "Включить звук" : "Выключить звук"}

@@ -90,8 +90,10 @@ export function LandingPage() {
             <h1 id="public-hero-title">Подарки,<br />которые оживают</h1>
             <p>Добавьте видео к шоколадке, открытке или букету. Наведите камеру — и воспоминание оживёт прямо на подарке.</p>
           </div>
-          <img className="gift-home-photo" src={base + "landing/gift-camera.webp"} width="852" height="480"
-            alt="Именные Kinder и Pepero. На экране телефона прямо на коробке играет видео мальчика на велосипеде." fetchPriority="high" />
+          <div className="gift-home-demo">
+            <KinderCameraDemo image={publicExampleAssets.image} video={publicExampleAssets.video}
+              viewerUrl={new URL(base + publicExampleAssets.viewerRoute.slice(1), window.location.origin).href} autoStart />
+          </div>
           <div className="gift-home-actions">
             <LandingLink to="/gifts">Создать подарок</LandingLink>
             <LandingLink to="/example"><Play size={16} fill="currentColor" /> Посмотреть пример</LandingLink>
