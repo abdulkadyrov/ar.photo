@@ -261,7 +261,7 @@ export async function createPostcardPdf(
   validateRenderedCards(templateCode, cards);
   if (pageSize !== "photo" && pageSize !== "a4" && pageSize !== "a4-four")
     throw new Error("Неподдерживаемый формат печати.");
-  const { PDFDocument, PrintScaling } = await import("pdf-lib");
+  const { PDFDocument, PrintScaling, grayscale } = await import("pdf-lib");
   const pdf = await PDFDocument.create();
   pdf.setTitle("KHANZAMA postcards");
   pdf.catalog.getOrCreateViewerPreferences().setPrintScaling(PrintScaling.None);
@@ -289,8 +289,15 @@ export async function createPostcardPdf(
       if (!options.giftArtwork || !Number.isFinite(left + top) || left < 0 || top < 0 ||
           left + width > pw + 0.00001 || top + heightMm > ph + 0.00001)
         throw new Error("Наклейка выходит за границы А4.");
-      pdf.addPage([pw * mm, ph * mm]).drawImage(image, {
+      const sheet = pdf.addPage([pw * mm, ph * mm]);
+      sheet.drawImage(image, {
         x: left * mm, y: (ph - top - heightMm) * mm, width: width * mm, height: heightMm * mm,
+      });
+      const stroke = 0.18 * mm;
+      sheet.drawRectangle({
+        x: left * mm + stroke / 2, y: (ph - top - heightMm) * mm + stroke / 2,
+        width: width * mm - stroke, height: heightMm * mm - stroke,
+        borderColor: grayscale(0.76), borderWidth: stroke,
       });
       options.onProgress?.(index + 1, cards.length);
       continue;

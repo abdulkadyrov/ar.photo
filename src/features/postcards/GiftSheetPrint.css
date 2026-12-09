@@ -42,3 +42,10 @@
   user-select: none;
   pointer-events: none;
 }
+.gift-sheet-sticker::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid #c2c2c2;
+  pointer-events: none;
+}
