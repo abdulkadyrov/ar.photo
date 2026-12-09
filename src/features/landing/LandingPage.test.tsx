@@ -10,10 +10,10 @@ describe("public first visit", () => {
         <LandingPage />
       </MemoryRouter>,
     );
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Фотографии");
-    expect(screen.getByRole("link", { name: /Оживить своё фото/ }).getAttribute("href")).toBe("/try");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Подарки");
+    expect(screen.getByRole("link", { name: "Создать бесплатное демо" }).getAttribute("href")).toBe("/try");
     expect(screen.getByRole("link", { name: "Посмотреть пример" }).getAttribute("href")).toBe("/example");
-    expect(screen.getByText(/Первая деморабота/).textContent).toContain("3 дня");
+    expect(screen.getByText("3 дня с момента готовности работы")).toBeInTheDocument();
     expect(screen.getByText("25 работ · 100 ₽ за работу")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Условия получения и оферта" }).getAttribute("href")).toContain("offer.html");
   });
