@@ -812,3 +812,24 @@ test("administrator uploads video and music for partner and anonymous recipient 
     await recipient.close();
   }
 });
+
+test("positions the gift sticker on a landscape A4 PDF", async ({ page }) => {
+  await page.setViewportSize({width:379,height:604});
+  await authenticated(page);
+  await giftApi(page, true);
+  await page.goto("./gifts?order=" + order);
+  await page.getByRole("button",{name:"Разместить на А4"}).click();
+  await page.getByLabel("Ориентация листа").selectOption("horizontal");
+  await page.getByLabel("Ширина на А4, мм").fill("70");
+  const sticker = page.getByRole("button",{name:"Переместить наклейку по листу А4"});
+  const before = await sticker.boundingBox();
+  await sticker.press("ArrowLeft");
+  expect((await sticker.boundingBox())!.x).toBeLessThan(before!.x);
+  const pdf = page.getByRole("link",{name:"Открыть PDF на А4"});
+  await expect(pdf).toBeVisible();
+  const bytes = await pdf.evaluate(async el => Array.from(new Uint8Array(await (await fetch(el.getAttribute("href")!)).arrayBuffer())));
+  const {PDFDocument} = await import("pdf-lib");
+  const sheet = (await PDFDocument.load(Uint8Array.from(bytes))).getPage(0);
+  expect(sheet.getWidth()*25.4/72).toBeCloseTo(297);
+  expect(sheet.getHeight()*25.4/72).toBeCloseTo(210);
+});

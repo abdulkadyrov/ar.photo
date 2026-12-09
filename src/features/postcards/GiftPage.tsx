@@ -20,6 +20,7 @@ import { useGiftMaterials, useGiftProducts, type GiftProduct } from "./giftCatal
 import { giftLink } from "./giftLink";
 import { GiftCatalogView, GiftDetailHeader, GiftMaterialsPanel } from "./GiftCatalogView";
 import { batchSchema } from "./postcardModel";
+import { GiftSheetPrint } from "./GiftSheetPrint";
 import { readPrintPngSize, createPostcardPdf } from "./postcardPrint";
 import { savePrintMarker } from "./savePrintMarker";
 
@@ -614,6 +615,11 @@ function GiftEditor({
                 <a className="btn btn-primary" href={pdf} target="_blank" rel="noreferrer">
                   Открыть для печати / PDF
                 </a>
+              )}
+
+              {saved.data.blob && saved.data.dimensions && preview && (
+                <GiftSheetPrint key={saved.data.card.public_token} blob={saved.data.blob} image={preview}
+                  token={saved.data.card.public_token} initialWidth={width} dimensions={saved.data.dimensions} />
               )}
 
               {ownVideo.data?.url && preview && (

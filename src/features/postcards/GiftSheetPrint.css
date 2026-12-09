@@ -1,0 +1,44 @@
+.gift-sheet-print {
+  display: grid;
+  gap: 0.7rem;
+}
+.gift-sheet-print label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.gift-sheet-print input,
+.gift-sheet-print select {
+  padding: 0.4rem;
+  max-width: 100%;
+  border: 1px solid #cbbdc4;
+  border-radius: 0.5rem;
+}
+.gift-sheet-print input {
+  width: 6em;
+}
+.gift-sheet-paper {
+  position: relative;
+  width: min(100%, 440px);
+  margin: auto;
+  background: white;
+  outline: 1px solid #cbbdc4;
+  box-shadow: 0 2px 8px #27152718;
+}
+.gift-sheet-sticker {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  touch-action: none;
+  cursor: move;
+}
+.gift-sheet-sticker img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  pointer-events: none;
+}

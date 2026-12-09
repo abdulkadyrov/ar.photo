@@ -252,6 +252,7 @@ export async function createPostcardPdf(
   pageSize: PostcardPrintPageSize = "photo",
   options: {
     giftArtwork?: boolean;
+    giftSheet?: { landscape: boolean; left: number; top: number };
     stickerWidthMm?: number;
     signal?: AbortSignal;
     onProgress?: (done: number, total: number) => void;
@@ -282,6 +283,18 @@ export async function createPostcardPdf(
     if (!options.giftArtwork && (image.width !== POSTCARD_PRINT_WIDTH || image.height !== POSTCARD_PRINT_HEIGHT))
       throw new Error("Размер печатного изображения должен быть 1200 × 1800 пикселей.");
     const heightMm = options.giftArtwork ? (width * image.height) / image.width : width * 1.5;
+    if (options.giftSheet) {
+      const { landscape, left, top } = options.giftSheet;
+      const [pw, ph] = landscape ? [297, 210] : [210, 297];
+      if (!options.giftArtwork || !Number.isFinite(left + top) || left < 0 || top < 0 ||
+          left + width > pw + 0.00001 || top + heightMm > ph + 0.00001)
+        throw new Error("Наклейка выходит за границы А4.");
+      pdf.addPage([pw * mm, ph * mm]).drawImage(image, {
+        x: left * mm, y: (ph - top - heightMm) * mm, width: width * mm, height: heightMm * mm,
+      });
+      options.onProgress?.(index + 1, cards.length);
+      continue;
+    }
     const page =
       index % perPage === 0
         ? pdf.addPage(pageSize === "photo" ? [width * mm, heightMm * mm] : [210 * mm, 297 * mm])
