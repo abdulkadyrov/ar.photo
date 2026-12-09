@@ -35,6 +35,7 @@ export function KinderCameraDemo({
   const [phase, setPhase] = useState<Phase>("ready");
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
+  const [awaitingSound, setAwaitingSound] = useState(true);
   const [error, setError] = useState(false);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [zoomStep, setZoomStep] = useState(0);
@@ -69,7 +70,18 @@ export function KinderCameraDemo({
     return () => observer.disconnect();
   }, [autoStart, phase]);
 
+  function chooseSound(silent: boolean) {
+    const player = media.current;
+    if (!player) return;
+    player.muted = silent;
+    setMuted(silent);
+    setAwaitingSound(false);
+    setError(false);
+    void player.play().catch(() => setError(true));
+  }
+
   function begin() {
+    setAwaitingSound(true);
     setZoomStep(0);
     setError(false);
     setPlaying(false);
@@ -107,7 +119,7 @@ export function KinderCameraDemo({
         <div
           className="kinder-phone"
           role="group"
-          tabIndex={movable ? 0 : -1}
+          tabIndex={movable && !awaitingSound ? 0 : -1}
           aria-label="Макет телефона. Перемещайте стрелками или перетаскивайте."
           onKeyDown={(e) => {
             if (!movable) return;
@@ -149,7 +161,7 @@ export function KinderCameraDemo({
                 src={video}
                 ref={media}
                 muted={muted}
-                autoPlay
+                preload="auto"
                 playsInline
                 loop
                 onPlay={() => setPlaying(true)}
@@ -162,48 +174,62 @@ export function KinderCameraDemo({
         <span className="kinder-camera-label" role="status">
           {labels[phase]}
         </span>
-      </div>
-      <div className="kinder-buttons">
-        <button
-          type="button"
-          className="public-action public-action-primary kinder-play"
-          onClick={toggle}
-          disabled={transitioning}
-        >
-          {playing ? <Pause size={18} /> : <Play size={18} />}
-          {transitioning ? labels[phase] : playing ? "Пауза" : "Смотреть видео"}
-        </button>
-        {phase === "video" && (
-          <>
-            <button
-              type="button"
-              aria-label="Отдалить камеру"
-              disabled={zoomStep === 3}
-              onClick={() => setZoomStep((n) => Math.min(3, n + 1))}
-            >
-              <ZoomOut />
+        {phase === "video" && awaitingSound && (
+          <div className="kinder-sound-prompt" role="group" aria-label="Выбор звука">
+            <strong>Включить звук?</strong>
+            <span>Ролик на паузе</span>
+            <button type="button" onClick={() => chooseSound(false)}>
+              <Volume2 size={18} /> Включить звук
             </button>
-            <button
-              type="button"
-              aria-label="Приблизить камеру"
-              disabled={zoomStep === 0}
-              onClick={() => setZoomStep((n) => Math.max(0, n - 1))}
-            >
-              <ZoomIn />
+            <button type="button" onClick={() => chooseSound(true)}>
+              Смотреть без звука
             </button>
-            <button
-              type="button"
-              aria-label={muted ? "Включить звук" : "Выключить звук"}
-              onClick={() => setMuted(!muted)}
-            >
-              {muted ? <VolumeX /> : <Volume2 />}
-            </button>
-            <button type="button" aria-label="Повторить сканирование" onClick={begin}>
-              <RotateCcw />
-            </button>
-          </>
+          </div>
         )}
       </div>
+      {!(phase === "video" && awaitingSound) && (
+        <div className="kinder-buttons">
+          <button
+            type="button"
+            className="public-action public-action-primary kinder-play"
+            onClick={toggle}
+            disabled={transitioning}
+          >
+            {playing ? <Pause size={18} /> : <Play size={18} />}
+            {transitioning ? labels[phase] : playing ? "Пауза" : "Смотреть видео"}
+          </button>
+          {phase === "video" && (
+            <>
+              <button
+                type="button"
+                aria-label="Отдалить камеру"
+                disabled={zoomStep === 3}
+                onClick={() => setZoomStep((n) => Math.min(3, n + 1))}
+              >
+                <ZoomOut />
+              </button>
+              <button
+                type="button"
+                aria-label="Приблизить камеру"
+                disabled={zoomStep === 0}
+                onClick={() => setZoomStep((n) => Math.max(0, n - 1))}
+              >
+                <ZoomIn />
+              </button>
+              <button
+                type="button"
+                aria-label={muted ? "Включить звук" : "Выключить звук"}
+                onClick={() => setMuted(!muted)}
+              >
+                {muted ? <VolumeX /> : <Volume2 />}
+              </button>
+              <button type="button" aria-label="Повторить сканирование" onClick={begin}>
+                <RotateCcw />
+              </button>
+            </>
+          )}
+        </div>
+      )}
       {error && <p role="alert">Видео не загрузилось. Нажмите «Смотреть видео», чтобы повторить.</p>}
       <figcaption>«Тачки» · ролик из каталога подарков</figcaption>
     </figure>

@@ -7,6 +7,9 @@ for (const width of [319, 390]) {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Подарки,\s*которые оживают/);
     await page.getByRole("link", { name: "Посмотреть пример", exact: true }).click();
     await page.getByRole("button", { name: "Смотреть видео", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Включить звук", exact: true })).toBeVisible({ timeout: 10000 });
+    expect(await page.locator("video").evaluate((v: HTMLVideoElement) => v.paused && v.currentTime === 0)).toBe(true);
+    await page.getByRole("button", { name: "Смотреть без звука" }).click();
     await expect.poll(() => page.locator("video").evaluate((video: HTMLVideoElement) => video.readyState)).toBeGreaterThanOrEqual(2);
     await page.goto("./try");
     await page.getByLabel("Выбрать фотографию-маркер").setInputFiles("public/demo/example.jpg");
