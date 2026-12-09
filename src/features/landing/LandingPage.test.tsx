@@ -15,7 +15,9 @@ describe("public first visit", () => {
     expect(screen.getByRole("link", { name: "Посмотреть пример" }).getAttribute("href")).toBe("/example");
     expect(screen.getByText("3 дня с момента готовности работы")).toBeInTheDocument();
     expect(screen.getByText("25 работ · 100 ₽ за работу")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Условия получения и оферта" }).getAttribute("href")).toContain("offer.html");
+    expect(screen.getByRole("link", { name: "Условия получения и оферта" }).getAttribute("href")).toContain(
+      "offer.html",
+    );
   });
 
   it("loads the safe showcase video only after an explicit preview action", () => {
@@ -29,11 +31,18 @@ describe("public first visit", () => {
     expect(screen.getByRole("link", { name: "Скачать макет" }).getAttribute("download")).toBe("KHANZAMA-Kinder.jpg");
     vi.useFakeTimers();
     fireEvent.click(screen.getByRole("button", { name: "Смотреть видео" }));
-    expect(screen.getByRole("status")).toHaveTextContent("Сканирование QR");
-    act(() => vi.advanceTimersByTime(1400));
-    expect(screen.getByRole("status")).toHaveTextContent("AR-камера");
-    expect(container.querySelector("video")).toBeNull();
-    act(() => vi.advanceTimersByTime(1050));
+    const scene = container.querySelector(".kinder-scene");
+    for (const [phase, duration] of [
+      ["gift", 550],
+      ["aim", 1050],
+      ["scan", 900],
+      ["camera", 800],
+      ["turn", 1050],
+    ] as const) {
+      expect(scene).toHaveAttribute("data-phase", phase);
+      expect(container.querySelector("video")).toBeNull();
+      act(() => vi.advanceTimersByTime(duration));
+    }
     vi.useRealTimers();
     expect(container.querySelector("video")?.getAttribute("src")).toContain("demo/kinder/catalog.mp4");
     expect(container.querySelector("video")?.hasAttribute("playsinline")).toBe(true);

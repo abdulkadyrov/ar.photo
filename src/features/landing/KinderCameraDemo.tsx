@@ -2,13 +2,23 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
 
-type Phase = "ready" | "scan" | "camera" | "video";
+type Phase = "ready" | "gift" | "aim" | "scan" | "camera" | "turn" | "video";
 const labels: Record<Phase, string> = {
-  ready: "Камера телефона",
+  ready: "Kinder с QR-кодом",
+  gift: "Kinder с QR-кодом",
+  aim: "Наводим телефон на код",
+  turn: "Поворачиваем телефон",
   scan: "Сканирование QR…",
   camera: "Хан Зама · AR-камера",
   video: "Хан Зама · AR-камера",
 };
+const sequence = {
+  gift: ["aim", 550],
+  aim: ["scan", 1050],
+  scan: ["camera", 900],
+  camera: ["turn", 800],
+  turn: ["video", 1050],
+} as const;
 const bound = (value: number, limit: number) => Math.max(-limit, Math.min(value, limit));
 
 export function KinderCameraDemo({ image, video, viewerUrl }: { image: string; video: string; viewerUrl: string }) {
@@ -20,13 +30,12 @@ export function KinderCameraDemo({ image, video, viewerUrl }: { image: string; v
   const scene = useRef<HTMLDivElement>(null);
   const media = useRef<HTMLVideoElement>(null);
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
-  const transitioning = phase === "scan" || phase === "camera";
+  const movable = phase === "video";
+  const transitioning = phase !== "ready" && !movable;
   useEffect(() => {
-    if (phase !== "scan" && phase !== "camera") return;
-    const timer = window.setTimeout(
-      () => setPhase(phase === "scan" ? "camera" : "video"),
-      phase === "scan" ? 1400 : 1050,
-    );
+    if (phase === "ready" || phase === "video") return;
+    const [next, delay] = sequence[phase];
+    const timer = window.setTimeout(() => setPhase(next), delay);
     return () => clearTimeout(timer);
   }, [phase]);
 
@@ -34,7 +43,7 @@ export function KinderCameraDemo({ image, video, viewerUrl }: { image: string; v
     setError(false);
     setPlaying(false);
     setOffset({ x: 0, y: 0 });
-    setPhase("scan");
+    setPhase("gift");
   }
   function toggle() {
     if (phase === "ready") return begin();
@@ -61,16 +70,17 @@ export function KinderCameraDemo({ image, video, viewerUrl }: { image: string; v
         <div
           className="kinder-phone"
           role="group"
-          tabIndex={0}
+          tabIndex={movable ? 0 : -1}
           aria-label="Макет телефона. Перемещайте стрелками или перетаскивайте."
           onKeyDown={(e) => {
+            if (!movable) return;
             const delta = { ArrowLeft: [-2, 0], ArrowRight: [2, 0], ArrowUp: [0, -2], ArrowDown: [0, 2] }[e.key];
             if (!delta) return;
             e.preventDefault();
             setOffset((p) => ({ x: bound(p.x + delta[0], 7), y: bound(p.y + delta[1], 6) }));
           }}
           onPointerDown={(e) => {
-            if (!e.isPrimary || e.button !== 0) return;
+            if (!movable || !e.isPrimary || e.button !== 0) return;
             const unit = scene.current!.clientWidth / 100;
             drag.current = { id: e.pointerId, x: e.clientX - offset.x * unit, y: e.clientY - offset.y * unit };
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -86,7 +96,13 @@ export function KinderCameraDemo({ image, video, viewerUrl }: { image: string; v
           onLostPointerCapture={() => {
             drag.current = null;
           }}
-        />
+        >
+          <div className="kinder-camera-splash" aria-hidden="true">
+            <img src={import.meta.env.BASE_URL + "icon.svg"} alt="" />
+            <strong>Хан Зама</strong>
+            <span>AR-камера</span>
+          </div>
+        </div>
         <div className="kinder-window" aria-hidden="true">
           <div className="kinder-box">
             <img src={image} alt="" />
