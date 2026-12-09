@@ -1,9 +1,10 @@
-import { ArrowRight, Camera, Clapperboard, Download, Images, LockKeyhole, Menu, Pause, Play, Printer } from "lucide-react";
-import { useRef, useState } from "react";
+import { ArrowRight, Camera, Clapperboard, Download, Images, LockKeyhole, Menu, Play, Printer } from "lucide-react";
+import { useState } from "react";
 import { Link, type LinkProps } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { BrandLogo } from "../../shared/ui/BrandLogo";
 import { kinderShowcase } from "../../shared/demo/kinderShowcase";
+import { KinderCameraDemo } from "./KinderCameraDemo";
 import "./LandingPage.css";
 import "./GiftHome.css";
 
@@ -193,17 +194,7 @@ export function LandingPage() {
 }
 
 export function PublicExamplePage() {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [playing, setPlaying] = useState(false);
-  const [started, setStarted] = useState(false);
-  const [error, setError] = useState(false);
   const viewerUrl = new URL(base + publicExampleAssets.viewerRoute.slice(1), window.location.origin).toString();
-  function startPreview() {
-    setError(false);
-    if (!started) setStarted(true);
-    else if (videoRef.current?.paused) void videoRef.current.play().catch(() => setError(true));
-    else videoRef.current?.pause();
-  }
   return (
     <div className="public-site public-example-page">
       <PublicBrandHeader />
@@ -213,43 +204,10 @@ export function PublicExamplePage() {
             На главную
           </LandingLink>
           <h1>Как оживает именной Kinder</h1>
-          <p>Нажмите «Смотреть видео». На экране телефона прямо на коробке появятся Молния Маккуин и Мэтр.</p>
+          <p>Посмотрите, как QR-код открывает AR-камеру. Подвигайте телефон пальцем или мышью — «Тачки» останутся на коробке.</p>
         </div>
         <div className="public-example-layout">
-          <figure className="public-example-figure">
-            <div className="kinder-scene">
-              <img className="kinder-package" src={publicExampleAssets.image} alt="Именная коробка Kinder с мальчиком в чёрной футболке" />
-              <div className="kinder-phone">
-                <div className="kinder-screen">
-                  <div className="kinder-face">
-                    <img src={publicExampleAssets.image} alt="" />
-                    {started && <video ref={videoRef} src={publicExampleAssets.video}
-                      autoPlay playsInline loop onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
-                      onError={() => setError(true)} aria-label="Тачки на лицевой стороне Kinder" />}
-                  </div>
-                </div>
-              </div>
-            </div>
-            <button type="button" className="public-action public-action-primary kinder-play" onClick={startPreview}>
-              {playing ? <Pause size={18} /> : <Play size={18} />}
-              {playing ? "Пауза" : "Смотреть видео"}
-            </button>
-            <figcaption>«Тачки» · ролик из каталога подарков</figcaption>
-            {error && (
-              <div role="alert" className="public-example-error">
-                <p>Не удалось загрузить видео. Проверьте подключение и попробуйте ещё раз.</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setError(false);
-                    videoRef.current?.load();
-                  }}
-                >
-                  Повторить загрузку
-                </button>
-              </div>
-            )}
-          </figure>
+          <KinderCameraDemo image={publicExampleAssets.image} video={publicExampleAssets.video} viewerUrl={viewerUrl} />
           <section className="public-example-instructions" aria-labelledby="example-ar-title">
             <h2 id="example-ar-title">Попробуйте с камерой</h2>
             <ol>
