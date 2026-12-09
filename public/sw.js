@@ -58,12 +58,24 @@ self.addEventListener("fetch", (event) => {
   }
   if (!isSafeStaticRequest(event.request)) return;
   event.respondWith(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      const cached = await cache.match(event.request);
-      if (cached) return cached;
+    (async () => {
+      let cache;
+      try {
+        cache = await caches.open(CACHE_NAME);
+        const cached = await cache.match(event.request);
+        if (cached) return cached;
+      } catch {
+        // Safari can temporarily deny access to on-device storage.
+      }
       const response = await fetch(event.request);
-      if (canStore(response)) await cache.put(event.request, response.clone());
+      if (cache && canStore(response)) {
+        try {
+          await cache.put(event.request, response.clone());
+        } catch {
+          // A full cache must not discard a successfully downloaded application module.
+        }
+      }
       return response;
-    }),
+    })(),
   );
 });
