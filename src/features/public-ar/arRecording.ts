@@ -8,12 +8,10 @@ export type ArRecordingEngine = {
   readonly supported: boolean;
   readonly active: boolean;
   drawFrame(): void;
-  start(): void;
+  start(): Promise<void>;
   stop(): Promise<ArRecording>;
   dispose(): void;
 };
-
-type CaptureStreamVideo = HTMLVideoElement & { captureStream?: () => MediaStream };
 
 export function preferredRecordingMimeType(recorder = globalThis.MediaRecorder) {
   if (!recorder) return null;
@@ -30,19 +28,16 @@ export function preferredRecordingMimeType(recorder = globalThis.MediaRecorder) 
 export function recordingCanvasSize(viewportWidth: number, viewportHeight: number, pixelRatio = 1) {
   const safeWidth = Math.max(1, viewportWidth);
   const safeHeight = Math.max(1, viewportHeight);
-  const ratio = safeWidth / safeHeight;
-  if (ratio <= 1) {
-    const height = Math.min(1920, Math.max(720, Math.round(safeHeight * Math.min(pixelRatio, 2))));
-    return { width: Math.round(height * ratio), height };
-  }
-  const width = Math.min(1920, Math.max(720, Math.round(safeWidth * Math.min(pixelRatio, 2))));
-  return { width, height: Math.round(width / ratio) };
+  const longest = Math.max(safeWidth, safeHeight);
+  const scale = Math.min(1920, Math.max(720, longest * Math.min(pixelRatio, 2))) / longest;
+  const even = (value: number) => Math.max(2, 2 * Math.round((value * scale) / 2));
+  return { width: even(safeWidth), height: even(safeHeight) };
 }
 
 export function createArRecordingEngine(options: {
   cameraVideo: HTMLVideoElement;
   rendererCanvas: HTMLCanvasElement;
-  playbackVideo: HTMLVideoElement | (() => HTMLVideoElement);
+  playbackVideo: HTMLVideoElement;
 }): ArRecordingEngine {
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d", { alpha: false });
@@ -51,6 +46,7 @@ export function createArRecordingEngine(options: {
     context &&
     mimeType !== null &&
     typeof canvas.captureStream === "function" &&
+    typeof AudioContext === "function" &&
     typeof globalThis.MediaRecorder === "function",
   );
   let recorder: MediaRecorder | null = null;
@@ -58,11 +54,31 @@ export function createArRecordingEngine(options: {
   let chunks: Blob[] = [];
   let startedAt = 0;
 
-  const resize = () => {
-    if (canvas.width && canvas.height) return;
-    const size = recordingCanvasSize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
-    canvas.width = size.width;
-    canvas.height = size.height;
+  let audio: AudioContext | null = null;
+  let mix: MediaStreamAudioDestinationNode | null = null;
+  let disposed = false;
+  let starting = false;
+
+  // The recorder keeps one output size for the entire clip. Fit the live AR
+  // viewport inside it if the phone rotates while the recorder is running.
+  const paint = () => {
+    if (!context) return;
+    const stage = options.rendererCanvas;
+    const w = stage.clientWidth,
+      h = stage.clientHeight;
+    if (!w || !h) return;
+    const scale = Math.min(canvas.width / w, canvas.height / h);
+    context.fillStyle = "black";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.save();
+    try {
+      context.translate((canvas.width - w * scale) / 2, (canvas.height - h * scale) / 2);
+      context.scale(scale, scale);
+      drawVideoCover(context, options.cameraVideo, w, h);
+      context.drawImage(stage, 0, 0, w, h);
+    } finally {
+      context.restore();
+    }
   };
 
   return {
@@ -73,33 +89,55 @@ export function createArRecordingEngine(options: {
       return recorder?.state === "recording";
     },
     drawFrame() {
-      if (!context || recorder?.state !== "recording") return;
-      resize();
-      drawVideoCover(context, options.cameraVideo, canvas.width, canvas.height);
-      context.drawImage(options.rendererCanvas, 0, 0, canvas.width, canvas.height);
+      if (recorder?.state === "recording") paint();
     },
-    start() {
-      if (!supported || mimeType === null) {
+    async start() {
+      if (!supported || mimeType === null || disposed) {
         throw new DOMException("Screen recording unavailable", "NotSupportedError");
       }
-      if (recorder?.state === "recording") return;
-      resize();
-      chunks = [];
-      outputStream = canvas.captureStream(30);
-      const playbackVideo =
-        typeof options.playbackVideo === "function" ? options.playbackVideo() : options.playbackVideo;
-      const playbackStream = (playbackVideo as CaptureStreamVideo).captureStream?.();
-      for (const track of playbackStream?.getAudioTracks() ?? []) outputStream.addTrack(track);
-      recorder = new MediaRecorder(outputStream, {
-        ...(mimeType ? { mimeType } : {}),
-        videoBitsPerSecond: 8_000_000,
-        audioBitsPerSecond: 192_000,
-      });
-      recorder.ondataavailable = (event) => {
-        if (event.data.size) chunks.push(event.data);
-      };
-      startedAt = performance.now();
-      recorder.start(500);
+      if (recorder || starting) throw new DOMException("Recording already active", "InvalidStateError");
+      starting = true;
+      try {
+        if (!audio) {
+          audio = new AudioContext();
+          mix = audio.createMediaStreamDestination();
+          const source = audio.createMediaElementSource(options.playbackVideo);
+          source.connect(audio.destination);
+          source.connect(mix);
+        }
+        await audio.resume();
+        if (disposed || audio.state !== "running" || !mix) throw new Error("Recording audio unavailable");
+        const size = recordingCanvasSize(
+          options.rendererCanvas.clientWidth,
+          options.rendererCanvas.clientHeight,
+          window.devicePixelRatio || 1,
+        );
+        canvas.width = size.width;
+        canvas.height = size.height;
+        paint();
+        chunks = [];
+        outputStream = canvas.captureStream(30);
+        const track = mix.stream.getAudioTracks()[0];
+        if (!track || track.readyState !== "live") throw new Error("Recording audio unavailable");
+        outputStream.addTrack(track.clone());
+        recorder = new MediaRecorder(outputStream, {
+          ...(mimeType ? { mimeType } : {}),
+          videoBitsPerSecond: 8_000_000,
+          audioBitsPerSecond: 192_000,
+        });
+        recorder.ondataavailable = (event) => {
+          if (event.data.size) chunks.push(event.data);
+        };
+        startedAt = performance.now();
+        recorder.start(500);
+      } catch (error) {
+        outputStream?.getTracks().forEach((track) => track.stop());
+        outputStream = null;
+        recorder = null;
+        throw error;
+      } finally {
+        starting = false;
+      }
     },
     stop() {
       if (!recorder || recorder.state !== "recording") {
@@ -122,6 +160,9 @@ export function createArRecordingEngine(options: {
       });
     },
     dispose() {
+      disposed = true;
+      mix?.stream.getTracks().forEach((track) => track.stop());
+      if (audio) void audio.close().catch(() => undefined);
       if (recorder?.state === "recording") recorder.stop();
       outputStream?.getTracks().forEach((track) => track.stop());
       outputStream = null;

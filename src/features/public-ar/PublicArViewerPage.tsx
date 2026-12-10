@@ -384,7 +384,11 @@ export function PublicArViewerRoute() {
         return;
       }
       try {
-        session.startRecording();
+        session.setMuted(false);
+        setMuted(false);
+        setAutoplayBlocked(false);
+        await session.startRecording();
+        if (sessionRef.current !== session) return;
         setPendingRecording(null);
         setRecordingSeconds(0);
         setRecording(true);

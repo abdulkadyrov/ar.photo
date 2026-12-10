@@ -17,5 +17,9 @@ describe("AR screen recording", () => {
 
     expect(preferredRecordingMimeType(recorder)).toBe("video/webm;codecs=vp8,opus");
     expect(recordingCanvasSize(390, 844, 3)).toEqual({ width: 780, height: 1688 });
+    expect(recordingCanvasSize(844, 390, 3)).toEqual({ width: 1688, height: 780 });
+    const oddViewport = recordingCanvasSize(319, 701, 3);
+    expect(oddViewport.width % 2).toBe(0);
+    expect(oddViewport.height % 2).toBe(0);
   });
 });

@@ -167,7 +167,7 @@ export type PublicArSession = {
   readonly diagnostics?: ArDiagnosticsEngine | null;
   setMuted(muted: boolean): void;
   togglePlayback(): Promise<boolean>;
-  startRecording(): void;
+  startRecording(): Promise<void>;
   stopRecording(): Promise<ArRecording>;
   stop(): void;
 };
@@ -463,7 +463,7 @@ export async function startPublicMindAr(options: {
       recordingEngine = createArRecordingEngine({
         cameraVideo: mindar.video,
         rendererCanvas: renderer.domElement,
-        playbackVideo: () => runtimes[activeTargetIndex].video,
+        playbackVideo: video,
       });
     }
     if (options.diagnostics && mindar.video) {
@@ -551,8 +551,9 @@ export async function startPublicMindAr(options: {
       video.pause();
       return false;
     },
-    startRecording() {
-      recordingEngine?.start();
+    async startRecording() {
+      if (!recordingEngine) throw new DOMException("Recording unavailable", "NotSupportedError");
+      await recordingEngine.start();
     },
     stopRecording() {
       if (!recordingEngine) {
