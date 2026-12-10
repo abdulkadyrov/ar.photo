@@ -311,6 +311,7 @@ export function PublicArViewerRoute() {
     const cached = cachedVideoRef.current;
     cachedVideoRef.current = null;
     const session = await startPublicMindAr({
+      returningPostcard: Boolean(cachedProject),
       cachedSingleVideo: cached?.path === stableAssetPath(manifest.assets.videoUrl) ? cached.data : undefined,
       diagnostics: diagnosticMode,
       onDiagnosticState: setDiagnosticState,

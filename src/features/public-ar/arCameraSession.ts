@@ -157,9 +157,17 @@ async function requestStableRearCamera(constraints: MediaStreamConstraints, sign
         ? await devices.enumerateDevices().catch(() => [])
         : [];
     const primary = primaryRearCamera(available);
-    const stream = await acquire(
-      primary ? { ...constraints, video: { ...video, deviceId: { ideal: primary.deviceId } } } : constraints,
-    );
+    const stream = primary
+      ? await acquire({ ...constraints, video: { ...video, deviceId: { exact: primary.deviceId } } }).catch(
+          (error: unknown) => {
+            // An enumerated device can be unplugged before acquisition. Only
+            // retry a failed selection; never release or switch a live camera.
+            if (!(error instanceof DOMException) || !["NotFoundError", "OverconstrainedError"].includes(error.name))
+              throw error;
+            return acquire(constraints);
+          },
+        )
+      : await acquire(constraints);
     const track = stream.getVideoTracks?.()[0];
     const capabilities = track?.getCapabilities?.() as
       | (MediaTrackCapabilities & {

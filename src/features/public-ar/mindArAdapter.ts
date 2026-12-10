@@ -197,6 +197,7 @@ export async function startPublicMindAr(options: {
   playbackVideo?: HTMLVideoElement;
   playbackVideos?: HTMLVideoElement[];
   cachedSingleVideo?: Promise<Blob | undefined>;
+  returningPostcard?: boolean;
   cameraStream?: MediaStream;
   signal?: AbortSignal;
   trackingAssets?: Blob[];
@@ -249,6 +250,9 @@ export async function startPublicMindAr(options: {
         uiError: "no",
         maxTrack: 1,
         ...publicArTrackingConfig,
+        // A known single postcard still needs consecutive matching frames.
+        // Albums keep the longer confirmation window for competing targets.
+        ...(postcard && options.returningPostcard ? { warmupTolerance: 2 } : {}),
       }),
   );
   const lifetime = new AbortController();
@@ -258,7 +262,7 @@ export async function startPublicMindAr(options: {
   const readObservation = installPlanarObservations(
     mindar,
     lifetime.signal,
-    isIosWebKit(),
+    isIosWebKit() || Boolean(postcard && options.returningPostcard),
     (error) => lifetime.abort(error),
     postcard,
     options.opticalFlow ?? postcard,

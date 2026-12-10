@@ -20,6 +20,8 @@ export type CachedPublicArProject = {
   recognitionFingerprint?: string;
   targets: { trackingAsset: Blob; video?: Blob; poster?: Blob }[];
 };
+type ProjectIndex = Omit<CachedPublicArProject, "targets"> & { trackingKeys: string[] };
+type StoredBytes = { data: Uint8Array<ArrayBuffer>; type: string };
 export type MaterializedPublicArProject = { manifest: PublicArManifest; dispose(): void };
 
 export function refreshedPlaybackTarget(manifest: PublicArManifest, original: PublicArTarget) {
@@ -65,21 +67,48 @@ export async function loadCachedPublicArProject(
   publicSlug: string,
   manifest: PublicArManifest,
 ): Promise<CachedPublicArProject | null> {
-  const cached =
+  const saved =
     lastProject?.publicSlug === publicSlug
       ? lastProject
-      : await readValue<CachedPublicArProject>(CACHE_STORE, publicSlug);
+      : await readValue<CachedPublicArProject | ProjectIndex>(CACHE_STORE, publicSlug);
   if (
-    !cached ||
-    ![2, 3].includes(cached.version) ||
-    (cached.version === 3
-      ? cached.recognitionFingerprint !== recognitionFingerprint(manifest)
-      : cached.fingerprint !== publicArAssetFingerprint(manifest)) ||
-    !Array.isArray(cached.targets) ||
-    cached.targets.length !== publicArTargets(manifest).length ||
-    cached.targets.some((target) => !isUsableBlob(target.trackingAsset))
+    !saved ||
+    ![2, 3].includes(saved.version) ||
+    (saved.version === 3
+      ? saved.recognitionFingerprint !== recognitionFingerprint(manifest)
+      : saved.fingerprint !== publicArAssetFingerprint(manifest))
   )
     return null;
+
+  let cached: CachedPublicArProject;
+  if ("trackingKeys" in saved) {
+    const expected = publicArTargets(manifest).map((t) => stableAssetPath(t.assets.trackingAssetUrl));
+    if (
+      !Array.isArray(saved.trackingKeys) ||
+      saved.trackingKeys.length !== expected.length ||
+      saved.trackingKeys.some((k, i) => k !== expected[i])
+    )
+      return null;
+    const blobs = await Promise.all(expected.map(readStoredAsset));
+    const targets = blobs.flatMap((trackingAsset) => (trackingAsset ? [{ trackingAsset }] : []));
+    if (targets.length !== expected.length) return null;
+    cached = {
+      version: saved.version,
+      publicSlug,
+      fingerprint: saved.fingerprint,
+      savedAt: saved.savedAt,
+      recognitionFingerprint: saved.recognitionFingerprint,
+      targets,
+    };
+  } else {
+    if (
+      !Array.isArray(saved.targets) ||
+      saved.targets.length !== publicArTargets(manifest).length ||
+      saved.targets.some((t) => !isUsableBlob(t.trackingAsset))
+    )
+      return null;
+    cached = saved;
+  }
   lastProject = cached;
   return cached;
 }
@@ -135,7 +164,15 @@ export async function cachePublicArProject(
   lastProject = record;
   await writeValues([CACHE_STORE], (tx) => {
     const store = tx.objectStore(CACHE_STORE);
-    store.put(record, publicSlug);
+    const index: ProjectIndex = {
+      version: record.version,
+      fingerprint: record.fingerprint,
+      publicSlug,
+      savedAt: record.savedAt,
+      recognitionFingerprint: record.recognitionFingerprint,
+      trackingKeys: targets.map((t) => stableAssetPath(t.assets.trackingAssetUrl)),
+    };
+    store.put(index, publicSlug);
     const keys = store.getAllKeys();
     keys.onsuccess = () =>
       keys.result.forEach((key) => {
@@ -150,8 +187,15 @@ export async function cachePublicArProject(
 // still opens only its recognized target and never prefetches other clips.
 export async function readCachedPublicArVideo(url: string): Promise<Blob | undefined> {
   const key = stableAssetPath(url);
-  const blob = memoryAssets.get(key) ?? (await readValue<Blob>(ASSETS, key));
-  return blob && isUsableBlob(blob) ? blob : undefined;
+  return readStoredAsset(key);
+}
+
+async function readStoredAsset(key: string): Promise<Blob | undefined> {
+  const stored = memoryAssets.get(key) ?? (await readValue<Blob | StoredBytes>(ASSETS, key));
+  if (isUsableBlob(stored)) return stored;
+  if (stored && ArrayBuffer.isView(stored.data) && stored.data.byteLength > 0)
+    return new Blob([stored.data], { type: stored.type });
+  return undefined;
 }
 
 export async function loadPublicArVideo(
@@ -188,7 +232,7 @@ export function materializeCachedPublicArProject(
 
 async function cachedAsset(url: string, maxBytes: number, signal?: AbortSignal, onCacheUnavailable?: () => void) {
   const key = stableAssetPath(url);
-  const cached = memoryAssets.get(key) ?? (await readValue<Blob>(ASSETS, key));
+  const cached = await readStoredAsset(key);
   signal?.throwIfAborted();
   if (cached && isUsableBlob(cached) && cached.size <= maxBytes) {
     remember(key, cached);
@@ -271,17 +315,31 @@ async function saveAsset(key: string, blob: Blob) {
           bytes -= item.bytes;
         }
       }
+      let payload: Blob | StoredBytes = blob;
       const put = (remove: string[]) =>
         writeValues([ASSETS, METADATA], (tx) => {
           for (const victim of remove) {
             tx.objectStore(ASSETS).delete(victim);
             tx.objectStore(METADATA).delete(victim);
           }
-          tx.objectStore(ASSETS).put(blob, key);
+          tx.objectStore(ASSETS).put(payload, key);
           tx.objectStore(METADATA).put({ key, bytes: blob.size, lastUsed: Date.now() } satisfies AssetMetadata);
         });
       try {
-        await put(victims);
+        try {
+          await put(victims);
+        } catch (error) {
+          // WebKit private storage may accept binary buffers but reject Blob
+          // records. Limit transient copies on memory-constrained phones.
+          if (
+            !(error instanceof DOMException) ||
+            !["UnknownError", "DataCloneError"].includes(error.name) ||
+            blob.size > MEMORY_BYTES
+          )
+            throw error;
+          payload = { data: new Uint8Array(await blob.arrayBuffer()), type: blob.type };
+          await put(victims);
+        }
         return true;
       } catch (error) {
         if (!(error instanceof DOMException) || error.name !== "QuotaExceededError") return false;
@@ -385,8 +443,12 @@ async function writeValues(stores: string[], operation: (tx: IDBTransaction) => 
       const tx = db.transaction(stores, "readwrite");
       tx.oncomplete = () => resolve();
       tx.onabort = () => reject(tx.error ?? new DOMException("Device cache write aborted", "AbortError"));
-      tx.onerror = () => reject(tx.error);
-      operation(tx);
+      try {
+        operation(tx);
+      } catch (error) {
+        tx.abort();
+        reject(error);
+      }
     });
   } finally {
     db.close();

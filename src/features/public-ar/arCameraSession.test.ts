@@ -153,7 +153,7 @@ describe("physical rear camera selection", () => {
       });
       expect(selected).toBe(mainStream);
       expect(main.stop).not.toHaveBeenCalled();
-      expect(getUserMedia.mock.calls[0][0].video.deviceId).toEqual({ ideal: "main" });
+      expect(getUserMedia.mock.calls[0][0].video.deviceId).toEqual({ exact: "main" });
       expect(main.applyConstraints).toHaveBeenCalledWith({ advanced: [{ zoom: 1 }, { focusMode: "single-shot" }] });
       expect(video.srcObject).toBe(mainStream);
       await prepareArCamera({ video: readyVideo(), stream: selected, signal: lifetime.signal, constraints: {} });

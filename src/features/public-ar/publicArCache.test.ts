@@ -85,6 +85,29 @@ describe("public AR device cache", () => {
     expect(fetch).toHaveBeenCalledTimes(50);
     expect(fetch.mock.calls.every(([url]) => String(url).endsWith(".mind"))).toBe(true);
   });
+  it("reopens a postcard after a reload when IndexedDB accepts buffers but rejects Blob records", async () => {
+    const original = IDBObjectStore.prototype.put;
+    vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(function (this: IDBObjectStore, value, key) {
+      if (value instanceof NativeBlob) throw new DOMException("Cannot store Blob", "UnknownError");
+      return original.call(this, value, key);
+    });
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () => response());
+    const project = {
+      ...manifest,
+      assets: {
+        ...manifest.assets,
+        trackingAssetUrl: "https://cache.test/safari/photo.mind",
+        videoUrl: "https://cache.test/safari/clip.mp4",
+      },
+    };
+    await cachePublicArProject("safari", project, () => undefined);
+    await loadPublicArVideo(project.assets.videoUrl);
+    vi.resetModules();
+    const fresh = await import("./publicArCache");
+    expect((await fresh.loadCachedPublicArProject("safari", project))?.targets[0].trackingAsset.size).toBe(4);
+    expect((await fresh.readCachedPublicArVideo(project.assets.videoUrl))?.size).toBe(4);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
   it("restores an evicted in-memory video from IndexedDB without another download", async () => {
     const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () => response());
     for (const name of ["first", "second", "third", "fourth"])
