@@ -146,6 +146,14 @@ export async function cachePublicArProject(
   return record;
 }
 
+// Read a previously watched single video while the tracker starts. An album
+// still opens only its recognized target and never prefetches other clips.
+export async function readCachedPublicArVideo(url: string): Promise<Blob | undefined> {
+  const key = stableAssetPath(url);
+  const blob = memoryAssets.get(key) ?? (await readValue<Blob>(ASSETS, key));
+  return blob && isUsableBlob(blob) ? blob : undefined;
+}
+
 export async function loadPublicArVideo(
   url: string,
   signal?: AbortSignal,

@@ -16,8 +16,6 @@ import {
   Play,
   ScanLine,
   ShieldCheck,
-  Volume2,
-  VolumeX,
   ImageIcon,
   Smartphone,
   Info,
@@ -31,6 +29,8 @@ import { Button } from "../../shared/ui";
 import { saveArRecording, type ArRecording } from "./arRecording";
 import {
   cachePublicArProject,
+  readCachedPublicArVideo,
+  stableAssetPath,
   loadPublicArVideo,
   publicArAssetFingerprint,
   refreshedPlaybackTarget,
@@ -50,6 +50,7 @@ import {
   type PublicArSession,
   type PublicArTrackingState,
 } from "./mindArAdapter";
+import { loadTrackingRuntime } from "./trackingRuntime";
 import { takeScannedCamera } from "./scannedCamera";
 import { startQrCamera, stopMediaStream, waitForMatchingProjectQr } from "./qrProjectScanner";
 import { capabilityMessage, classifyViewerError, detectViewerCapabilities } from "./viewerCapabilities";
@@ -71,12 +72,12 @@ export function PublicArViewerRoute() {
   const [cachedProject, setCachedProject] = useState<CachedPublicArProject | null>(null);
   const [mode, setMode] = useState<ViewerMode>("loading");
   const [message, setMessage] = useState("");
-  const [muted, setMuted] = useState(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [openAttempt, setOpenAttempt] = useState(0);
   const [paused, setPaused] = useState(false);
   const [cacheUnavailable, setCacheUnavailable] = useState(false);
   const [videoState, setVideoState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const cachedVideoRef = useRef<{ path: string; data: Promise<Blob | undefined> } | null>(null);
   const latestManifestRef = useRef<PublicArManifest | null>(null);
   const [cacheStep, setCacheStep] = useState<1 | 2 | 3 | 4>(1);
   const [recording, setRecording] = useState(false);
@@ -125,6 +126,7 @@ export function PublicArViewerRoute() {
       setCachedProject(null);
       setMode("loading");
       setAutoplayBlocked(false);
+      if (!ordinaryVideo) void loadTrackingRuntime().catch(() => undefined);
       refreshManifest(controller.signal)
         .catch((error: unknown) => {
           if (!(error instanceof PublicManifestError) || error.code !== "unavailable" || controller.signal.aborted)
@@ -132,9 +134,16 @@ export function PublicArViewerRoute() {
           return refreshManifest(controller.signal);
         })
         .then(async (next) => {
+          if (controller.signal.aborted) return;
+          cachedVideoRef.current =
+            next.version === 1 && !ordinaryVideo
+              ? {
+                  path: stableAssetPath(next.assets.videoUrl),
+                  data: readCachedPublicArVideo(next.assets.videoUrl).catch(() => undefined),
+                }
+              : null;
           const cached = await loadCachedPublicArProject(publicSlug, next);
           if (controller.signal.aborted) return;
-          setMuted(false);
           setCachedProject(cached);
           telemetry.track("page_open");
           setMode(ordinaryVideo && next.fallbackEnabled ? "fallback" : "intro");
@@ -234,7 +243,7 @@ export function PublicArViewerRoute() {
     setCacheUnavailable(false);
     setRecordingNotice("");
     telemetry.track("camera_started");
-    const playbackVideos = createPublicArPlaybackVideos(manifest, muted);
+    const playbackVideos = createPublicArPlaybackVideos(manifest, false);
     preparedVideosRef.current = playbackVideos;
 
     try {
@@ -299,12 +308,15 @@ export function PublicArViewerRoute() {
     signal.throwIfAborted();
     sessionRef.current?.stop();
     sessionRef.current = null;
+    const cached = cachedVideoRef.current;
+    cachedVideoRef.current = null;
     const session = await startPublicMindAr({
+      cachedSingleVideo: cached?.path === stableAssetPath(manifest.assets.videoUrl) ? cached.data : undefined,
       diagnostics: diagnosticMode,
       onDiagnosticState: setDiagnosticState,
       container: containerRef.current,
       manifest,
-      muted,
+      muted: false,
       playbackVideos,
       cameraStream,
       signal,
@@ -342,6 +354,7 @@ export function PublicArViewerRoute() {
       onPlaybackEvent: (event, valueSeconds, errorCode) => {
         if (event === "playback_started") {
           setPaused(false);
+          setAutoplayBlocked(false);
         }
         telemetry.track(event, valueSeconds, errorCode);
       },
@@ -385,7 +398,6 @@ export function PublicArViewerRoute() {
       }
       try {
         session.setMuted(false);
-        setMuted(false);
         setAutoplayBlocked(false);
         await session.startRecording();
         if (sessionRef.current !== session) return;
@@ -574,32 +586,6 @@ export function PublicArViewerRoute() {
             </div>
           ) : null}
           <div className="ar-viewer-controls" aria-label="Управление AR-видео">
-            {!autoplayBlocked && (
-              <button
-                type="button"
-                disabled={mode === "starting"}
-                aria-pressed={!muted}
-                onClick={() => {
-                  sessionRef.current?.setMuted(!muted);
-                  setMuted(!muted);
-                }}
-              >
-                {muted ? <VolumeX size={18} /> : <Volume2 size={18} />} Звук
-              </button>
-            )}
-            {autoplayBlocked && (
-              <button
-                type="button"
-                disabled={mode !== "tracking"}
-                onClick={() => {
-                  sessionRef.current?.setMuted(false);
-                  setMuted(false);
-                  setAutoplayBlocked(false);
-                }}
-              >
-                <Volume2 size={18} /> Включить звук
-              </button>
-            )}
             <button
               type="button"
               disabled={mode !== "tracking" || videoState === "loading" || videoState === "idle"}
@@ -611,7 +597,13 @@ export function PublicArViewerRoute() {
               }}
             >
               {paused ? <Play size={18} /> : <Pause size={18} />}{" "}
-              {videoState === "error" ? "Повторить загрузку" : paused ? "Продолжить" : "Пауза"}
+              {videoState === "error"
+                ? "Повторить загрузку"
+                : autoplayBlocked
+                  ? "Воспроизвести"
+                  : paused
+                    ? "Продолжить"
+                    : "Пауза"}
             </button>
             {typeof document.documentElement.requestFullscreen === "function" ? (
               <button

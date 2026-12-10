@@ -13,9 +13,9 @@ export function createAlbumVideoPlayback(options: {
   visible(index: number): boolean;
   onReady(index: number): void;
   onState(state: AlbumVideoState): void;
+  cachedSingleVideo?: Promise<Blob | undefined>;
   lossPauseDelayMs?: number;
   onAutoplayBlocked?(): void;
-  mutedAutoplayFallback?: boolean;
 }) {
   const { video, targets } = options;
   const hot = new Map<number, { url: string; bytes: number }>();
@@ -49,14 +49,21 @@ export function createAlbumVideoPlayback(options: {
           !options.visible(index)
         )
           return;
-        if (options.mutedAutoplayFallback && !video.muted) {
-          video.muted = true;
-          video.defaultMuted = true;
-          void video.play().catch(() => undefined);
-        }
         options.onAutoplayBlocked?.();
       });
   };
+  if (targets.length === 1 && options.cachedSingleVideo) {
+    void options.cachedSingleVideo
+      .then((blob) => {
+        if (!blob || disposed || selected !== -1) return;
+        const url = URL.createObjectURL(blob);
+        hot.set(0, { url, bytes: blob.size });
+        video.preload = "auto";
+        video.src = url;
+        video.load();
+      })
+      .catch(() => undefined);
+  }
   const setSource = async (index: number, entry: { url: string; bytes: number }, signal: AbortSignal) => {
     hot.delete(index);
     hot.set(index, entry);
@@ -71,10 +78,15 @@ export function createAlbumVideoPlayback(options: {
     }
     video.loop = targets[index].behavior.loop;
     video.preload = "auto";
-    const ready = waitForVideoData(video, signal);
-    video.src = entry.url;
-    video.load();
-    await ready;
+    const reuse = video.src === entry.url && !video.error;
+    if (!reuse || video.readyState < 2 || video.videoWidth === 0) {
+      const ready = waitForVideoData(video, signal);
+      if (!reuse) {
+        video.src = entry.url;
+        video.load();
+      }
+      await ready;
+    }
     signal.throwIfAborted();
     const position = positions.get(index) ?? 0;
     if (position > 0 && Number.isFinite(video.duration) && position < video.duration) video.currentTime = position;

@@ -14,7 +14,7 @@ const target: PublicArTarget = {
     posterUrl: "https://album.test/poster.webp",
   },
 };
-function fixture(count = 50, lossPauseDelayMs?: number, mutedAutoplayFallback = false) {
+function fixture(count = 50, lossPauseDelayMs?: number, cachedSingleVideo?: Promise<Blob | undefined>) {
   const video = document.createElement("video");
   let paused = true,
     ready = 0;
@@ -58,8 +58,8 @@ function fixture(count = 50, lossPauseDelayMs?: number, mutedAutoplayFallback = 
     visible: () => visible,
     onReady,
     onState,
+    cachedSingleVideo,
     lossPauseDelayMs,
-    mutedAutoplayFallback,
     onAutoplayBlocked,
   });
   return {
@@ -183,21 +183,25 @@ describe("lazy album playback", () => {
       vi.useRealTimers();
     }
   });
+  it("decodes a cached postcard while tracking starts and plays it with sound only after recognition", async () => {
+    const f = fixture(1, undefined, Promise.resolve(new Blob(["cached"])));
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
+    expect(f.video.src).toMatch(/^blob:/);
+    expect(f.play).not.toHaveBeenCalled();
+    await f.player.select(0);
+    expect(f.load).not.toHaveBeenCalled();
+    expect(f.video.load).toHaveBeenCalledOnce();
+    expect(f.play).toHaveBeenCalledOnce();
+    expect(f.video.muted).toBe(false);
+    f.player.dispose();
+  });
   it("reports when the browser requires a gesture for audio", async () => {
     const f = fixture(1);
     f.play.mockRejectedValueOnce(new DOMException("Autoplay blocked", "NotAllowedError"));
     await f.player.select(0);
     expect(f.onAutoplayBlocked).toHaveBeenCalledOnce();
-    f.player.dispose();
-  });
-  it("starts a postcard silently when sound autoplay is blocked", async () => {
-    const f = fixture(1, undefined, true);
-    f.play.mockRejectedValueOnce(new DOMException("Autoplay blocked", "NotAllowedError"));
-    await f.player.select(0);
-    expect(f.video.muted).toBe(true);
-    expect(f.video.paused).toBe(false);
-    expect(f.play).toHaveBeenCalledTimes(2);
-    expect(f.onAutoplayBlocked).toHaveBeenCalledOnce();
+    expect(f.video.muted).toBe(false);
+    expect(f.play).toHaveBeenCalledOnce();
     f.player.dispose();
   });
   it("does not assign the previous video's position to a failed new target", async () => {

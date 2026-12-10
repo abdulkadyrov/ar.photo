@@ -102,7 +102,7 @@ test("a scanned project keeps the live track and starts with sound enabled", asy
   await page.goto("./camera");
   await expect(page).toHaveURL(/\/ar\/example$/);
   await expect(page.locator("main.ar-viewer")).toHaveAttribute("data-mode", "searching", { timeout: 35_000 });
-  await expect(page.getByRole("button", { name: "Звук", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Звук", exact: true })).toHaveCount(0);
   const capture = await page.evaluate(() => {
     const { requests, stream } = (window as unknown as { cameraTest: { requests: number; stream: MediaStream } })
       .cameraTest;

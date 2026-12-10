@@ -1,3 +1,4 @@
+import { loadTrackingRuntime } from "./trackingRuntime";
 import { createArDiagnostics, type ArDiagnosticsEngine, type ArDiagnosticState } from "./arDiagnostics";
 import type * as ThreeModule from "three";
 import {
@@ -195,6 +196,7 @@ export async function startPublicMindAr(options: {
   muted: boolean;
   playbackVideo?: HTMLVideoElement;
   playbackVideos?: HTMLVideoElement[];
+  cachedSingleVideo?: Promise<Blob | undefined>;
   cameraStream?: MediaStream;
   signal?: AbortSignal;
   trackingAssets?: Blob[];
@@ -215,9 +217,8 @@ export async function startPublicMindAr(options: {
   const video = videos[0];
   configurePlaybackVideo(video, targets[0], options.muted);
 
-  const [{ MindARThree }, THREE, trackingAssets] = await Promise.all([
-    import("mind-ar/dist/mindar-image-three.prod.js"),
-    import("three"),
+  const [[{ MindARThree }, THREE], trackingAssets] = await Promise.all([
+    loadTrackingRuntime(),
     options.trackingAssets
       ? Promise.resolve(options.trackingAssets)
       : Promise.all(targets.map((target) => fetchTrackingAsset(target.assets.trackingAssetUrl, options.signal))),
@@ -396,8 +397,8 @@ export async function startPublicMindAr(options: {
     targets,
     load: options.loadVideo ?? ((index, signal) => loadPublicArVideo(targets[index].assets.videoUrl, signal)),
     visible: (index) => targetVisible && activeTargetIndex === index,
+    cachedSingleVideo: options.cachedSingleVideo,
     lossPauseDelayMs: postcard ? 650 : undefined,
-    mutedAutoplayFallback: true,
     onAutoplayBlocked: options.onAutoplayBlocked,
     onReady(index) {
       if (index !== activeTargetIndex || !targetVisible) return;
@@ -593,18 +594,6 @@ export function createPublicArPlaybackVideos(manifest: PublicArManifest, muted: 
 function createPlaybackVideo(target: PublicArTarget, muted: boolean) {
   const video = document.createElement("video");
   configurePlaybackVideo(video, target, muted);
-  // This function is called directly from the camera permission gesture. A
-  // play/pause on the final media element preserves Safari's audio grant while
-  // QR pairing and asset caching continue asynchronously.
-  if (!muted) {
-    void video
-      .play()
-      .then(() => {
-        video.pause();
-        video.currentTime = 0;
-      })
-      .catch(() => undefined);
-  }
   return video;
 }
 

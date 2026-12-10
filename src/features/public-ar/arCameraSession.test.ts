@@ -127,7 +127,7 @@ describe("physical rear camera selection", () => {
     const main = {
       stop: vi.fn(),
       getSettings: () => ({ deviceId: "main" }),
-      getCapabilities: () => ({ zoom: { min: 1, max: 5 } }),
+      getCapabilities: () => ({ zoom: { min: 1, max: 5 }, focusMode: ["single-shot", "continuous"] }),
       applyConstraints: vi.fn().mockResolvedValue(undefined),
     };
     const stream = (track: unknown) =>
@@ -154,10 +154,11 @@ describe("physical rear camera selection", () => {
       expect(selected).toBe(mainStream);
       expect(main.stop).not.toHaveBeenCalled();
       expect(getUserMedia.mock.calls[0][0].video.deviceId).toEqual({ ideal: "main" });
-      expect(main.applyConstraints).toHaveBeenCalledWith({ advanced: [{ zoom: 1 }] });
+      expect(main.applyConstraints).toHaveBeenCalledWith({ advanced: [{ zoom: 1 }, { focusMode: "single-shot" }] });
       expect(video.srcObject).toBe(mainStream);
       await prepareArCamera({ video: readyVideo(), stream: selected, signal: lifetime.signal, constraints: {} });
       expect(getUserMedia).toHaveBeenCalledTimes(1);
+      expect(main.applyConstraints).toHaveBeenCalledOnce();
       lifetime.abort();
     } finally {
       vi.unstubAllGlobals();

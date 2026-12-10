@@ -164,12 +164,21 @@ async function requestStableRearCamera(constraints: MediaStreamConstraints, sign
     const capabilities = track?.getCapabilities?.() as
       | (MediaTrackCapabilities & {
           zoom?: { min: number; max: number };
+          focusMode?: string[];
         })
       | undefined;
+    const stableSettings: MediaTrackConstraintSet[] = [];
     if (capabilities?.zoom && capabilities.zoom.min <= 1 && capabilities.zoom.max >= 1) {
-      // This is a one-time capture setting, not a render-loop adjustment.
-      await track?.applyConstraints({ advanced: [{ zoom: 1 } as MediaTrackConstraintSet] }).catch(() => undefined);
+      stableSettings.push({ zoom: 1 } as MediaTrackConstraintSet);
     }
+    const focus = capabilities?.focusMode;
+    if (focus?.includes("single-shot")) {
+      stableSettings.push({ focusMode: "single-shot" } as MediaTrackConstraintSet);
+    } else if (focus?.includes("manual")) {
+      const settings = track?.getSettings() as MediaTrackSettings & { focusDistance?: number };
+      stableSettings.push({ focusMode: "manual", focusDistance: settings?.focusDistance } as MediaTrackConstraintSet);
+    }
+    if (stableSettings.length) await track?.applyConstraints({ advanced: stableSettings }).catch(() => undefined);
     signal.throwIfAborted();
     return stream;
   } catch (error) {

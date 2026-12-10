@@ -1,3 +1,4 @@
+import { parseDiagnosticQr } from "./diagnosticQr";
 import jsQR from "jsqr";
 import { abortable, prepareArCamera } from "./arCameraSession";
 
@@ -41,8 +42,8 @@ export async function startQrCamera(video: HTMLVideoElement, signal?: AbortSigna
           audio: false,
           video: {
             facingMode: { ideal: "environment" },
-            width: { ideal: 1280, max: 1920 },
-            height: { ideal: 720, max: 1080 },
+            width: { ideal: 1920, max: 1920 },
+            height: { ideal: 1080, max: 1080 },
             frameRate: { ideal: 30, max: 30 },
           },
         },
@@ -85,8 +86,10 @@ export function waitForPublicProjectQr(
   return waitForQr(video, {
     signal: options.signal,
     accept: (value) => {
-      const publicSlug = publicSlugFromQr(value);
-      return publicSlug ? { publicSlug, value } : null;
+      const card = parseDiagnosticQr(value, window.location.origin, import.meta.env.BASE_URL);
+      if (card?.kind === "card") return card;
+      const id = publicSlugFromQr(value);
+      return id ? { kind: "ar" as const, id } : null;
     },
     onRejected: options.onInvalid,
   });
@@ -105,6 +108,8 @@ export function waitForQr<T>(
     }
     let animationFrame = 0;
     let lastScan = 0;
+    let lastDetailedScan = 0;
+    let detailPass = 0;
     let settled = false;
 
     const finish = (error?: unknown, value?: T) => {
@@ -130,11 +135,25 @@ export function waitForQr<T>(
       const sourceWidth = video.videoWidth;
       const sourceHeight = video.videoHeight;
       if (!sourceWidth || !sourceHeight) return;
-      const scale = Math.min(1, MAX_SCAN_WIDTH / sourceWidth);
+      // Periodically retain finer print detail and boost contrast for small
+      // QR labels. Most frames use the cheaper preview resolution.
+      const detailed = time - lastDetailedScan >= 650;
+      if (detailed) lastDetailedScan = time;
+      const scale = Math.min(
+        1,
+        (detailed ? 1920 : MAX_SCAN_WIDTH) / Math.max(sourceWidth, detailed ? sourceHeight : 0),
+      );
       canvas.width = Math.max(1, Math.round(sourceWidth * scale));
       canvas.height = Math.max(1, Math.round(sourceHeight * scale));
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
       const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+      if (detailed) {
+        const threshold = [96, 128, 160][detailPass++ % 3];
+        for (let i = 0; i < pixels.data.length; i += 4) {
+          const value = pixels.data[i] > threshold ? 255 : 0;
+          pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = value;
+        }
+      }
       const result = jsQR(pixels.data, pixels.width, pixels.height, { inversionAttempts: "attemptBoth" });
       if (!result?.data) return;
       const accepted = options.accept(result.data);
