@@ -275,6 +275,26 @@ export function PublicArViewerRoute() {
         });
         setMessage("");
       }
+      // Only after QR verification. Start the native range request alongside
+      // marker loading, never downloading the other photographs in an album.
+      if (manifest.version === 1) {
+        const video = playbackVideos[0];
+        const url = manifest.assets.videoUrl;
+        const cached = cachedVideoRef.current;
+        const local = cached?.path === stableAssetPath(url) ? cached.data : Promise.resolve(undefined);
+        void local.then((blob) => {
+          if (
+            blob ||
+            controller.signal.aborted ||
+            preparedVideosRef.current !== playbackVideos ||
+            video.hasAttribute("src")
+          )
+            return;
+          video.preload = "auto";
+          video.src = url;
+          video.load();
+        });
+      }
       if (!project) {
         setMode("caching");
         project = await cachePublicArProject(publicSlug, manifest, setCacheStep, controller.signal);
@@ -312,6 +332,7 @@ export function PublicArViewerRoute() {
     cachedVideoRef.current = null;
     const session = await startPublicMindAr({
       returningPostcard: Boolean(cachedProject),
+      streamSingleVideo: manifest.version === 1,
       cachedSingleVideo: cached?.path === stableAssetPath(manifest.assets.videoUrl) ? cached.data : undefined,
       diagnostics: diagnosticMode,
       onDiagnosticState: setDiagnosticState,
@@ -530,7 +551,11 @@ export function PublicArViewerRoute() {
               <div className="ar-pairing-card">
                 <ScanLine size={23} />
                 <h1>Наведите камеру на QR-код</h1>
-                <p>Просмотренные видео сохранятся на устройстве</p>
+                <p>
+                  {manifest.version === 1
+                    ? "Затем наведите камеру на фотографию"
+                    : "Просмотренные видео сохранятся на устройстве"}
+                </p>
                 {message ? <span className="ar-pairing-warning">{message}</span> : null}
               </div>
             </>

@@ -11,7 +11,13 @@ import {
 import { videoMilestones, type PublicArAnalyticsEvent } from "./telemetry";
 import { createArRecordingEngine, type ArRecording, type ArRecordingEngine } from "./arRecording";
 import { createPlanarAnchor, installPlanarObservations } from "./planarTrackingBridge";
-import { abortable, constructWithManagedResize, prepareArCamera, stopCameraStream } from "./arCameraSession";
+import {
+  publicArCameraConstraints,
+  abortable,
+  constructWithManagedResize,
+  prepareArCamera,
+  stopCameraStream,
+} from "./arCameraSession";
 import { createAlbumVideoPlayback, type AlbumVideoState } from "./albumVideoPlayback";
 import { loadPublicArVideo } from "./publicArCache";
 
@@ -24,12 +30,6 @@ export const publicArTrackingConfig = Object.freeze({
   filterBeta: 0,
   warmupTolerance: 7,
   missTolerance: 10,
-});
-
-export const publicArCameraConstraints = Object.freeze({
-  width: { ideal: 1280, max: 1280 },
-  height: { ideal: 720, max: 720 },
-  frameRate: { ideal: 30, max: 30 },
 });
 
 export const PUBLIC_AR_START_TIMEOUT_MS = 45_000;
@@ -196,6 +196,7 @@ export async function startPublicMindAr(options: {
   muted: boolean;
   playbackVideo?: HTMLVideoElement;
   playbackVideos?: HTMLVideoElement[];
+  streamSingleVideo?: boolean;
   cachedSingleVideo?: Promise<Blob | undefined>;
   returningPostcard?: boolean;
   cameraStream?: MediaStream;
@@ -312,7 +313,8 @@ export async function startPublicMindAr(options: {
   observer.observe(container);
   window.addEventListener("resize", resize);
   window.visualViewport?.addEventListener("resize", resize);
-  renderer.setPixelRatio?.(Math.min(window.devicePixelRatio || 1, postcard && isIosWebKit() ? 1 : 2));
+  const mobile = isIosWebKit() || /Android/i.test(navigator.userAgent);
+  renderer.setPixelRatio?.(Math.min(window.devicePixelRatio || 1, mobile ? 1 : 2));
   renderer.setClearColor(0x000000, 0);
   let stopped = false;
   let activeTargetIndex = 0;
@@ -401,6 +403,7 @@ export async function startPublicMindAr(options: {
     targets,
     load: options.loadVideo ?? ((index, signal) => loadPublicArVideo(targets[index].assets.videoUrl, signal)),
     visible: (index) => targetVisible && activeTargetIndex === index,
+    streamSingleVideo: options.streamSingleVideo,
     cachedSingleVideo: options.cachedSingleVideo,
     lossPauseDelayMs: postcard ? 650 : undefined,
     onAutoplayBlocked: options.onAutoplayBlocked,
@@ -486,11 +489,18 @@ export async function startPublicMindAr(options: {
         },
       });
     }
+    // Camera and processed video are capped at 30 fps. Avoid redrawing the
+    // same frame four times on 120 Hz phones. Carry the fractional remainder.
+    let nextRender = 0;
     renderer.setAnimationLoop(() => {
+      const now = performance.now();
+      if (mobile) {
+        if (now + 1 < nextRender) return;
+        nextRender = Math.max(nextRender + 1000 / 30, now + 1000 / 30 - 5);
+      }
       runtimes.forEach((runtime) => runtime.updatePose());
       renderer.render(scene, camera);
       recordingEngine?.drawFrame();
-      const now = performance.now();
       if (diagnostics?.active && now - lastDiagnosticFrame >= 70) {
         lastDiagnosticFrame = now;
         const observation = readObservation(activeTargetIndex);
@@ -608,12 +618,10 @@ function configurePlaybackVideo(video: HTMLVideoElement, target: PublicArTarget,
   video.toggleAttribute("muted", muted);
   video.autoplay = false;
   video.playsInline = true;
-  video.preload = "none";
-  video.crossOrigin = "anonymous";
+  if (!video.hasAttribute("src")) video.preload = "none";
+  if (video.crossOrigin !== "anonymous") video.crossOrigin = "anonymous";
   video.disablePictureInPicture = true;
   video.setAttribute("webkit-playsinline", "");
-  // A signed network URL is deliberately never assigned here. The recognized
-  // target receives a cached object URL from the single album player.
 }
 
 function stopMindAr(mindar: {

@@ -13,6 +13,7 @@ export function createAlbumVideoPlayback(options: {
   visible(index: number): boolean;
   onReady(index: number): void;
   onState(state: AlbumVideoState): void;
+  streamSingleVideo?: boolean;
   cachedSingleVideo?: Promise<Blob | undefined>;
   lossPauseDelayMs?: number;
   onAutoplayBlocked?(): void;
@@ -33,6 +34,7 @@ export function createAlbumVideoPlayback(options: {
     options.onState(next);
   };
   const failed = () => {
+    if (state === "loading") return; // waitForVideoData handles startup errors
     if (!disposed && selected >= 0) change("error");
   };
   video.addEventListener("error", failed);
@@ -65,15 +67,17 @@ export function createAlbumVideoPlayback(options: {
       .catch(() => undefined);
   }
   const setSource = async (index: number, entry: { url: string; bytes: number }, signal: AbortSignal) => {
-    hot.delete(index);
-    hot.set(index, entry);
-    let bytes = [...hot.values()].reduce((sum, value) => sum + value.bytes, 0);
-    for (const [key, value] of hot) {
-      if (hot.size <= 2 && bytes <= HOT_VIDEO_BYTES) break;
-      if (key !== index) {
-        URL.revokeObjectURL(value.url);
-        hot.delete(key);
-        bytes -= value.bytes;
+    if (entry.bytes > 0) {
+      hot.delete(index);
+      hot.set(index, entry);
+      let bytes = [...hot.values()].reduce((sum, value) => sum + value.bytes, 0);
+      for (const [key, value] of hot) {
+        if (hot.size <= 2 && bytes <= HOT_VIDEO_BYTES) break;
+        if (key !== index) {
+          URL.revokeObjectURL(value.url);
+          hot.delete(key);
+          bytes -= value.bytes;
+        }
       }
     }
     video.loop = targets[index].behavior.loop;
@@ -112,9 +116,31 @@ export function createAlbumVideoPlayback(options: {
       requestController.abort(new DOMException("Video loading timed out", "TimeoutError"));
     }, 120_000);
     video.pause();
+    const stateBeforeSelect = state;
     change("loading");
     try {
       let entry = hot.get(index);
+      if (
+        !entry &&
+        options.streamSingleVideo &&
+        targets.length === 1 &&
+        stateBeforeSelect !== "error" &&
+        !video.error
+      ) {
+        // Fast-start MP4 can play from the first range. If the signed URL
+        // expired or this browser cannot stream, use the refreshable loader.
+        try {
+          await setSource(index, { url: targets[index].assets.videoUrl, bytes: 0 }, signal);
+          signal.throwIfAborted();
+          loadedIndex = index;
+          announce(index);
+          return;
+        } catch {
+          signal.throwIfAborted();
+          video.removeAttribute("src");
+          video.load();
+        }
+      }
       if (!entry) {
         const blob = await abortable(options.load(index, signal), signal);
         signal.throwIfAborted();

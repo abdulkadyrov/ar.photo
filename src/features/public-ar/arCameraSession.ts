@@ -1,3 +1,9 @@
+export const publicArCameraConstraints = Object.freeze({
+  width: { ideal: 1280, max: 1280 },
+  height: { ideal: 720, max: 720 },
+  frameRate: { ideal: 30, max: 30 },
+});
+
 export function stopCameraStream(stream?: MediaStream | null) {
   stream?.getTracks().forEach((track) => track.stop());
 }

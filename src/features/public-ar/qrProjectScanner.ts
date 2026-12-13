@@ -1,6 +1,6 @@
 import { parseDiagnosticQr } from "./diagnosticQr";
 import jsQR from "jsqr";
-import { abortable, prepareArCamera } from "./arCameraSession";
+import { publicArCameraConstraints, abortable, prepareArCamera } from "./arCameraSession";
 
 const SCAN_INTERVAL_MS = 120;
 const MAX_SCAN_WIDTH = 720;
@@ -42,9 +42,7 @@ export async function startQrCamera(video: HTMLVideoElement, signal?: AbortSigna
           audio: false,
           video: {
             facingMode: { ideal: "environment" },
-            width: { ideal: 1920, max: 1920 },
-            height: { ideal: 1080, max: 1080 },
-            frameRate: { ideal: 30, max: 30 },
+            ...publicArCameraConstraints,
           },
         },
       });

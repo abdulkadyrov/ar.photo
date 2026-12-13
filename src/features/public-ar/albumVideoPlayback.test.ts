@@ -14,7 +14,12 @@ const target: PublicArTarget = {
     posterUrl: "https://album.test/poster.webp",
   },
 };
-function fixture(count = 50, lossPauseDelayMs?: number, cachedSingleVideo?: Promise<Blob | undefined>) {
+function fixture(
+  count = 50,
+  lossPauseDelayMs?: number,
+  cachedSingleVideo?: Promise<Blob | undefined>,
+  streamSingleVideo = false,
+) {
   const video = document.createElement("video");
   let paused = true,
     ready = 0;
@@ -59,6 +64,7 @@ function fixture(count = 50, lossPauseDelayMs?: number, cachedSingleVideo?: Prom
     onReady,
     onState,
     cachedSingleVideo,
+    streamSingleVideo,
     lossPauseDelayMs,
     onAutoplayBlocked,
   });
@@ -184,7 +190,7 @@ describe("lazy album playback", () => {
     }
   });
   it("decodes a cached postcard while tracking starts and plays it with sound only after recognition", async () => {
-    const f = fixture(1, undefined, Promise.resolve(new Blob(["cached"])));
+    const f = fixture(1, undefined, Promise.resolve(new Blob(["cached"])), true);
     await new Promise<void>((resolve) => queueMicrotask(resolve));
     expect(f.video.src).toMatch(/^blob:/);
     expect(f.play).not.toHaveBeenCalled();
@@ -193,6 +199,36 @@ describe("lazy album playback", () => {
     expect(f.video.load).toHaveBeenCalledOnce();
     expect(f.play).toHaveBeenCalledOnce();
     expect(f.video.muted).toBe(false);
+    f.player.dispose();
+  });
+  it("uses a primed MP4 without restarting the request or downloading a second copy", async () => {
+    const f = fixture(1, undefined, Promise.resolve(undefined), true);
+    f.video.src = target.assets.videoUrl;
+    f.video.load();
+    await Promise.resolve();
+    expect(f.play).not.toHaveBeenCalled();
+    await f.player.select(0);
+    expect(f.player.state).toBe("ready");
+    expect(f.play).toHaveBeenCalledOnce();
+    expect(f.video.load).toHaveBeenCalledOnce();
+    expect(f.load).not.toHaveBeenCalled();
+    f.player.dispose();
+    expect(f.revoke).not.toHaveBeenCalled();
+  });
+  it("falls back to the refreshable loader when streaming fails without showing an error", async () => {
+    const f = fixture(1, undefined, undefined, true);
+    vi.mocked(f.video.load).mockImplementationOnce(() => f.video.dispatchEvent(new Event("error")));
+    await f.player.select(0);
+    expect(f.load).toHaveBeenCalledOnce();
+    expect(f.video.src).toMatch(/^blob:/);
+    expect(f.onState.mock.calls).toEqual([["loading"], ["ready"]]);
+    f.player.dispose();
+  });
+  it("never streams an album before resolving its selected video", async () => {
+    const f = fixture(2, undefined, undefined, true);
+    await f.player.select(1);
+    expect(f.load).toHaveBeenCalledOnce();
+    expect(f.video.src).toMatch(/^blob:/);
     f.player.dispose();
   });
   it("reports when the browser requires a gesture for audio", async () => {
