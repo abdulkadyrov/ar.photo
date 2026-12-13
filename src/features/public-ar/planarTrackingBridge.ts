@@ -23,6 +23,7 @@ type Controller = {
   addImageTargets(url: string): Promise<unknown>;
   addImageTargetsFromBuffer(buffer: ArrayBuffer): unknown;
   dummyRun(input: HTMLVideoElement): unknown;
+  _trackAndUpdate?: (input: unknown, pose: unknown, index: number) => Promise<unknown>;
   _workerMatch?: (points: FeaturePoint[], indices: number[]) => Promise<unknown>;
   inputLoader?: { loadInput(input: HTMLVideoElement): object };
   tracker?: { track(input: unknown, pose: unknown, index: number): { worldCoords: Point2[]; screenCoords: Point2[] } };
@@ -46,6 +47,7 @@ export function installPlanarObservations(
   onError?: (error: unknown) => void,
   allowPartial = false,
   hybridFlow = false,
+  playingOnAndroid?: () => boolean,
 ) {
   let controller: Controller | undefined;
   const observations = new Map<number, PlanarObservation>();
@@ -54,6 +56,21 @@ export function installPlanarObservations(
     get: () => controller,
     set(next: Controller) {
       controller = next;
+      // MindAR starts another GPU pass on each display refresh, including
+      // duplicate camera frames on 90/120 Hz screens. Yield after a successful
+      // pose solve while the decoder is active. Slow solves use up that budget.
+      if (playingOnAndroid && next._trackAndUpdate) {
+        const solve = next._trackAndUpdate.bind(next);
+        next._trackAndUpdate = async (input, pose, index) => {
+          const started = performance.now();
+          const result = await solve(input, pose, index);
+          if (result != null && !signal.aborted && playingOnAndroid()) {
+            const delay = Math.min(35, 50 - (performance.now() - started));
+            if (delay > 0) await new Promise<void>((resolve) => setTimeout(resolve, delay));
+          }
+          return result;
+        };
+      }
       if (skipWarmup) next.dummyRun = () => undefined;
       next.addImageTargets = async (url) => {
         try {

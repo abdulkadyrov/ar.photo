@@ -260,6 +260,7 @@ export async function startPublicMindAr(options: {
   const abort = () => lifetime.abort(options.signal?.reason);
   options.signal?.addEventListener("abort", abort, { once: true });
   if (options.signal?.aborted) abort();
+  const android = /Android/i.test(navigator.userAgent);
   const readObservation = installPlanarObservations(
     mindar,
     lifetime.signal,
@@ -267,6 +268,7 @@ export async function startPublicMindAr(options: {
     (error) => lifetime.abort(error),
     postcard,
     options.opticalFlow ?? postcard,
+    android ? () => !video.paused && !video.ended : undefined,
   );
   mindar._startVideo = async () => {
     const video = document.createElement("video");
@@ -313,7 +315,7 @@ export async function startPublicMindAr(options: {
   observer.observe(container);
   window.addEventListener("resize", resize);
   window.visualViewport?.addEventListener("resize", resize);
-  const mobile = isIosWebKit() || /Android/i.test(navigator.userAgent);
+  const mobile = isIosWebKit() || android;
   renderer.setPixelRatio?.(Math.min(window.devicePixelRatio || 1, mobile ? 1 : 2));
   renderer.setClearColor(0x000000, 0);
   let stopped = false;

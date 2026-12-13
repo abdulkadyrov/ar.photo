@@ -11,6 +11,39 @@ const corners: Quad = [
 ];
 
 describe("pinned MindAR planar observation bridge", () => {
+  it("yields between Android poses only during playback and keeps acquisition and recovery immediate", async () => {
+    vi.useFakeTimers();
+    try {
+      let playing = false;
+      const lifetime = new AbortController();
+      const runtime: { video?: HTMLVideoElement; controller?: unknown } = {};
+      const pose = {};
+      const solve = vi.fn(async (): Promise<object | null> => pose);
+      const controller = { _trackAndUpdate: solve };
+      installPlanarObservations(runtime, lifetime.signal, false, undefined, false, false, () => playing);
+      runtime.controller = controller;
+      expect(await controller._trackAndUpdate()).toBe(pose);
+      playing = true;
+      const ready = vi.fn();
+      const pending = controller._trackAndUpdate().then(ready);
+      await vi.advanceTimersByTimeAsync(34);
+      expect(ready).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      await pending;
+      expect(ready).toHaveBeenCalledWith(pose);
+      solve.mockResolvedValueOnce(null);
+      expect(await controller._trackAndUpdate()).toBeNull();
+      solve.mockImplementationOnce(async () => {
+        vi.advanceTimersByTime(55);
+        return pose;
+      });
+      expect(await controller._trackAndUpdate()).toBe(pose);
+      lifetime.abort();
+      expect(await controller._trackAndUpdate()).toBe(pose);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it.each([
     [640, 480],
     [480, 640],
