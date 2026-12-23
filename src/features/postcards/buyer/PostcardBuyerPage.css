@@ -856,3 +856,24 @@
   outline: 3px solid #9a3579;
   outline-offset: 3px;
 }
+
+.device-postcard .postcard-buyer-header {
+  min-height: 68px;
+  justify-content: center;
+}
+.device-postcard .postcard-buyer-header .khanzama-logo-wordmark {
+  width: 134px;
+  height: auto;
+  max-width: 100%;
+}
+.device-postcard .postcard-buyer-panel strong {
+  white-space: nowrap;
+}
+.device-postcard .postcard-buyer-form .btn-ghost {
+  background: transparent;
+  color: #073f30;
+  border: 1px solid #9aafa7;
+}
+.device-postcard .postcard-buyer-form .btn-ghost:hover {
+  background: #e7f2eb;
+}

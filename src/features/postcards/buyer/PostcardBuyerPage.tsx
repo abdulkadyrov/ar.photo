@@ -1,3 +1,5 @@
+import { DevicePostcardPage } from "./DevicePostcardPage";
+import { devicePostcard } from "./devicePostcard";
 import { placeGiftVideo } from "./fitGiftViewport";
 import { GiftRecipientEditor } from "./GiftRecipientEditor";
 import { GiftFrame } from "./GiftFrame";
@@ -38,7 +40,14 @@ type PickedVideo = { source: File; file: File; metadata: BuyerVideoMetadata; url
 
 export function PostcardBuyerRoute() {
   const { publicToken = "" } = useParams();
-  return <PostcardBuyerPage key={publicToken} publicToken={publicToken} />;
+  const location = useLocation();
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (hash.has("pair") && !hash.has("edit")) {
+    const printed = hash.get("pair") ?? "";
+    return <DevicePostcardPage key={publicToken + ":" + printed} printed={printed} personal={publicToken} />;
+  }
+  const token = hash.has("edit") || location.state?.fromGiftOrder ? publicToken : devicePostcard(publicToken);
+  return <PostcardBuyerPage key={token} publicToken={token} />;
 }
 
 export function PostcardBuyerPage({ publicToken }: { publicToken: string }) {

@@ -1,3 +1,4 @@
+import { devicePostcard } from "../postcards/buyer/devicePostcard";
 import { Camera, ScanLine, ShieldCheck } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -49,7 +50,7 @@ export function ArCameraEntryRoute() {
         resolving = true;
         setMode("resolving");
         setMessage("");
-        const snapshot = await new PostcardBuyerApi().lookup(result.id, null, controller.signal);
+        const snapshot = await new PostcardBuyerApi().lookup(devicePostcard(result.id), null, controller.signal);
         controller.signal.throwIfAborted();
         if (snapshot.card.state !== "published" || !snapshot.card.publicSlug) {
           navigate(`/card/${encodeURIComponent(result.id)}`);
