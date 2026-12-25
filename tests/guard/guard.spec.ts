@@ -1,12 +1,11 @@
 import { test, expect } from "@playwright/test";
 import { once } from "node:events";
-import { randomBytes } from "node:crypto";
 import { makeGuard } from "../../infra/self-hosted/guard/server.mjs";
 
 test("proves registration and recovery locally, with no challenge on the QR route", async ({ page, browserName }) => {
   const calls: string[] = [];
   const { server } = makeGuard(
-    { API: "http://127.0.0.1", PUBLIC_KEY: "fixture", MONITOR_TOKEN: randomBytes(32).toString("hex") },
+    { API: "http://127.0.0.1", PUBLIC_KEY: "fixture" },
     {
       proxy: async (url: string) => {
         calls.push(url.split("?")[0]);

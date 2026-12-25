@@ -27,6 +27,7 @@ jobs:
           npm ci --prefix infra/self-hosted/guard --ignore-scripts
           npm audit --prefix infra/self-hosted/guard
           node --test infra/self-hosted/guard/contract.mjs
+          python3 -B -m unittest discover -s infra/self-hosted/guard -p "test_*.py"
       - name: Typecheck
         run: npm run typecheck
       - name: Lint

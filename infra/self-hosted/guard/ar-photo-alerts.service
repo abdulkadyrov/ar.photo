@@ -1,0 +1,25 @@
+[Unit]
+Description=Send AR Photo security alerts to a private Telegram chat
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+StateDirectory=ar-photo-alerts
+StateDirectoryMode=0700
+LoadCredentialEncrypted=telegram:/etc/credstore.encrypted/ar-photo-telegram
+LoadCredential=metrics:/opt/ar-photo/guard/state/metrics.json
+ExecStart=/usr/bin/python3 -IB /usr/local/lib/ar-photo-alerts/alerts.py
+TimeoutStartSec=40s
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictSUIDSGID=yes
+LockPersonality=yes
+LimitCORE=0

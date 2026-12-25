@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { limits, metrics } from "./policy.mjs";
 import { makeGuard } from "./server.mjs";
@@ -64,7 +63,7 @@ test("5 minute window, deduplication and 24h expiry", () => {
 async function fixture(t) {
   let time = 1000000;
   const calls = [];
-  const env = { PUBLIC_KEY: "local", API: "http://127.0.0.1", MONITOR_TOKEN: randomBytes(32).toString("hex") };
+  const env = { PUBLIC_KEY: "local", API: "http://127.0.0.1" };
   const { server, stats } = makeGuard(env, {
     clock: () => time,
     proxy: async (url, req, body) => {

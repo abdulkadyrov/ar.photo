@@ -1,7 +1,6 @@
 import { createServer, request, Agent } from "node:http";
 import { isIP } from "node:net";
 import { pathToFileURL } from "node:url";
-import { timingSafeEqual } from "node:crypto";
 import { limits, metrics } from "./policy.mjs";
 import { botCheck } from "./challenge.mjs";
 
@@ -10,11 +9,6 @@ const actions = new Set(["signup", "recover", "otp", "magiclink", "resend", "tok
 const validMail = new Set(["signup", "recover", "otp", "magiclink", "resend"]);
 const maxBody = 16 * 1024;
 
-function equal(a, b) {
-  const aa = Buffer.from(a || ""),
-    bb = Buffer.from(b || "");
-  return aa.length === bb.length && timingSafeEqual(aa, bb);
-}
 async function readBody(req) {
   const buffers = [];
   let total = 0;
@@ -60,7 +54,7 @@ export function gateway(base) {
 }
 
 export function makeGuard(env, { clock = Date.now, proxy = gateway(env.API), check = botCheck(env) } = {}) {
-  if (!env.API || !env.PUBLIC_KEY || !(env.MONITOR_TOKEN?.length >= 40)) throw Error("Missing guard configuration");
+  if (!env.API || !env.PUBLIC_KEY) throw Error("Missing guard configuration");
   const policy = limits(clock),
     stats = metrics(env.STATS_FILE, clock);
   let active = 0;
@@ -116,9 +110,6 @@ export function makeGuard(env, { clock = Date.now, proxy = gateway(env.API), che
             if (!validMail.has(action)) return error(400, "invalid_action");
             const limit = policy.take("challenge:" + net, 40, 60);
             return limit ? block(limit) : reply(200, await check.create(action));
-          }
-          if (route === "alerts" && equal(req.headers.authorization, "Bearer " + env.MONITOR_TOKEN)) {
-            return reply(200, { alerts: stats.summary().alerts });
           }
           if (route === "summary") {
             const token = req.headers.authorization;
