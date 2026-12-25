@@ -21,6 +21,7 @@ export default defineConfig({
       "tests/postcard-buyer/**",
       "tests/configuration/**",
       "tests/recovery/**",
+      "tests/guard/**",
       "ios/**",
       "node_modules/**",
       "dist/**",
