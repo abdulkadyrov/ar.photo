@@ -707,7 +707,8 @@ test("runs MFA-gated account editing and audited admin operations", async ({ pag
   await expect(page.getByRole("heading", { name: "Обзор платформы", exact: true })).toBeVisible();
   await expect(page.getByText("MFA подтверждена", { exact: false }).first()).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Разделы администрации", exact: true });
-  await expect(nav.getByRole("link")).toHaveCount(14);
+  await expect(nav.getByRole("link")).toHaveCount(15);
+  await expect(nav.getByRole("link", { name: "Безопасность", exact: true })).toHaveAttribute("href", /section=security/);
   await expect(nav.getByRole("link", { name: "Именные подарки", exact: true })).toHaveAttribute(
     "href",
     /section=gifts/,

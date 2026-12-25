@@ -97,7 +97,7 @@ export function KinderCameraDemo({
     setError(false);
     void player.play().catch(() => setError(true));
   }
-  const qr = <QRCodeSVG value={viewerUrl} size={64} marginSize={3} className="kinder-sticker" />;
+  const qr = <QRCodeSVG value={viewerUrl} size={64} marginSize={3} className="kinder-sticker" title="QR-код для просмотра примера в AR" />;
   return (
     <figure className="public-example-figure">
       <div
