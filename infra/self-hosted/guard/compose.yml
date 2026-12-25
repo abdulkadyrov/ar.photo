@@ -1,0 +1,32 @@
+services:
+  guard:
+    image: node:22.22.2-bookworm-slim
+    user: node
+    init: true
+    restart: unless-stopped
+    mem_limit: 160m
+    cpus: 0.45
+    pids_limit: 64
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    env_file: .env
+    environment:
+      API: http://api-gw:8000
+      STATS_FILE: /state/metrics.json
+    volumes:
+      - ./server.mjs:/app/server.mjs:ro
+      - ./challenge.mjs:/app/challenge.mjs:ro
+      - ./policy.mjs:/app/policy.mjs:ro
+      - ./node_modules:/app/node_modules:ro
+      - ./state:/state
+    command: [node, /app/server.mjs]
+    ports: ["127.0.0.1:4188:4188"]
+    networks: [api]
+    logging:
+      driver: json-file
+      options: {max-size: "2m", max-file: "2"}
+networks:
+  api:
+    external: true
+    name: supabase_default

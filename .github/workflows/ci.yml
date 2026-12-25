@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   pull_request:
   push:
-    branches: ["main"]
+    branches: ["main", "codex/ar-security"]
 
 permissions:
   contents: read
@@ -22,6 +22,11 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Auth and API guard
+        run: |
+          npm ci --prefix infra/self-hosted/guard --ignore-scripts
+          npm audit --prefix infra/self-hosted/guard
+          node --test infra/self-hosted/guard/contract.mjs
       - name: Typecheck
         run: npm run typecheck
       - name: Lint
@@ -78,6 +83,10 @@ jobs:
         run: npm run test:e2e:configuration
       - name: Password recovery and email availability
         run: npx playwright test --config playwright.recovery.config.ts
+      - name: Local challenge and QR separation
+        run: |
+          npm ci --prefix infra/self-hosted/guard --ignore-scripts
+          npx playwright test --config playwright.guard.config.ts
       - name: Explicit demo browser smoke test
         run: npm run test:e2e
       - name: Fifty-photo album lazy playback and device cache

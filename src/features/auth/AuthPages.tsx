@@ -21,7 +21,8 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { getSupabaseBrowserClient } from "../../shared/api/supabase";
 import { Button, Panel } from "../../shared/ui";
 import { useAuth } from "./authContext";
-import { getSignUpErrorMessage } from "./authErrors";
+import { BotCheck } from "./BotCheck";
+import { getSignUpErrorMessage, guardError } from "./authErrors";
 import "./AuthPages.css";
 import { authReturnTo, authLink } from "./authReturnTo";
 import { MfaVerificationCard } from "./MfaVerificationPage";
@@ -70,8 +71,8 @@ export function LoginRoute() {
     try {
       await auth.signIn(values.email, values.password);
       navigate(returnTo, { replace: true });
-    } catch {
-      setFormError("Не удалось войти. Проверьте email и пароль и повторите попытку.");
+    } catch (error) {
+      setFormError(guardError(error) || "Не удалось войти. Проверьте email и пароль и повторите попытку.");
     }
   });
 
@@ -122,6 +123,14 @@ export function RegisterRoute() {
   const location = useLocation();
   const returnTo = authReturnTo(location.search, location.state);
   const [confirmationEmail, setConfirmationEmail] = useState("");
+  const guarded =
+    auth.mode === "supabase" &&
+    emailEnabled &&
+    (import.meta.env.MODE === "beget" ||
+      import.meta.env.VITE_AUTH_GUARD_ENABLED === "true" ||
+      window.location.hostname === "khanzama.ru");
+  const [token, setToken] = useState("");
+  const [revision, restart] = useState(0);
   const [formError, setFormError] = useState("");
   const {
     register,
@@ -143,17 +152,24 @@ export function RegisterRoute() {
   if (auth.status === "authenticated") return <Navigate replace to={returnTo} />;
 
   const submit = handleSubmit(async (values) => {
+    if (guarded && !token) return;
     setFormError("");
     if (!emailEnabled) return;
     try {
-      const result = await auth.signUp({ ...values, returnTo: returnTo === "/try" ? "/try" : undefined });
+      const result = await auth.signUp({
+        ...values,
+        captchaToken: token || undefined,
+        returnTo: returnTo === "/try" ? "/try" : undefined,
+      });
       if (result.confirmationRequired) {
         setConfirmationEmail(values.email);
         return;
       }
       navigate(returnTo, { replace: true });
     } catch (error) {
-      setFormError(getSignUpErrorMessage(error));
+      setToken("");
+      restart((x) => x + 1);
+      setFormError(guardError(error) || getSignUpErrorMessage(error));
     }
   });
 
@@ -248,10 +264,11 @@ export function RegisterRoute() {
           {errors.termsAccepted ? (
             <p className="text-xs font-medium text-rose-700">{errors.termsAccepted.message}</p>
           ) : null}
+          {guarded && <BotCheck key={revision} action="signup" onToken={setToken} />}
           {formError ? <FormNotice tone="error">{formError}</FormNotice> : null}
           <Button
             full
-            disabled={isSubmitting || !emailEnabled}
+            disabled={(guarded && !token) || isSubmitting || !emailEnabled}
             icon={isSubmitting ? <LoaderCircle className="animate-spin" size={18} /> : undefined}
           >
             {isSubmitting ? "Создаём…" : "Создать кабинет"}
@@ -269,6 +286,14 @@ export function ResetPasswordRoute() {
   const auth = useAuth();
   const emailEnabled = auth.mode === "demo" || import.meta.env.VITE_AUTH_EMAIL_ENABLED !== "false";
   const [sent, setSent] = useState(false);
+  const guarded =
+    auth.mode === "supabase" &&
+    emailEnabled &&
+    (import.meta.env.MODE === "beget" ||
+      import.meta.env.VITE_AUTH_GUARD_ENABLED === "true" ||
+      window.location.hostname === "khanzama.ru");
+  const [token, setToken] = useState("");
+  const [revision, restart] = useState(0);
   const [formError, setFormError] = useState("");
   const {
     register,
@@ -277,12 +302,15 @@ export function ResetPasswordRoute() {
   } = useForm<ResetPasswordValues>({ resolver: zodResolver(resetPasswordSchema), defaultValues: { email: "" } });
 
   const submit = handleSubmit(async ({ email }) => {
+    if (guarded && !token) return;
     setFormError("");
     try {
-      await auth.requestPasswordReset(email);
+      await auth.requestPasswordReset(email, token || undefined);
       setSent(true);
-    } catch {
-      setFormError("Не удалось отправить письмо. Повторите попытку позже.");
+    } catch (error) {
+      setToken("");
+      restart((x) => x + 1);
+      setFormError(guardError(error) || "Не удалось отправить письмо. Повторите попытку позже.");
     }
   });
 
@@ -326,10 +354,11 @@ export function ResetPasswordRoute() {
             autoComplete="email"
             placeholder="name@example.com"
           />
+          {guarded && <BotCheck key={revision} action="recover" onToken={setToken} />}
           {formError ? <FormNotice tone="error">{formError}</FormNotice> : null}
           <Button
             full
-            disabled={isSubmitting}
+            disabled={(guarded && !token) || isSubmitting}
             icon={isSubmitting ? <LoaderCircle className="animate-spin" size={18} /> : undefined}
           >
             {isSubmitting ? "Отправляем…" : "Получить ссылку"}

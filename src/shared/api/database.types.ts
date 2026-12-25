@@ -1429,6 +1429,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_security_registrations: { Args: never; Returns: number };
       admin_get_overview: { Args: never; Returns: Json };
       admin_get_processing_errors: {
         Args: {

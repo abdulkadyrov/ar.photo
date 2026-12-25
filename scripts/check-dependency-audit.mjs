@@ -3,12 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ALLOWED_SPRINTF_ADVISORY = 1241202;
-const ALLOWED_PACKAGES = new Set([
-  "sprintf-js",
-  "argparse",
-  "@tensorflow/tfjs",
-  "mind-ar",
-]);
+const ALLOWED_PACKAGES = new Set(["sprintf-js", "argparse", "@tensorflow/tfjs", "mind-ar"]);
 const lock = JSON.parse(readFileSync("package-lock.json", "utf8"));
 
 const reviewedMindArChain = {
@@ -26,7 +21,19 @@ for (const [name, version] of Object.entries(reviewedMindArChain)) {
 const audit = spawnSync("npm", ["audit", "--omit=dev", "--json"], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
 if (!audit.stdout) throw new Error(`npm audit produced no JSON: ${audit.stderr}`);
 const report = JSON.parse(audit.stdout);
-const vulnerabilities = Object.values(report.vulnerabilities ?? {});
+if (
+  audit.error ||
+  ![0, 1].includes(audit.status) ||
+  report.error ||
+  report.auditReportVersion !== 2 ||
+  !report.vulnerabilities ||
+  typeof report.vulnerabilities !== "object" ||
+  Array.isArray(report.vulnerabilities) ||
+  report.metadata?.vulnerabilities?.total !== Object.keys(report.vulnerabilities).length ||
+  (audit.status === 1 && report.metadata.vulnerabilities.total === 0)
+)
+  throw new Error("npm audit did not return a complete dependency report");
+const vulnerabilities = Object.values(report.vulnerabilities);
 const unexpected = vulnerabilities.filter((item) => {
   if (!ALLOWED_PACKAGES.has(item.name)) return true;
   if (item.name === "mind-ar") return item.via.some((via) => via !== "@tensorflow/tfjs");
@@ -47,16 +54,20 @@ function sourceFiles(directory) {
   });
 }
 
-const vulnerableFormatImportPattern = /(?:from\s+["'](?:argparse|sprintf-js)["']|require\(["'](?:argparse|sprintf-js)["']\))/;
+const vulnerableFormatImportPattern =
+  /(?:from\s+["'](?:argparse|sprintf-js)["']|require\(["'](?:argparse|sprintf-js)["']\))/;
 const vulnerableFormatImports = sourceFiles("src").filter((path) =>
   vulnerableFormatImportPattern.test(readFileSync(path, "utf8")),
 );
 if (vulnerableFormatImports.length) {
-  console.error(`Reviewed sprintf-js exception is reachable from application code:\n${vulnerableFormatImports.join("\n")}`);
+  console.error(
+    `Reviewed sprintf-js exception is reachable from application code:\n${vulnerableFormatImports.join("\n")}`,
+  );
   process.exit(1);
 }
 
-const totals = report.metadata?.vulnerabilities ?? {};
 console.log(
-  `Dependency audit passed: ${totals.critical ?? 0} critical; only reviewed client-inapplicable advisory ${ALLOWED_SPRINTF_ADVISORY} remain.`,
+  vulnerabilities.length
+    ? "Dependency audit passed with the reviewed sprintf-js exception."
+    : "Dependency audit passed with no findings.",
 );

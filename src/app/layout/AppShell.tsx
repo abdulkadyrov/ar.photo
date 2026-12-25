@@ -74,6 +74,7 @@ const adminNavigation = [
   { id: "errors", label: "Обработка", icon: Layers3 },
   { id: "storage", label: "Хранилище", icon: Database },
   { id: "settings", label: "Настройки", icon: Settings },
+  { id: "security", label: "Безопасность", icon: ShieldCheck },
   { id: "audit", label: "Журнал", icon: FileClock },
 ] as const;
 

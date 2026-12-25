@@ -1,0 +1,24 @@
+	@guardAuth {
+		method POST
+		path_regexp authGuard ^/auth/v1/(signup|recover|resend|otp|magiclink|token|verify)/?$
+	}
+	request_body @guardAuth {
+		max_size 16KB
+	}
+	reverse_proxy @guardAuth 127.0.0.1:4188 {
+		header_up X-Guard-Peer {http.request.remote.host}
+		transport http {
+			response_header_timeout 28s
+		}
+	}
+	@guardRest path /rest/v1/*
+	forward_auth @guardRest 127.0.0.1:4188 {
+		uri /rest-check
+		header_up -Authorization
+		header_up -Cookie
+		header_up -Apikey
+		header_up X-Guard-Peer {http.request.remote.host}
+		transport http {
+			response_header_timeout 3s
+		}
+	}

@@ -63,7 +63,7 @@ export function AuthProvider({ children, adapter = getAuthAdapter() }: { childre
       signIn: (email, password) => adapter.signIn(email, password),
       signUp: (input) => adapter.signUp(input),
       signOut: () => adapter.signOut(),
-      requestPasswordReset: (email) => adapter.requestPasswordReset(email),
+      requestPasswordReset: (email, token) => adapter.requestPasswordReset(email, token),
       updatePassword: (password) => adapter.updatePassword(password),
     }),
     [adapter, loading, session],
@@ -93,7 +93,11 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
     auth.session.user.materialRightsVersion !== "rights-v1" &&
     !["/mfa", "/recover-access", "/update-password"].includes(location.pathname)
   ) {
-    return <Suspense fallback={<p role="status">Загружаем форму…</p>}><PartnerRights key={auth.session.user.id} /></Suspense>;
+    return (
+      <Suspense fallback={<p role="status">Загружаем форму…</p>}>
+        <PartnerRights key={auth.session.user.id} />
+      </Suspense>
+    );
   }
 
   // Only protected screens own private query observers. Reset those on an

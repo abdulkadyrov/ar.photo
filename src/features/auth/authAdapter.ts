@@ -17,6 +17,7 @@ export type AuthSession = {
 };
 
 export type SignUpInput = {
+  captchaToken?: string;
   returnTo?: "/try";
   fullName?: string;
   whatsappPhone?: string;
@@ -36,7 +37,7 @@ export interface AuthAdapter {
   signIn(email: string, password: string): Promise<void>;
   signUp(input: SignUpInput): Promise<SignUpResult>;
   signOut(): Promise<void>;
-  requestPasswordReset(email: string): Promise<void>;
+  requestPasswordReset(email: string, captchaToken?: string): Promise<void>;
   updatePassword(password: string): Promise<void>;
   onAuthStateChange(listener: (session: AuthSession | null) => void): () => void;
 }
@@ -79,6 +80,7 @@ export class SupabaseAuthAdapter implements AuthAdapter {
       password: input.password,
       options: {
         emailRedirectTo,
+        captchaToken: input.captchaToken,
         data: {
           ...(input.newsletterConsent ? { newsletter_consent: "news-v1" } : {}),
           ...(input.termsAccepted
@@ -102,11 +104,11 @@ export class SupabaseAuthAdapter implements AuthAdapter {
     if (error) throw error;
   }
 
-  async requestPasswordReset(email: string) {
+  async requestPasswordReset(email: string, captchaToken?: string) {
     const config = getPublicRuntimeConfig();
     const appUrl = config.publicAppUrl ?? new URL(import.meta.env.BASE_URL, window.location.origin).toString();
     const redirectTo = new URL("update-password", ensureTrailingSlash(appUrl)).toString();
-    const { error } = await this.client.auth.resetPasswordForEmail(email, { redirectTo });
+    const { error } = await this.client.auth.resetPasswordForEmail(email, { redirectTo, captchaToken });
     if (error) throw error;
   }
 

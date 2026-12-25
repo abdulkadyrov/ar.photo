@@ -2791,3 +2791,34 @@
 .library-upload-queue li { display: grid; gap: 8px; padding: 12px; border: 1px solid #dcd7c7; border-radius: 12px; min-width: 0; }
 .library-upload-queue strong { overflow-wrap: anywhere; font-size: 13px; }
 .library-upload-queue .text-link { justify-self: start; font-size: 13px; }
+
+.security-counts {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.security-counts :is(th, td) {
+  text-align: right;
+  font-weight: 500;
+  padding: 11px 0 11px 8px;
+  border-bottom: 1px solid var(--admin-line);
+}
+.security-counts th:first-child {
+  text-align: left;
+  padding-left: 0;
+  overflow-wrap: anywhere;
+}
+.security-counts thead th {
+  white-space: nowrap;
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+.security-counts td {
+  font-weight: 650;
+}
+@media (max-width: 430px) {
+  .security-counts {
+    font-size: 13px;
+  }
+}

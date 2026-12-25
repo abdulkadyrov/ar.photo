@@ -1,3 +1,4 @@
+import { SecuritySection } from "./SecuritySection";
 import { isWhatsAppPhone, normalizeWhatsAppPhone } from "../../shared/lib/whatsappPhone";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
@@ -54,6 +55,7 @@ const tabTitles = {
   errors: "Обработка и ошибки",
   storage: "Хранилище и ресурсы",
   settings: "Настройки платформы",
+  security: "Безопасность",
   audit: "История действий",
 } as const;
 type TabId = keyof typeof tabTitles;
@@ -463,6 +465,7 @@ function AdminWorkspaceRoute() {
             }
           />
         ) : null}
+        {tab === "security" && <SecuritySection />}
         {tab === "audit" ? (
           <AuditSection
             accounts={snapshot.accounts.items}

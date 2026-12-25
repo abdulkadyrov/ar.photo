@@ -2,7 +2,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(61);
+select plan(65);
+select ok(not has_function_privilege('anon','public.admin_security_registrations()','execute'), 'anonymous cannot access guard metrics');
 
 select ok(to_regclass('private.admin_audit_logs') is not null, 'private admin audit table exists');
 select ok(to_regclass('private.admin_ar_item_suspensions') is not null, 'private content suspension table exists');
@@ -93,6 +94,7 @@ select is(
   false,
   'account owner is not treated as a superadmin'
 );
+select throws_ok($$ select public.admin_security_registrations() $$, '42501', 'Superadmin access required', 'security panel requires Superadmin access required');
 select throws_ok(
   $$ select public.admin_get_overview() $$,
   '42501',
@@ -116,6 +118,7 @@ select is(
   false,
   'aal1 session is not considered MFA verified'
 );
+select throws_ok($$ select public.admin_security_registrations() $$, '42501', 'MFA verification required', 'security panel requires MFA verification required');
 select throws_ok(
   $$ select public.admin_get_overview() $$,
   '42501',
@@ -133,6 +136,7 @@ select is(
   true,
   'aal2 superadmin session is verified'
 );
+select ok(public.admin_security_registrations() >= 0,'verified platform administrator can read registration counts');
 select is(
   (public.admin_get_overview() -> 'accounts' ->> 'total')::integer,
   2,

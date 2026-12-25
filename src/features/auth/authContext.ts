@@ -8,7 +8,7 @@ export type AuthContextValue = {
   signIn(email: string, password: string): Promise<void>;
   signUp(input: SignUpInput): Promise<SignUpResult>;
   signOut(): Promise<void>;
-  requestPasswordReset(email: string): Promise<void>;
+  requestPasswordReset(email: string, captchaToken?: string): Promise<void>;
   updatePassword(password: string): Promise<void>;
 };
 

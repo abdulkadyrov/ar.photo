@@ -1,0 +1,5 @@
+	handle /ar.photo/security/* {
+		reverse_proxy 127.0.0.1:4188 {
+			header_up X-Guard-Peer {http.request.remote.host}
+		}
+	}

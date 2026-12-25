@@ -21,3 +21,11 @@ function getErrorCode(error: unknown) {
   if (!error || typeof error !== "object" || !("code" in error)) return "";
   return typeof error.code === "string" ? error.code : "";
 }
+
+export function guardError(error: unknown) {
+  if (error && typeof error === "object" && "status" in error && error.status === 429)
+    return "Слишком много попыток. Подождите несколько минут и попробуйте снова.";
+  const code = getErrorCode(error);
+  if (code === "captcha_failed") return "Проверка устарела. Дождитесь повторной проверки и отправьте форму ещё раз.";
+  return "";
+}

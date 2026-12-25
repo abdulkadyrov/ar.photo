@@ -8,7 +8,7 @@
     "npm": ">=10"
   },
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
+    "dev": "vite --host 127.0.0.1",
     "typecheck": "tsc -b --pretty false && tsc -p tsconfig.worker.json --noEmit --pretty false && tsc -p tools/ar-lab/tsconfig.json && tsc -p tools/ar-replay/tsconfig.json",
     "dev:ar-lab": "vite --host 127.0.0.1 --port 4193 --strictPort --open /ar.photo/tools/ar-lab/",
     "test:ar-lab": "node scripts/ar-lab-benchmark.mjs",
@@ -35,7 +35,7 @@
     "build:unconfigured": "tsc -b && vite build --mode unconfigured",
     "build:worker": "tsc -p tsconfig.worker.json --pretty false",
     "generate:test-mind": "node scripts/generate-test-mind.mjs",
-    "preview": "vite preview --host 0.0.0.0",
+    "preview": "vite preview --host 127.0.0.1",
     "test:e2e:albums": "playwright test --config playwright.albums.config.ts",
     "test:e2e:postcards": "playwright test --config playwright.postcards.config.ts"
   },
@@ -45,6 +45,7 @@
     "@msgpack/msgpack": "2.8.0",
     "@supabase/supabase-js": "2.111.0",
     "@tanstack/react-query": "5.101.4",
+    "altcha": "3.9.2",
     "canvas": "3.2.3",
     "jsqr": "^1.4.0",
     "jszip": "3.10.1",
@@ -78,7 +79,7 @@
     "@types/three": "0.160.0",
     "@vitejs/plugin-react": "5.2.0",
     "autoprefixer": "10.5.0",
-    "eslint": "10.8.0",
+    "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-react-refresh": "0.5.3",
     "fake-indexeddb": "6.2.4",
@@ -88,9 +89,9 @@
     "prettier": "3.9.6",
     "tailwindcss": "3.4.19",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.65.0",
-    "vite": "8.2.4",
-    "vitest": "4.1.10"
+    "typescript-eslint": "8.77.0",
+    "vite": "8.4.6",
+    "vitest": "4.1.12"
   },
   "overrides": {
     "canvas": "3.2.3",
